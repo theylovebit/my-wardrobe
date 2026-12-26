@@ -1,6 +1,6 @@
 import { type FormEvent, type MouseEvent, useState } from 'react'
 import type { PhotoChange } from '../data/store'
-import { CUTS, REGIONS, sizeRows, usesCut } from '../sizes'
+import { sizeRows, usesCut } from '../sizes'
 import { MOST } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
@@ -205,12 +205,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
         {(sizes.length > 0 || 'Size' in details) && (
           <div>
             <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
-            {!settings.cut && usesCut(type) && (
-              <div className="wrap hint">
-                <span className="soft small">Show {REGIONS.find((r) => r.id === settings.region)!.adjective} sizes for</span>
-                {CUTS.map((c) => <Chip key={c.id} onClick={() => void data.saveSettings({ ...settings, cut: c.id }).catch((e) => setProblem(messageOf(e)))}>{c.name}</Chip>)}
-              </div>
-            )}
+            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in Account and settings to see the numbers.</p>}
           </div>
         )}
 

@@ -80,9 +80,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         <b>My Wardrobe</b>
         {tab('wardrobe', 'hanger', 'Wardrobe')}
         {tab('outfits', 'shirt', 'Outfits')}
-        <button className="plus" onClick={() => go('fit')}>
+        <button className="plus" onClick={() => go(view === 'future' ? 'future-fit' : 'fit')}>
           <i><Icon name="plus" /></i>
-          New fit
+          {view === 'future' ? 'Future fit' : 'New fit'}
         </button>
         {tab('future', 'star', 'Future fits')}
         {tab('buy', 'bag', 'To buy')}

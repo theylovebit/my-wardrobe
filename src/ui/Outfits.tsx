@@ -19,7 +19,7 @@ export function Outfits({ data, onNew, onEdit }: { data: WardrobeData; onNew: ()
           <h1>Outfits</h1>
           <p className="soft small">{data.items ? `${outfits.length} ${outfits.length === 1 ? 'fit' : 'fits'}` : ' '}</p>
         </div>
-        <button className="main" onClick={onNew}>New fit</button>
+        <button className="main in-menu" onClick={onNew}>New fit</button>
       </header>
       <FitGrid fits={outfits} items={items} types={data.types} onOpen={setOpenId} />
       {data.items && !outfits.length && (

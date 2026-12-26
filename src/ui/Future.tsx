@@ -56,7 +56,7 @@ export function Future({ data, onNew, onEdit }: Props) {
       <header className="top">
         <h1>Future fits</h1>
         {tab === 'fits' ? (
-          <button className="main" disabled={!data.items} onClick={() => onNew()}>New future fit</button>
+          <button className="main in-menu" disabled={!data.items} onClick={() => onNew()}>New future fit</button>
         ) : (
           <button className="main" disabled={!data.items} onClick={() => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false } })}>Add a piece</button>
         )}

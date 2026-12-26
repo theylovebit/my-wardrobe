@@ -164,14 +164,14 @@ function NameSheet({ first, onClose, onSave, children }: { first: string; onClos
 
   return (
     <Sheet title="Name your fit" onClose={onClose}>
-      {children}
       <form onSubmit={save}>
         <label>
           Name
           <input maxLength={120} placeholder="For example, Friday dinner" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        {children}
         {problem && <p className="problem" role="alert">{problem}</p>}
-        <div className="btns">
+        <div className="btns stick">
           <button type="button" className="quiet" onClick={onClose}>Keep editing</button>
           <button className="main" disabled={busy}>{busy ? 'Saving…' : 'Save fit'}</button>
         </div>

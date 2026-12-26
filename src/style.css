@@ -70,7 +70,7 @@ label input, label select { font-weight: 400; font-size: 16px; }
 .center { text-align: center; padding: 12vh 16px; display: grid; gap: 14px; justify-items: center; max-width: 44ch; margin: auto; }
 .problem { background: var(--field); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
 
-dialog { border: 0; padding: 0; background: var(--bg); color: var(--ink); width: 100%; max-width: 520px; max-height: 92dvh; margin: auto auto 0; border-radius: 26px 26px 0 0; overflow: auto; overscroll-behavior: contain; }
+dialog { border: 0; padding: 0; background: var(--bg); color: var(--ink); width: 100%; max-width: 520px; max-height: calc(var(--seen, 100dvh) * 0.92); bottom: var(--covered, 0px); margin: auto auto 0; border-radius: 26px 26px 0 0; overflow: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .sheet { padding: 18px 18px max(14px, env(safe-area-inset-bottom)); }
 .sheet, .sheet form { display: grid; gap: 14px; }
@@ -95,7 +95,7 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .tags b { font-size: 14px; font-weight: 600; }
 .tags .row { margin: 0 -18px; padding: 4px 18px; }
 .tags p { margin-bottom: 4px; }
-.hint { align-items: center; margin-top: 10px; }
+.tags + .hint { margin-top: 10px; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; margin: 0; }
 .facts div { display: contents; }
 .facts dt { color: var(--soft); }
@@ -163,6 +163,9 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .none .pic { display: grid; place-items: center; color: var(--soft); font-size: 15px; }
 
 .signin { max-width: 380px; margin: auto; padding: 16vh 20px 40px; display: grid; gap: 16px; }
+
+/* the menu has this button already */
+@media (max-width: 819px) { .top .in-menu { display: none; } }
 
 @media (min-width: 820px) {
   .page { padding: 34px 36px; }

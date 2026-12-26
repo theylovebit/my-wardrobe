@@ -281,12 +281,14 @@ test('the background is removed while the form stays usable', async ({ page }) =
 })
 
 test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
+  await page.getByRole('button', { name: 'Account and settings' }).click()
+  await page.getByRole('button', { name: 'Men’s', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Add clothes' }).click()
   await expect(page.getByRole('button', { name: 'Add to wardrobe' })).toBeDisabled()
   await choose(page, 'Jacket')
   await expect(page.getByRole('group', { name: 'Brand' })).toHaveCount(0)
   const size = page.getByRole('group', { name: 'Size' })
-  await page.getByRole('dialog').getByRole('button', { name: 'Men’s', exact: true }).click()
   await size.getByRole('button', { name: 'M (48)' }).click()
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(card(page, 'Jacket')).toContainText('Jacket, M')
@@ -362,7 +364,7 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await add(page, 'Blue jeans', 'Pants')
 
   await nav('Future fits').click()
-  await button('New future fit').click()
+  await button('Future fit').click()
   await button('Top').click()
   await button('Add a piece').click()
   await choose(page, 'Jacket')
@@ -411,4 +413,41 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await nav('Outfits').click()
   await card(page, 'Concert').click()
   await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName('Outfit: Blue jeans, Leather jacket')
+})
+
+test('the phone keyboard never covers the field being typed in', async ({ page }) => {
+  await add(page, 'Blue jeans', 'Pants')
+  // Browsers here have no keyboard, so this reports a smaller visible area the way a phone does.
+  const keyboard = (height: number) =>
+    page.evaluate((h) => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, get: () => innerHeight - h })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, height)
+  const seen = async (field: ReturnType<Page['locator']>) => {
+    const box = (await field.boundingBox())!
+    expect(box.y).toBeGreaterThan(0)
+    expect(box.y + box.height).toBeLessThan(844 - 400)
+  }
+
+  await page.getByRole('button', { name: 'New fit' }).click()
+  await page.getByRole('button', { name: 'Bottoms', exact: true }).click()
+  await page.locator('.pick', { hasText: 'Blue jeans' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await name.focus()
+  await keyboard(400)
+  await expect(async () => seen(name)).toPass({ timeout: 2000 })
+  await keyboard(0)
+  await name.fill('Fit')
+  await page.getByRole('button', { name: 'Save fit' }).click()
+
+  await page.getByRole('button', { name: 'To buy' }).click()
+  await page.getByRole('button', { name: 'Add to list' }).click()
+  await choose(page, 'Jacket')
+  for (const label of ['Name', 'Note or link']) {
+    const field = page.getByLabel(label, { exact: true })
+    await field.focus()
+    await keyboard(400)
+    await expect(async () => seen(field)).toPass({ timeout: 2000 })
+  }
 })

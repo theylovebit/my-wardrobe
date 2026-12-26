@@ -18,7 +18,7 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
     onSave(s).catch((e) => setProblem(messageOf(e)))
   }
   return (
-    <Sheet title="Settings" onClose={onClose}>
+    <Sheet title="Account and settings" onClose={onClose}>
       <section>
         <h3>Look</h3>
         <div className="wrap">
@@ -26,17 +26,17 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
         </div>
       </section>
       <section>
-        <h3>Sizes from</h3>
-        <div className="wrap">
-          {REGIONS.map((r) => <Chip key={r.id} on={settings.region === r.id} onClick={() => save({ ...settings, region: r.id })}>{r.name}</Chip>)}
-        </div>
-      </section>
-      <section>
-        <h3>Size charts</h3>
+        <h3>My sizes</h3>
         <div className="wrap">
           {CUTS.map((c) => <Chip key={c.id} on={settings.cut === c.id} onClick={() => save({ ...settings, cut: settings.cut === c.id ? undefined : c.id })}>{c.name}</Chip>)}
         </div>
         <p className="soft small">Adds the matching number, such as M (48). Brands differ a little, so check the label.</p>
+      </section>
+      <section>
+        <h3>Sizes from</h3>
+        <div className="wrap">
+          {REGIONS.map((r) => <Chip key={r.id} on={settings.region === r.id} onClick={() => save({ ...settings, region: r.id })}>{r.name}</Chip>)}
+        </div>
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {account && (

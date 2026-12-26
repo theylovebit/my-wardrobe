@@ -39,7 +39,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
         </div>
         <div className="acts">
-          <button className="icon" aria-label="Settings" onClick={() => setOpen({ sheet: 'settings' })}>
+          <button className="icon" aria-label="Account and settings" onClick={() => setOpen({ sheet: 'settings' })}>
             <Icon name="sliders" />
           </button>
           <button className="main" disabled={!items} onClick={add}>
