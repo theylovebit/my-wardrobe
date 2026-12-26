@@ -40,6 +40,9 @@ function useLook() {
   return [look, () => setLook(look === 'dark' ? 'light' : 'dark')] as const
 }
 
+/** An unfinished fit without the pieces that were deleted since. */
+const withoutGone = (o: Outfit, items: Item[]): Outfit => (o.pieces.every((id) => items.some((i) => i.id === id)) ? o : { ...o, pieces: o.pieces.filter((id) => items.some((i) => i.id === id)) })
+
 const blank = (future: boolean, pieces: string[] = []): Outfit => ({ id: crypto.randomUUID(), name: '', future, pieces })
 
 function useDraft(key: string, future = false) {
@@ -111,6 +114,14 @@ export function Home({ store, social, update, account }: { store: Store; social:
     go(outfit.future ? 'future-fit' : 'fit')
   }
 
+  /** Goes on with an unfinished new fit. Changes to a saved one stay with that one, so this never opens it. */
+  function newFit() {
+    const future = view === 'future'
+    const now = future ? futureDraft : draft
+    if (data.outfits.some((o) => o.id === now.id)) build(blank(future))
+    else go(future ? 'future-fit' : 'fit')
+  }
+
   if ((view === 'fit' || view === 'future-fit') && data.items) {
     const future = view === 'future-fit'
     const change = future ? setFutureDraft : setDraft
@@ -118,7 +129,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
       <Builder
         key={view}
         data={data}
-        draft={future ? futureDraft : draft}
+        draft={withoutGone(future ? futureDraft : draft, data.items)}
         onChange={change}
         onDone={(saved) => {
           const { idea } = future ? futureDraft : draft
@@ -190,7 +201,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
         {tab('wardrobe', 'hanger', 'Wardrobe')}
         {tab('outfits', 'shirt', 'Outfits')}
         {ideasButton}
-        <button className="plus" onClick={() => go(view === 'future' ? 'future-fit' : 'fit')}>
+        <button className="plus" onClick={newFit}>
           <i><Icon name="plus" /></i>
           {view === 'future' ? 'Future fit' : 'New fit'}
         </button>

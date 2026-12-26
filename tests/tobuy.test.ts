@@ -37,7 +37,8 @@ test('the total counts what is still to buy, and says what has no price', () => 
 
 test('prices are read with a comma, a point or a currency sign', () => {
   expect(['59,90', '€ 59.9', '1200', '60 €', '0'].map(readPrice)).toEqual([59.9, 59.9, 1200, 60, 0])
-  expect(['', 'cheap', '1.200,00', '12-15'].map(readPrice)).toEqual([undefined, undefined, undefined, undefined])
+  expect(['1.299,00', '1.299', '1,299.50', '€ 1 299', '12.345,6', '1299.-'].map(readPrice)).toEqual([1299, 1299, 1299.5, 1299, 12345.6, 1299])
+  expect(['', 'cheap', '1.2.3', '12-15'].map(readPrice)).toEqual([undefined, undefined, undefined, undefined])
   expect([money(60, 'EU'), money(59.9, 'UK'), money(1200, 'US')]).toEqual(['€60', '£59.90', '$1,200'])
 })
 

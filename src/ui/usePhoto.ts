@@ -141,6 +141,8 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>, hel
     /** Whether lost parts can come back from the photo as it was taken. */
     keptOriginal: isSaved ? !!saved.source : hasOriginal,
     canUndo: steps.length > 1,
+    /** Whether there is a new or changed picture that is not saved. */
+    changed: (!!original && !fromSaved.current) || steps.length > 1,
     pick: (file: File) => void (held ? held.pick(file) : (work.current = prepare(file))),
     undo() {
       const rest = now.current.steps.slice(0, -1)

@@ -1,5 +1,5 @@
 import type { Arranged } from '../arrange'
-import { besideOf, frontOf, HEAD_SPOTS, layOut, SPOTS, STAGE, topsOf } from '../outfit'
+import { besideOf, bottomsOf, frontOf, HEAD_SPOTS, layOut, SPOTS, STAGE, topsOf } from '../outfit'
 import { type ClothingType, findType, type Item, type Slot } from '../wardrobe'
 import { Picture, pictureOf } from './bits'
 
@@ -53,7 +53,7 @@ export function Flat({ pieces, items, types, layout, frontOff, hints, onPart, pa
   if (placed.filter((p) => p.type.slot === 'accessories').every((p) => heads.includes(p))) taken.delete('accessories')
   return (
     <div className="flat" role={onShow || onPart ? 'group' : 'img'} aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || 'nothing picked yet'}`}>
-      {hints && HINTS({ two: !!frontOf(tops, types), full: taken.has('full'), tops: tops.length }, heads.length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
+      {hints && HINTS({ two: !!frontOf(tops, types), full: taken.has('full'), tops: tops.length, legs: bottomsOf(pieces, items, types).length }, heads.length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
         <button key={h.name} type="button" className="hint" aria-label={`Choose ${h.name.toLowerCase()}`} aria-pressed={h.name === part} style={place(h.at)} onClick={() => onPart?.({ slot: h.slot })}><span>{h.name}</span></button>
       ))}
       {all.map((p) => {

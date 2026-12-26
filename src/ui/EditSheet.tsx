@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { NewPhoto } from '../data/store'
 import { type Draft, draftOf, itemFrom } from '../draft'
 import type { Item } from '../wardrobe'
@@ -27,6 +27,8 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, firstPh
   const [draft, setDraft] = useState(() => draftOf(start, types))
   const change = (part: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => setDraft((d) => ({ ...d, ...(typeof part === 'function' ? part(d) : part) }))
   const [asking, setAsking] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const first = useRef(draft)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -57,8 +59,16 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, firstPh
     }
   }
 
+  /** Closing asks first if something was filled in. */
+  function guard() {
+    const typed = (d: Draft) => JSON.stringify({ ...d, part: undefined })
+    const lost = photo.changed || typed(draft) !== typed(first.current)
+    if (lost) setLeaving(true)
+    return !lost
+  }
+
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} guard={guard} onClose={onClose}>
       <form onSubmit={save}>
         <PieceFields id={start.id} draft={draft} onChange={change} photo={photo} data={data} onSeveral={onSeveral} />
         {problem && <p className="problem" role="alert">{problem}</p>}
@@ -66,11 +76,20 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, firstPh
           {onRemove ? (
             <button type="button" className="quiet" disabled={busy} onClick={asking ? remove : () => setAsking(true)}>{asking ? 'Really remove?' : 'Remove'}</button>
           ) : (
-            <button type="button" className="quiet" onClick={onClose}>Cancel</button>
+            <button type="button" className="quiet" onClick={() => guard() && onClose()}>Cancel</button>
           )}
           <button className="main" disabled={busy || !draft.kind || !!draft.newType}>{busy ? (photo.status ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
+      {leaving && (
+        <Sheet title="Leave without saving?" onClose={() => setLeaving(false)}>
+          <p>What you filled in will be lost.</p>
+          <div className="btns">
+            <button type="button" className="quiet" onClick={onClose}>Leave</button>
+            <button type="button" className="main" onClick={() => setLeaving(false)}>Keep editing</button>
+          </div>
+        </Sheet>
+      )}
     </Sheet>
   )
 }

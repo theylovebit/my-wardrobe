@@ -1,4 +1,5 @@
 import { COLD, fitsSeason, moodOf, seasonNow, seasonsOf, WARM } from './style'
+import { layersWell } from './layering'
 import { colorOfPiece } from './names'
 import { type ClothingType, findType, type Item, partsOf, type Slot } from './wardrobe'
 import type { Worn } from './worn'
@@ -122,6 +123,12 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], rece
     points -= Math.max(0, Math.max(...moods) - Math.min(...moods) - 2) * 3
     const occasions = fit.map((i) => partsOf(i.details.Occasion ?? '')).filter((o) => o.length)
     if (occasions.length > 1) points += occasions.some((a) => occasions.some((b) => !a.some((o) => b.includes(o)))) ? -4 : 1.5
+
+    // Two tops or bottoms that people rarely wear over each other.
+    for (const slots of [['base', 'outer'], ['bottom']]) {
+      const [a, b] = fit.filter((i) => slots.includes(slotOf(i)))
+      if (a && b && layersWell(a.kind, b.kind) === false) points -= 3
+    }
 
     // Colors: quiet ones with one or two strong ones.
     const shades = [...new Set(big.flatMap((i) => colorOf(i) ?? (i.kind === 'jeans' ? 'Denim' : [])))]

@@ -697,3 +697,8 @@ dialog[open]::backdrop { animation: show 0.22s ease-out; }
   .paints { flex: 1; min-height: 0; max-height: none; }
   .swatches { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
 }
+
+/* very small phones */
+@media (max-width: 350px) {
+  .topbar button { padding-inline: 5px; gap: 4px; font-size: 14px; }
+}

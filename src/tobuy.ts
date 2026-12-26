@@ -35,10 +35,13 @@ const CURRENCY: Record<Region, string> = { EU: 'EUR', UK: 'GBP', US: 'USD' }
 export const money = (n: number, region: Region) =>
   n.toLocaleString('en-GB', { style: 'currency', currency: CURRENCY[region], currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })
 
-/** Reads "59,90", "€ 59.90" or "1200". Gives undefined for anything else. */
+/** Reads "59,90", "€ 59.90", "1200", "1.299,00" or "1,299". Gives undefined for anything else. */
 export function readPrice(text: string): number | undefined {
-  const m = /^[^\d]*(\d{1,6}(?:[.,]\d{1,2})?)[^\d]*$/.exec(text.trim())
-  return m ? Number(m[1]!.replace(',', '.')) : undefined
+  const m = /^[^\d]*(\d[\d.,'’\s]*)[^\d]*$/.exec(text)
+  // One or two digits at the end are cents, and groups of three are thousands.
+  const parts = /^(\d{1,6}|\d{1,3}(?:[.,'’\s]\d{3})+)(?:[.,](\d{1,2}))?$/.exec(m?.[1]!.replace(/[.,'’\s]+$/, '') ?? '')
+  const price = parts ? Number(`${parts[1]!.replace(/\D/g, '')}.${parts[2] ?? 0}`) : Infinity
+  return price < 1_000_000 ? price : undefined
 }
 
 /** Ticks off one more. Once all are bought, the next tap starts over. */

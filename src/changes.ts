@@ -1,6 +1,18 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 42,
+    date: '2026-12-26',
+    name: 'Second pieces that match',
+    changes: [
+      'When you pick a second top or second bottoms, what people commonly wear with the first piece comes first. Everything else is still there, further down.',
+      'Two bottoms, or a drawn jacket and a shirt, now lie beside each other, so you see both.',
+      'Undo also takes back a new background and what you arranged.',
+      'New fit always starts a new one, also after you left a saved fit halfway. A piece you deleted no longer stops you from saving.',
+      'The form for a piece asks before it closes with something filled in, and prices like 1.299,00 work.',
+    ],
+  },
+  {
     version: 41,
     date: '2026-12-26',
     name: 'Cleaner cutouts',

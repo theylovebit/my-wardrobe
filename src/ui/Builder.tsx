@@ -1,9 +1,10 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { useShuffle } from './useShuffle'
 import { Backdrop, useFreshBackground } from './Backdrop'
 import { bottomsOf, frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { withoutLink } from '../background'
 import { blankItem, findType, type Item, type Slot } from '../wardrobe'
+import { byLayering, hasMatch, partnerOf } from '../layering'
 import { fitNames } from '../names'
 import { Arrange } from './Arrange'
 import { backOf } from './Cards'
@@ -22,6 +23,11 @@ interface Props {
   onDone: (saved: boolean) => void
 }
 
+/** What a step back brings back. */
+interface Moment extends Pick<Outfit, 'pieces' | 'layout' | 'background'> {
+  rolled: string[]
+}
+
 /** The background as it is saved. */
 const plainOf = (o?: Outfit) => (o?.background ? withoutLink(o.background) : null)
 
@@ -33,7 +39,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [frontOff, setFrontOff] = useState(false)
   const [picked, setPicked] = useState<'want' | 'own'>()
   /** What came off because the new piece covers it. */
-  const [swap, setSwap] = useState<Item>()
+  const [swap, setSwap] = useState<Item[]>([])
   const [painting, setPainting] = useState(false)
   const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
@@ -53,24 +59,34 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const isMine = (id: string) => (isPair ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
   // A future fit offers pieces that are not owned first, and the wardrobe next to them.
   const from = !draft.future ? 'own' : (picked ?? (items.some((i) => i.owned && draft.pieces.includes(i.id) && isMine(i.id)) ? 'own' : 'want'))
-  const options = fitting.filter((i) => i.owned === (from === 'own'))
-  // Under a skirt or shorts, leggings are the likely choice.
-  if (second && slots.includes('bottom')) options.sort((a, b) => Number(b.kind === 'leggings') - Number(a.kind === 'leggings'))
-  // For the second piece, a jacket is the likely choice over a shirt, and the other way round.
-  else if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
+  const partner = isPair ? partnerOf(draft.pieces, items, types, slots.includes('bottom') ? 'bottoms' : 'tops', !!second) : undefined
+  const offered = fitting.filter((i) => i.owned === (from === 'own'))
+  // What people commonly wear with the other piece comes first, and everything else is still there.
+  const options = partner ? byLayering(offered, partner) : offered
   const empty = !draft.pieces.length
   /** Pieces that the last shuffle chose. The next one changes only these, and keeps what was picked by hand. */
   const [rolled, setRolled] = useState<string[]>([])
   /** The fit before each change, to go back step by step. */
-  const [past, setPast] = useState<{ pieces: string[]; rolled: string[] }[]>([])
-  const remember = () => setPast((all) => [...all, { pieces: draft.pieces, rolled }].slice(-40))
+  const [past, setPast] = useState<Moment[]>([])
+  const moment = (): Moment => ({ pieces: draft.pieces, rolled, layout: draft.layout, background: draft.background })
+  /** How it was when arranging or the background was opened. All that is done there is one step. */
+  const opened = useRef<Moment | undefined>(draft.arranging ? moment() : undefined)
+  const look = (m: Pick<Outfit, 'layout' | 'background'>) => JSON.stringify([m.layout ?? null, m.background ? withoutLink(m.background) : null])
+  const inStep = !!opened.current && look(opened.current) !== look(draft)
+  /** Ends such a step. */
+  function settle() {
+    const from = opened.current
+    if (from && inStep) setPast((all) => [...all, from].slice(-40))
+    opened.current = undefined
+  }
+  const remember = () => setPast((all) => [...all, moment()].slice(-40))
   function undo() {
-    const last = past.at(-1)!
-    setPast(past.slice(0, -1))
+    const last = inStep ? opened.current! : past.at(-1)!
+    if (!inStep) setPast(past.slice(0, -1))
     setRolled(last.rolled)
-    setSwap(undefined)
+    setSwap([])
     setFrontOff(false)
-    onChange({ ...draft, pieces: last.pieces })
+    onChange({ ...draft, pieces: last.pieces, layout: last.layout, background: last.background })
   }
   const roll = useShuffle(data)
   useFreshBackground(draft, data, onChange)
@@ -84,7 +100,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     const keep = full ? [] : hand
     const pieces = roll([...pool, ...items.filter((i) => keep.includes(i.id) && !pool.includes(i))], keep, draft.pieces)
     remember()
-    setSwap(undefined)
+    setSwap([])
     setRolled(pieces.filter((id) => !keep.includes(id)))
     setFrontOff(false)
     onChange({ ...draft, pieces })
@@ -92,7 +108,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   function put(piece: Item, all = items) {
     const pieces = togglePiece(draft.pieces, piece, all, types, second)
     const legs = (i: Item) => ['full', 'bottom'].includes(slotOf(i))
-    const off = items.find((i) => legs(i) && legs(piece) && slotOf(i) !== slotOf(piece) && draft.pieces.includes(i.id) && !pieces.includes(i.id))
+    const off = items.filter((i) => legs(i) && legs(piece) && slotOf(i) !== slotOf(piece) && draft.pieces.includes(i.id) && !pieces.includes(i.id))
     setSwap(off)
     remember()
     onChange({ ...draft, pieces })
@@ -126,7 +142,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           types={types}
           background={backOf(draft)}
           onChange={(layout) => onChange({ ...draft, layout })}
-          onDone={() => onChange({ ...draft, arranging: false })}
+          onDone={() => { settle(); onChange({ ...draft, arranging: false }) }}
           onSave={() => setAsking('name')}
         >
           {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
@@ -137,13 +153,13 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         <Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
         {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
         <div className="corner">
-          <button type="button" disabled={!past.length} aria-label="Undo the last change" onClick={undo}><Icon name="left" />Undo</button>
-          <button type="button" aria-pressed={painting} onClick={() => setPainting(!painting)}><Icon name="palette" />Background</button>
+          <button type="button" disabled={!past.length && !inStep} aria-label="Undo the last change" onClick={undo}><Icon name="left" />Undo</button>
+          <button type="button" aria-pressed={painting} onClick={() => { if (painting) settle(); else opened.current = moment(); setPainting(!painting) }}><Icon name="palette" />Background</button>
         </div>
       </div>
 
       {painting ? (
-        <Backdrop value={draft.background} data={data} onChange={(background) => onChange({ ...draft, background })} onDone={() => setPainting(false)} />
+        <Backdrop value={draft.background} data={data} onChange={(background) => onChange({ ...draft, background })} onDone={() => { settle(); setPainting(false) }} />
       ) : (
       <div className="panel">
         <div className="tabs">
@@ -162,8 +178,9 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             <button aria-pressed={from === 'own'} onClick={() => setPicked('own')}>My wardrobe</button>
           </div>
         )}
+        {partner && hasMatch(options, partner) && <p className="soft small">What goes well with {partner.name} comes first.</p>}
         <div className="row picks" key={`${step} ${choice} ${from}`}>
-          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { setSwap(undefined); if (draft.pieces.some(isMine)) remember(); onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (pair.length < 2) setChoice(isPair ? 0 : choice) }}>
+          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { setSwap([]); if (draft.pieces.some(isMine)) remember(); onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (pair.length < 2) setChoice(isPair ? 0 : choice) }}>
             <span className="pic">None</span>
             Skip
           </button>
@@ -192,15 +209,15 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           ))}
           {!options.length && <p className="soft small">{from === 'own' ? 'Your wardrobe has nothing for this yet.' : 'Add a piece you’re thinking of buying, or switch to your wardrobe.'}</p>}
         </div>
-        {swap && (
+        {!!swap.length && (
           <p className="note-box swap" role="status">
-            <span>{swap.name} came off, because {slotOf(swap) === 'full' ? 'it already covers the legs' : 'a full-body piece goes in its place'}.</span>
+            <span>{swap.map((i) => i.name).join(' and ')} came off, because {slotOf(swap[0]!) === 'full' ? 'it already covers the legs' : 'a full-body piece goes in its place'}.</span>
             <button className="link" onClick={undo}>Undo</button>
           </p>
         )}
         <div className="btns">
           <button className="quiet back" disabled={!pool.length} onClick={shuffle}><Icon name="shuffle" />Shuffle</button>
-          <button className="quiet back" disabled={empty} onClick={() => onChange({ ...draft, arranging: true })}><Icon name="move" />Arrange</button>
+          <button className="quiet back" disabled={empty} onClick={() => { opened.current = moment(); onChange({ ...draft, arranging: true }) }}><Icon name="move" />Arrange</button>
           <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
         </div>
       </div>
