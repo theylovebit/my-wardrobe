@@ -99,7 +99,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       )}
 
       {fit && (
-        <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={close} onEdit={() => onEdit(fit)}>
+        <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={close} onEdit={onEdit}>
           {missing.length > 0 ? (
             <section className="toget">
               <h3>Still to get</h3>

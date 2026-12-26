@@ -60,7 +60,7 @@ export function FitGrid({ fits, items, types, note, onOpen }: Fits) {
       {fits.map((o, n) => (
         <button key={o.id} className="card" onClick={() => onOpen(o.id)}>
           <span className="pic fit" style={{ background: tints[n] }}>
-            <Flat pieces={o.pieces} items={items} types={types} />
+            <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
           </span>
           <strong>{o.name}</strong>
           {note && <span className="soft small">{note(o)}</span>}

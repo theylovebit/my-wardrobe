@@ -66,12 +66,12 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
           <button className="main" disabled={!owned.length} onClick={() => onShuffle([])}>Build your first fit</button>
         </div>
       )}
-      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={() => onEdit(open)}><PlanDay outfit={open} data={data} /></OutfitSheet>}
+      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit}><PlanDay outfit={open} data={data} /></OutfitSheet>}
     </div>
   )
 }
 
-export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: () => void; children?: ReactNode }) {
+export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: (o: Outfit) => void; children?: ReactNode }) {
   const [frontOff, setFrontOff] = useState(false)
   const [asking, setAsking] = useState(false)
   const [shownId, setShownId] = useState<string>()
@@ -118,7 +118,8 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
           {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
           <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
           <button className="quiet" disabled={busy} onClick={() => run(() => data.saveOutfit({ ...outfit, id: crypto.randomUUID(), name: `${outfit.name} copy`.slice(0, 120), favorite: false }))}>Copy</button>
-          <button className="main wide" onClick={onEdit}>Edit</button>
+          <button className="quiet" onClick={() => onEdit({ ...outfit, arranging: true })}>Arrange</button>
+          <button className="main wide" onClick={() => onEdit(outfit)}>Edit</button>
         </div>
       )}
       </div>

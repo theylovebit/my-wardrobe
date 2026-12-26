@@ -72,7 +72,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
         </div>
       )}
 
-      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={() => onEditFit(fit)} />}
+      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
       {open === 'edit' && <EditProfile profile={profile} onSave={data.saveProfile} onClose={close} />}
       {open === 'settings' && <SettingsSheet settings={settings} onSave={data.saveSettings} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}

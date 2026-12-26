@@ -134,3 +134,13 @@ test('what was worn is private, replaced as a whole, and outlives the outfit', a
   await as(OWNER, `select save_worn('2026-12-20', array[]::uuid[])`)
   expect(await count(OWNER)).toBe(0)
 })
+
+test('an arrangement is saved with a fit, and older versions of the app can still save without one', async () => {
+  const layout = async () => (await as(OWNER, `select layout from outfits where id = '${FIT}'`)).rows[0]!.layout
+  await as(OWNER, `select save_outfit(outfit_id => '${FIT}', outfit_name => 'Weekend', is_future => false, item_ids => '{}'::uuid[], arrangement => '[{"id":"a","x":1}]')`)
+  expect(await layout()).toEqual([{ id: 'a', x: 1 }])
+  await expect(as(OWNER, `update outfits set layout = '{}'`)).rejects.toThrow()
+  await as(OWNER, save(FIT, 'Weekend'))
+  expect(await layout()).toBeNull()
+  await expect(as(null, save(FIT, 'Mine'))).rejects.toThrow()
+})

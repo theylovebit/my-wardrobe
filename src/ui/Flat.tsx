@@ -1,26 +1,32 @@
-import { layOut, SPOTS, STAGE } from '../outfit'
+import type { Arranged } from '../arrange'
+import { besideOf, frontOf, layOut, SPOTS, STAGE, topsOf } from '../outfit'
 import { type ClothingType, findType, type Item, type Slot } from '../wardrobe'
 import { Picture, pictureOf } from './bits'
 
-const place = (b: { x: number; y: number; w: number; h: number }) => ({
+export const place = (b: { x: number; y: number; w: number; h: number; turn?: number }) => ({
   left: `${(b.x / STAGE.width) * 100}%`,
   top: `${(b.y / STAGE.height) * 100}%`,
   width: `${(b.w / STAGE.width) * 100}%`,
   height: `${(b.h / STAGE.height) * 100}%`,
+  rotate: b.turn ? `${b.turn}deg` : undefined,
 })
 
-const HINTS = [
-  { name: 'Head', slot: 'head' as Slot, spots: ['hat', 'glasses', 'scarf'], at: SPOTS.hat! },
-  { name: 'Top', slot: 'base' as Slot, spots: ['base', 'outer'], at: { ...SPOTS.base!, h: 200 } },
-  { name: 'Bottoms', slot: 'bottom' as Slot, spots: ['bottom'], at: { ...SPOTS.bottom!, h: 262 } },
-  { name: 'Shoes', slot: 'shoes' as Slot, spots: ['shoes'], at: { ...SPOTS.shoes!, x: 22, w: 182, y: 582, h: 116 } },
-  { name: 'Accessories', slot: 'accessories' as Slot, spots: ['accessories'], at: { x: 226, y: 582, w: 182, h: 116 } },
-]
+const HINTS = (two: boolean, heads: number) => {
+  const { head, rest } = besideOf(two, heads, true)
+  return [
+    { name: 'Head', slot: 'head' as Slot, at: { ...head, h: Math.min(head.h, 100) } },
+    { name: 'Top', slot: 'base' as Slot, at: { ...SPOTS.base, h: 232 } },
+    { name: 'Bottoms', slot: 'bottom' as Slot, at: SPOTS.bottom },
+    { name: 'Shoes', slot: 'shoes' as Slot, at: { ...SPOTS.shoes, x: 274, w: 150, y: 584, h: 114 } },
+    { name: 'Accessories', slot: 'accessories' as Slot, at: { ...rest, y: rest.y + 6, h: Math.min(rest.h - 6, 240) } },
+  ]
+}
 
 interface Props {
   pieces: string[]
   items: Item[]
   types: ClothingType[]
+  layout?: Arranged[] | null
   frontOff?: boolean
   /** Shows dashed boxes where nothing has been picked yet. */
   hints?: boolean
@@ -33,16 +39,16 @@ interface Props {
   shownId?: string
 }
 
-/** The outfit laid out flat, head at the top and accessories next to the shoes. */
-export function Flat({ pieces, items, types, frontOff, hints, onPart, part, onShow, shownId }: Props) {
-  const placed = layOut(pieces, items, types, frontOff)
+/** The outfit laid out flat, the big pieces on the left and everything else beside them. */
+export function Flat({ pieces, items, types, layout, frontOff, hints, onPart, part, onShow, shownId }: Props) {
+  const placed = layOut(pieces, items, types, { frontOff, layout, reserve: hints })
   // A hidden piece stays on the page, so that it can slide out of sight and back.
-  const away = frontOff ? layOut(pieces, items, types).find((p) => p.spot === 'front' || !placed.some((q) => q.item.id === p.item.id)) : undefined
+  const away = frontOff ? layOut(pieces, items, types, { layout, reserve: hints }).find((p) => !placed.some((q) => q.item.id === p.item.id)) : undefined
   const all = away ? [...placed, away] : placed
   const taken = new Set(items.filter((i) => pieces.includes(i.id)).map((i) => findType(types, i.kind).slot as string))
   return (
     <div className="flat" role={onShow || onPart ? 'group' : 'img'} aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || 'nothing picked yet'}`}>
-      {hints && HINTS.filter((h) => !taken.has(h.spots[0] === 'hat' ? 'head' : h.spots[0]!) && !h.spots.some((s) => taken.has(s))).map((h) => (
+      {hints && HINTS(!!frontOf(topsOf(pieces, items, types), types), placed.filter((p) => p.type.slot === 'head').length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
         <button key={h.name} type="button" className="hint" aria-label={`Choose ${h.name.toLowerCase()}`} aria-pressed={h.name === part} style={place(h.at)} onClick={() => onPart?.({ slot: h.slot })}>{h.name}</button>
       ))}
       {all.map((p) => {

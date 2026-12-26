@@ -12,7 +12,7 @@ const items = [
 const find = (id: string) => items.find((i) => i.id === id)!
 const pick = (...ids: string[]) => ids.reduce<string[]>((all, id) => togglePiece(all, find(id), items, BUILT_IN_TYPES), [])
 const second = (pieces: string[], id: string) => togglePiece(pieces, find(id), items, BUILT_IN_TYPES, true)
-const lay = (ids: string[], off = false) => layOut(ids, items, BUILT_IN_TYPES, off)
+const lay = (ids: string[], off = false) => layOut(ids, items, BUILT_IN_TYPES, { frontOff: off })
 
 test('one piece per spot, and picking it again takes it off', () => {
   expect(pick('tee', 'shirt')).toEqual(['shirt'])
@@ -43,7 +43,8 @@ test('a jacket can be worn alone, and lies in front of a shirt in any order', ()
 test('a front piece that would hide the other one is laid beside it', () => {
   for (const [first, other] of [['tee', 'photo jacket'], ['shirt', 'tee']] as const) {
     const [back, front] = lay(second(pick(first), other))
-    expect(front!.x - back!.x).toBeGreaterThan(60)
+    expect(front!.item.id).toBe(first === 'tee' ? 'photo jacket' : 'shirt')
+    expect(back!.x - front!.x).toBeGreaterThan(60)
   }
 })
 
@@ -57,4 +58,23 @@ test('everything stays inside the preview, with any number of accessories', () =
       expect(p.y + p.h).toBeLessThanOrEqual(STAGE.height)
     }
   }
+})
+
+test('small things keep clear of each other', () => {
+  for (let n = 2; n <= 9; n++) {
+    const small = lay(pick('cap', 'shades', 'tee', 'jeans', 'boots', ...items.slice(-n).map((i) => i.id))).slice(3)
+    expect(small).toHaveLength(2 + n)
+    for (const a of small) for (const b of small) if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true)
+  }
+})
+
+test('an arranged fit keeps its places, and new pieces lie on top', () => {
+  const layout = [
+    { id: 'jeans', x: 10, y: 20, w: 100, h: 200, turn: 12 },
+    { id: 'gone', x: 0, y: 0, w: 9, h: 9, turn: 0 },
+    { id: 'tee', x: 200, y: 20, w: 90, h: 90, turn: 0 },
+  ]
+  const all = layOut(['tee', 'jeans', 'boots'], items, BUILT_IN_TYPES, { layout })
+  expect(all.map((p) => p.item.id)).toEqual(['jeans', 'tee', 'boots'])
+  expect(all[0]).toMatchObject({ x: 10, y: 20, w: 100, h: 200, turn: 12 })
 })

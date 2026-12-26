@@ -75,7 +75,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <h2>Today’s fit</h2>
               {fit ? (
                 <>
-                  <button className="big tall look-at" aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} items={data.items} types={types} /></button>
+                  <button className="big tall look-at" aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} /></button>
                   <strong>{fit.name}</strong>
                   <div className="btns">
                     <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
@@ -114,7 +114,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           )}
         </>
       )}
-      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={() => onEdit(open)}><PlanDay outfit={open} data={data} /></OutfitSheet>}
+      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit}><PlanDay outfit={open} data={data} /></OutfitSheet>}
     </div>
   )
 }

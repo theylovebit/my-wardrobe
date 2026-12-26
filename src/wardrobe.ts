@@ -74,6 +74,13 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('belt', 'Belt', 'accessories'),
   type('keychain', 'Keychain', 'accessories'),
   type('bag', 'Bag', 'accessories'),
+  type('backpack', 'Backpack', 'accessories'),
+  type('headphones', 'Headphones', 'accessories'),
+  type('bracelet', 'Bracelet', 'accessories'),
+  type('pin', 'Brooch or pin', 'accessories'),
+  type('wallet', 'Wallet', 'accessories'),
+  type('gloves', 'Gloves', 'accessories'),
+  type('tie', 'Tie', 'accessories'),
 ]
 
 /** Offered as tags, next to what the person used before. */

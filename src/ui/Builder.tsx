@@ -3,6 +3,7 @@ import { shuffled } from '../shuffle'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { blankItem, findType, type Item, type Slot } from '../wardrobe'
 import { fitNames } from '../names'
+import { Arrange } from './Arrange'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -29,7 +30,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
 
   const idea = data.ideas.find((i) => i.id === draft.idea)
   const saved = outfits.find((o) => o.id === draft.id)
-  const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
+  const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '') || JSON.stringify(draft.layout ?? null) !== JSON.stringify(saved?.layout ?? null)
   const { choices } = STEPS[step]!
   const { slots, second } = choices[choice]!
   const slotOf = (i: Item) => findType(types, i.kind).slot
@@ -80,16 +81,24 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
       <header className="bar">
         <button onClick={() => (changed ? setAsking('leave') : onDone(false))}>Close</button>
         <h1>{saved ? 'Edit fit' : draft.future ? 'New future fit' : 'New fit'}</h1>
-        <span />
+        {front && !draft.arranging ? <button onClick={() => setFrontOff(!frontOff)}>{frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}</button> : <span />}
       </header>
 
+      {draft.arranging && !empty ? (
+        <Arrange
+          fit={draft}
+          items={items}
+          types={types}
+          onChange={(layout) => onChange({ ...draft, layout })}
+          onDone={() => onChange({ ...draft, arranging: false })}
+          onSave={() => setAsking('name')}
+        >
+          {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
+        </Arrange>
+      ) : (
+      <>
       <div className="stage">
-        <Flat pieces={draft.pieces} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
-        {front && (
-          <button className="quiet" onClick={() => setFrontOff(!frontOff)}>
-            {frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}
-          </button>
-        )}
+        <Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
         {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
       </div>
 
@@ -142,9 +151,13 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         </div>
         <div className="btns">
           <button className="quiet back" disabled={!pool.length} onClick={shuffle}>Shuffle</button>
+          <button className="quiet back" disabled={empty} onClick={() => onChange({ ...draft, arranging: true })}>Arrange</button>
           <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
         </div>
       </div>
+
+      </>
+      )}
 
       {asking === 'leave' && (
         <Sheet title="Leave without saving?" onClose={() => setAsking(undefined)}>
@@ -176,12 +189,12 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           fit={draft}
           onClose={() => setAsking(undefined)}
           onSave={async (name) => {
-            const { idea: _idea, ...fit } = draft
-            await data.saveOutfit({ ...fit, name })
+            const { idea: _idea, arranging: _arranging, layout, ...fit } = draft
+            await data.saveOutfit({ ...fit, name, layout: layout?.filter((a) => fit.pieces.includes(a.id)) ?? null })
             onDone(true)
           }}
         >
-          <div className="big tall"><Flat pieces={draft.pieces} items={items} types={types} /></div>
+          <div className="big tall"><Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} /></div>
         </NameSheet>
       )}
     </main>

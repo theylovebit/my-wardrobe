@@ -50,7 +50,7 @@ export class SupabaseStore implements Store {
     const [items, types, outfits, profile, plans, worn, ideas] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
-      this.db.from('outfits').select('id, name, future, favorite, outfit_items (item_id, position)').order('created_at', { ascending: false }),
+      this.db.from('outfits').select('id, name, future, favorite, layout, outfit_items (item_id, position)').order('created_at', { ascending: false }),
       this.db.from('profiles').select('settings, name, about, photo').maybeSingle(),
       this.db.from('plans').select('day, outfit_id').order('day', { ascending: false }),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
@@ -149,7 +149,7 @@ export class SupabaseStore implements Store {
   }
 
   async saveOutfit(o: Outfit) {
-    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces })
+    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null })
     if (error) throw error
   }
 

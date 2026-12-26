@@ -152,7 +152,7 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await button('Shoes').first().click()
   await button('Socks').click()
   await pick('White socks')
-  const all = 'Blue jeans, White tee, Denim jacket, White socks, Red sneakers'
+  const all = 'Blue jeans, White tee, Denim jacket, Red sneakers, White socks'
   await expect(flat(all)).toBeVisible()
   await button('Name and save').click()
   await page.getByRole('textbox', { name: 'Name' }).fill('Weekend')
@@ -172,7 +172,7 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await page.getByRole('textbox', { name: 'Name' }).fill('No tee')
   await button('Save fit').click()
   await card(page, 'No tee').click()
-  await expect(page.getByRole('dialog').getByRole('group')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, White socks, Red sneakers')
+  await expect(page.getByRole('dialog').getByRole('group')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, Red sneakers, White socks')
   await button('Delete').click()
   await button('Delete for good').click()
   await expect(page.locator('.card')).toHaveCount(1)
@@ -1127,4 +1127,75 @@ test('the first page shows what to wear today, an idea and the newest pieces', a
   await button('Wardrobe').click()
   await expect(page.getByRole('heading', { name: 'Wardrobe', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('arrange a fit with mouse, fingers and buttons, keep it, and go back to the automatic layout', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const [name, type] of [['White tee', 'T-shirt'], ['Blue jeans', 'Pants']] as const) await add(page, name, type)
+  await button('New fit').click()
+  await button('Choose top').click()
+  await page.locator('.pick', { hasText: 'White tee' }).click()
+  await button('Choose bottoms').click()
+  await page.locator('.pick', { hasText: 'Blue jeans' }).click()
+  await button('Arrange').click()
+  const board = page.getByRole('group', { name: 'Arrange your fit' })
+  await expect(board).toHaveAttribute('aria-busy', 'false')
+  const jeans = board.getByRole('button', { name: 'Blue jeans' })
+  const styleOf = (what = jeans) => what.evaluate((e: HTMLElement) => ({ left: parseFloat(e.style.left), width: parseFloat(e.style.width), turn: parseFloat(e.style.rotate || '0') }))
+  const before = await styleOf()
+
+  const box = (await jeans.boundingBox())!
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height * 0.7 }
+  await page.mouse.move(middle.x, middle.y)
+  await page.mouse.down()
+  await page.mouse.move(middle.x + 60, middle.y, { steps: 4 })
+  await page.mouse.up()
+  await expect(jeans).toHaveAttribute('aria-pressed', 'true')
+  const dragged = await styleOf()
+  expect(dragged.left).toBeGreaterThan(before.left + 10)
+  expect(dragged.width).toBeCloseTo(before.width, 0)
+
+  await button('Bigger').click()
+  await button('Turn right').click()
+  expect((await styleOf()).turn).toBe(10)
+  expect((await styleOf()).width).toBeGreaterThan(dragged.width)
+  await expect(board.getByRole('button').last()).toHaveAccessibleName('White tee')
+  await button('Forward').click()
+  await expect(board.getByRole('button').last()).toHaveAccessibleName('Blue jeans')
+
+  // Two fingers move apart, also when they are next to the piece.
+  const touch = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: middle.x + 60 + x, y: middle.y, id })) })
+  await button('Smaller').click()
+  await button('Smaller').click()
+  const wide = (await styleOf()).width
+  await send('touchStart', -20)
+  await send('touchStart', -20, 20)
+  await send('touchMove', -25, 25)
+  await send('touchMove', -30, 30)
+  await send('touchEnd')
+  await expect.poll(async () => (await styleOf()).width / wide).toBeCloseTo(1.5, 1)
+
+  // It survives a refresh, and shows the same everywhere.
+  const kept = await styleOf()
+  await page.reload()
+  await expect(board).toHaveAttribute('aria-busy', 'false')
+  expect((await styleOf()).turn).toBe(kept.turn)
+  await button('Name and save').click()
+  await page.getByLabel('Name', { exact: true }).fill('Tilted')
+  await button('Save fit').click()
+  await expect(card(page, 'Tilted')).toBeVisible()
+  const shown = await styleOf(card(page, 'Tilted').locator('.piece').last())
+  expect(shown.turn).toBe(kept.turn)
+  expect(shown.width).toBeCloseTo(kept.width, 0)
+
+  await card(page, 'Tilted').click()
+  await button('Arrange').click()
+  await button('Reset').click()
+  await expect.poll(async () => (await styleOf()).turn).toBe(0)
+  await button('Name and save').click()
+  await button('Save fit').click()
+  await expect(card(page, 'Tilted')).toBeVisible()
+  expect((await styleOf(card(page, 'Tilted').locator('.piece').first())).turn).toBe(0)
 })

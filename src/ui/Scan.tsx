@@ -19,7 +19,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
   const stage = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [plan, setPlan] = useState<Plan>()
-  const placed = layOut(outfit.pieces, items, types, frontOff)
+  const placed = layOut(outfit.pieces, items, types, { frontOff, layout: outfit.layout })
   const index = placed.findIndex((p) => p.item.id === shownId)
   const spot = placed[index]
 
@@ -48,7 +48,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
       onPointerLeave={(e) => e.pointerType === 'mouse' && onShow(undefined)}
       onClick={(e) => !(e.target as Element).closest('button') && onShow(undefined)}
     >
-      <Flat pieces={outfit.pieces} items={items} types={types} frontOff={frontOff} shownId={shownId} onShow={onShow} />
+      <Flat pieces={outfit.pieces} layout={outfit.layout} items={items} types={types} frontOff={frontOff} shownId={shownId} onShow={onShow} />
       {spot && plan && (
         <svg className="beam" key={`beam ${shownId}`} aria-hidden="true">
           <circle cx={plan.line[0].x} cy={plan.line[0].y} r="10" />
