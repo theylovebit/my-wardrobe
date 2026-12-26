@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
+import { blankItem, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
 import type { WardrobeData } from './data'
 import { Chip, hue, Icon, Picture, pictureOf } from './bits'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
 
-type Open = { sheet: 'edit'; item?: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
+type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
 
@@ -28,6 +28,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
   const count = filterCount(search.filters)
   const close = () => setOpen(null)
+  const add = () => setOpen({ sheet: 'edit', start: blankItem() })
   const current = open?.sheet === 'item' ? owned.find((i) => i.id === open.id) : undefined
 
   return (
@@ -41,7 +42,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           <button className="icon" aria-label={`Switch to ${look === 'dark' ? 'light' : 'dark'} mode`} onClick={onSwitchLook}>
             <Icon name={look === 'dark' ? 'sun' : 'moon'} />
           </button>
-          <button className="main" disabled={!items} onClick={() => setOpen({ sheet: 'edit' })}>
+          <button className="main" disabled={!items} onClick={add}>
             Add clothes
           </button>
         </div>
@@ -98,7 +99,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
         <div className="center">
           <h2>Your wardrobe is empty</h2>
           <p className="soft">Start with the things you wear most. A photo on a plain floor or bed works well.</p>
-          <button className="main" onClick={() => setOpen({ sheet: 'edit' })}>Add your first piece</button>
+          <button className="main" onClick={add}>Add your first piece</button>
         </div>
       )}
       {owned.length > 0 && !shown.length && <p className="center soft">Nothing matches. Try removing a filter.</p>}
@@ -112,7 +113,9 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
 
       {open?.sheet === 'edit' && (
         <EditSheet
-          item={open.item}
+          title={open.item ? 'Edit piece' : 'Add clothes'}
+          submit={open.item ? 'Save' : 'Add to wardrobe'}
+          start={open.start}
           items={items ?? []}
           types={types}
           onClose={close}
@@ -129,7 +132,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           item={current}
           type={findType(types, current.kind)}
           onClose={close}
-          onEdit={() => setOpen({ sheet: 'edit', item: current })}
+          onEdit={() => setOpen({ sheet: 'edit', item: current, start: current })}
           outfits={outfits.filter((o) => o.pieces.includes(current.id)).map((o) => o.name)}
           onBuild={() => onBuild(current)}
           onRemove={async () => {

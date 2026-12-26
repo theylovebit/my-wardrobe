@@ -8,6 +8,9 @@ const ICONS = {
   hanger: 'M12 8a2 2 0 1 1 2-2c0 1.5-2 1.5-2 3L3 16c-1 1-.5 3 1 3h16c1.5 0 2-2 1-3L12 9',
   shirt: 'M8 3L3 6 1.5 11 5 12V21H19V12L22.5 11 21 6 16 3Q12 7 8 3Z',
   plus: 'M12 5V19M5 12H19',
+  minus: 'M5 12H19',
+  bag: 'M5 8H19L20 21H4ZM8.500 8Q8.500 3 12 3T15.500 8',
+  check: 'M5 12.5L10 17.500 19 7',
   close: 'M6 6L18 18M18 6L6 18',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */

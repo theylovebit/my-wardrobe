@@ -158,3 +158,69 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await button('Remove').click()
   await expect(page.getByText('It also comes out of: Weekend.')).toBeVisible()
 })
+
+test('keep a to-buy list and move what is bought to the wardrobe', async ({ page }) => {
+  const row = (name: string) => page.locator('.list li', { hasText: name })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const tick = (name: string) => page.getByRole('checkbox', { name: `Bought ${name}` })
+  const save = async (name: string) => {
+    await button(name).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+
+  await button('To buy').click()
+  await button('Add to list').click()
+  await page.getByLabel('What is it?').selectOption({ label: 'Jacket' })
+  await page.getByLabel('Name', { exact: true }).fill('Rain jacket')
+  await button('One more').click()
+  await page.getByLabel('Note or link').fill('For autumn https://shop.example/jacket')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to list' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button('Add to list').click()
+  await page.getByLabel('What is it?').selectOption({ label: 'Boots' })
+  await page.getByLabel('Name', { exact: true }).fill('Black boots')
+  const picture = Buffer.from(await cutOutPicture(page), 'base64')
+  await page.locator('input[type=file]').setInputFiles({ name: 'boots.png', mimeType: 'image/png', buffer: picture })
+  await expect(button('Cut out')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to list' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await expect(page.getByText('3 pieces to go')).toBeVisible()
+  await expect(row('Rain jacket')).toContainText('2 to buy · For autumn')
+  await expect(row('Rain jacket').getByRole('link')).toHaveAttribute('href', 'https://shop.example/jacket')
+
+  // What is on the list is not in the wardrobe, and cannot be put in a normal fit.
+  await button('Wardrobe').click()
+  await expect(page.getByText('Your wardrobe is empty')).toBeVisible()
+  await button('New fit').click()
+  await button('Shoes').first().click()
+  await expect(page.getByText('Nothing here yet')).toBeVisible()
+  await button('Close').click()
+  await button('To buy').click()
+
+  // One of two jackets: the other stays on the list.
+  await tick('Rain jacket').click()
+  await expect(row('Rain jacket')).toContainText('1 of 2 bought')
+  await row('Rain jacket').getByRole('button', { name: 'Move to wardrobe' }).click()
+  await page.getByLabel('Brand', { exact: true }).fill('Nike')
+  await save('Add to wardrobe')
+  await expect(page.getByText('Rain jacket is in your wardrobe now.')).toBeVisible()
+  await expect(page.getByText('2 pieces to go')).toBeVisible()
+
+  // The last one leaves the list and keeps its picture.
+  await tick('Black boots').click()
+  await expect(tick('Black boots')).toBeChecked()
+  await page.reload()
+  await row('Black boots').getByRole('button', { name: 'Move to wardrobe' }).click()
+  await save('Add to wardrobe')
+  await expect(row('Black boots')).toHaveCount(0)
+  await button('Wardrobe').click()
+  await expect(page.locator('.card')).toHaveCount(2)
+  await expect(card(page, 'Black boots').locator('img')).toBeVisible()
+
+  await button('To buy').click()
+  await row('Rain jacket').getByRole('button', { name: /Rain jacket/ }).first().click()
+  await button('Remove').click()
+  await save('Really remove?')
+  await expect(page.getByText('Nothing to buy')).toBeVisible()
+})

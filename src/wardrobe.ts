@@ -1,3 +1,5 @@
+import type { ToBuy } from './tobuy'
+
 /** Where a piece goes on an outfit. */
 export type Slot = 'head' | 'base' | 'outer' | 'bottom' | 'extra' | 'shoes' | 'socks' | 'accessories'
 export type Part = 'head' | 'top' | 'bottoms' | 'shoes' | 'accessories'
@@ -19,7 +21,11 @@ export interface Item {
   photo: string | null
   /** A link that can be shown right now. It expires, so it is never stored. */
   photoUrl?: string
+  /** Set while the piece is on the to-buy list. */
+  to_buy?: ToBuy | null
 }
+
+export const blankItem = (): Item => ({ id: crypto.randomUUID(), name: '', kind: 'tee', owned: true, details: { Brand: '', Size: '' }, photo: null })
 
 export const PARTS: { id: Part; name: string }[] = [
   { id: 'head', name: 'Head' },

@@ -6,10 +6,11 @@ import { Icon } from './bits'
 import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Outfits } from './Outfits'
+import { ToBuy } from './ToBuy'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'fit'
-const viewNow = (): View => (['outfits', 'fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'wardrobe' | 'outfits' | 'fit' | 'buy'
+const viewNow = (): View => (['outfits', 'fit', 'buy'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
 const go = (v: View) => {
   location.hash = v
 }
@@ -60,7 +61,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       />
     )
 
-  const tab = (v: View, icon: 'hanger' | 'shirt', name: string) => (
+  const tab = (v: View, icon: 'hanger' | 'shirt' | 'bag', name: string) => (
     <button aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
       <Icon name={icon} />
       {name}
@@ -71,11 +72,12 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       <nav aria-label="Main">
         <b>My Wardrobe</b>
         {tab('wardrobe', 'hanger', 'Wardrobe')}
+        {tab('outfits', 'shirt', 'Outfits')}
         <button className="plus" onClick={() => go('fit')}>
           <i><Icon name="plus" /></i>
           New fit
         </button>
-        {tab('outfits', 'shirt', 'Outfits')}
+        {tab('buy', 'bag', 'To buy')}
       </nav>
       <main>
         {data.problem && (
@@ -85,6 +87,8 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         )}
         {view === 'outfits' ? (
           <Outfits data={data} onNew={() => go('fit')} onEdit={build} />
+        ) : view === 'buy' ? (
+          <ToBuy data={data} />
         ) : (
           <Wardrobe data={data} look={look} onSwitchLook={switchLook} account={account} onBuild={(item: Item) => build(blank([item.id]))} />
         )}

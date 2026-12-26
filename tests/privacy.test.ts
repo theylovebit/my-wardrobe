@@ -75,6 +75,15 @@ test('outfits hold only your own pieces', async () => {
   await expect(as(FRIEND, save(FIT, 'Mine now'))).rejects.toThrow(/row-level security/)
 })
 
+test('a to-buy entry is a piece that is not owned, with a sensible amount', async () => {
+  const add = (owned: boolean, toBuy: string) => as(OWNER, `insert into items (name, kind, owned, to_buy) values ('Jacket', 'jacket', ${owned}, '${toBuy}') returning id`)
+  await expect(add(true, '{"amount":1,"got":0,"note":""}')).rejects.toThrow(/items_to_buy/)
+  for (const bad of ['{}', '{"amount":0,"got":0,"note":""}', '{"amount":2,"got":3,"note":""}', '{"amount":2,"got":0}']) await expect(add(false, bad)).rejects.toThrow(/items_to_buy/)
+  const { rows } = await add(false, '{"amount":2,"got":1,"note":"Rain"}')
+  await as(OWNER, `update items set owned = true, to_buy = null where id = '${rows[0]!.id}'`)
+  await as(OWNER, `delete from items where id = '${rows[0]!.id}'`)
+})
+
 test('saving again replaces the pieces, and a removed piece leaves its outfits', async () => {
   const hat = '00000000-0000-0000-0000-00000000000d'
   await as(OWNER, `insert into items (id, name, kind) values ('${hat}', 'Cap', 'cap')`)

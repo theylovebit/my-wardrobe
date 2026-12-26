@@ -9,7 +9,7 @@ export const supabase = url && key ? createClient(url, key) : null
 
 const BUCKET = 'clothes'
 const LINK_SECONDS = 60 * 60 * 24
-const COLUMNS = 'id, name, kind, owned, details, photo'
+const COLUMNS = 'id, name, kind, owned, details, photo, to_buy'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {

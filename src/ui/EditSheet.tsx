@@ -1,18 +1,23 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import type { PhotoChange } from '../data/store'
 import { cutOut, shrink } from '../photo'
+import { MOST } from '../tobuy'
 import { cleanDetails, type ClothingType, detailNames, findByName, findType, type Item, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 
 const NEW_TYPE = '+'
 
 interface Props {
-  item?: Item
+  title: string
+  submit: string
+  /** The piece as it is now, or a blank one. */
+  start: Item
   items: Item[]
   types: ClothingType[]
   onClose: () => void
   onAddType: (name: string, slot: Slot) => Promise<ClothingType>
   onSave: (item: Item, photo: PhotoChange) => Promise<void>
+  onRemove?: () => Promise<void>
 }
 
 /** A picked photo in both versions. `use` is the one that gets saved. */
@@ -33,10 +38,12 @@ function useBlobUrl(blob?: Blob) {
   return url
 }
 
-export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Props) {
-  const [name, setName] = useState(item?.name ?? '')
-  const [kind, setKind] = useState(item?.kind ?? 'tee')
-  const [details, setDetails] = useState<Record<string, string>>(item?.details ?? { Brand: '', Size: '' })
+export function EditSheet({ title, submit, start, items, types, onClose, onAddType, onSave, onRemove }: Props) {
+  const [name, setName] = useState(start.name)
+  const [kind, setKind] = useState(start.kind)
+  const [details, setDetails] = useState(start.details)
+  const [toBuy, setToBuy] = useState(start.to_buy)
+  const [asking, setAsking] = useState(false)
   const [picked, setPicked] = useState<Picked>()
   const [cutting, setCutting] = useState('')
   const [newType, setNewType] = useState<{ name: string; slot: Slot }>()
@@ -46,7 +53,7 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
   const latest = useRef(0)
 
   const photo = picked && (picked.use === 'cut' ? picked.cut : picked.original)
-  const url = useBlobUrl(photo) ?? item?.photoUrl
+  const url = useBlobUrl(photo) ?? start.photoUrl
   const type = findType(types, kind)
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -77,6 +84,8 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
     if (turn === latest.current) setCutting('')
   }
 
+  const setAmount = (amount: number) => setToBuy((b) => b && { ...b, amount, got: Math.min(b.got, amount) })
+
   async function addType() {
     const wanted = newType!.name.trim()
     if (!wanted) return
@@ -106,12 +115,11 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
     try {
       await onSave(
         {
-          id: item?.id ?? crypto.randomUUID(),
+          ...start,
           name: name.trim() || type.name,
           kind,
-          owned: item?.owned ?? true,
-          details: cleanDetails(details, items.filter((i) => i.id !== item?.id)),
-          photo: item?.photo ?? null,
+          details: cleanDetails(details, items.filter((i) => i.id !== start.id)),
+          to_buy: toBuy && { ...toBuy, note: toBuy.note.trim() },
         },
         photo,
       )
@@ -121,10 +129,20 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
     }
   }
 
+  async function remove() {
+    setBusy(true)
+    try {
+      await onRemove!()
+    } catch (err) {
+      setProblem(messageOf(err))
+      setBusy(false)
+    }
+  }
+
   const more = detailNames(items).filter((k) => !(k in details))
 
   return (
-    <Sheet title={item ? 'Edit piece' : 'Add clothes'} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form onSubmit={save}>
         <div className="big" aria-busy={!!cutting}><Picture url={url} type={type} color={details.Color} /></div>
         {cutting && <p className="soft small" role="status">{cutting}</p>}
@@ -171,6 +189,21 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
           <input maxLength={120} placeholder="For example, grey hoodie" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
 
+        {toBuy && (
+          <>
+            <div className="amount" role="group" aria-label="How many">
+              <b>How many?</b>
+              <button type="button" className="icon" aria-label="One less" disabled={toBuy.amount === 1} onClick={() => setAmount(toBuy.amount - 1)}><Icon name="minus" /></button>
+              <output>{toBuy.amount}</output>
+              <button type="button" className="icon" aria-label="One more" disabled={toBuy.amount === MOST} onClick={() => setAmount(toBuy.amount + 1)}><Icon name="plus" /></button>
+            </div>
+            <label>
+              Note or link
+              <input maxLength={500} placeholder="Shop link, or for rainy days" value={toBuy.note} onChange={(e) => setToBuy({ ...toBuy, note: e.target.value })} />
+            </label>
+          </>
+        )}
+
         {Object.entries(details).map(([key, value]) => {
           const common = valuesOf(items, key).slice(0, 6)
           return (
@@ -210,8 +243,12 @@ export function EditSheet({ item, items, types, onClose, onAddType, onSave }: Pr
 
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">
-          <button type="button" className="quiet" onClick={onClose}>Cancel</button>
-          <button className="main" disabled={busy || !!cutting || !!newType}>{busy ? 'Saving…' : item ? 'Save' : 'Add to wardrobe'}</button>
+          {onRemove ? (
+            <button type="button" className="quiet" disabled={busy} onClick={asking ? remove : () => setAsking(true)}>{asking ? 'Really remove?' : 'Remove'}</button>
+          ) : (
+            <button type="button" className="quiet" onClick={onClose}>Cancel</button>
+          )}
+          <button className="main" disabled={busy || !!cutting || !!newType}>{busy ? 'Saving…' : submit}</button>
         </div>
       </form>
     </Sheet>
