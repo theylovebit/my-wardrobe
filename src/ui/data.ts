@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PhotoChange, Store } from '../data/store'
 import type { Outfit } from '../outfit'
+import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
 import { messageOf } from './bits'
 
@@ -11,6 +12,7 @@ export function useWardrobe(store: Store) {
   const [items, setItems] = useState<Item[]>()
   const [custom, setCustom] = useState<ClothingType[]>([])
   const [outfits, setOutfits] = useState<Outfit[]>([])
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [problem, setProblem] = useState('')
 
   const reload = useCallback(async () => {
@@ -19,6 +21,7 @@ export function useWardrobe(store: Store) {
       setItems(all.items)
       setCustom(all.types)
       setOutfits(all.outfits)
+      setSettings(all.settings)
       setProblem('')
     } catch (e) {
       setProblem(messageOf(e))
@@ -41,6 +44,7 @@ export function useWardrobe(store: Store) {
     items,
     types: useMemo(() => [...BUILT_IN_TYPES, ...custom], [custom]),
     outfits,
+    settings,
     problem,
     reload,
     async saveItem(item: Item, photo: PhotoChange) {
@@ -56,6 +60,16 @@ export function useWardrobe(store: Store) {
       const t = await store.addType(name, slot)
       setCustom((all) => [...all, t])
       return t
+    },
+    async saveSettings(next: Settings) {
+      const before = settings
+      setSettings(next)
+      try {
+        await store.saveSettings(next)
+      } catch (e) {
+        setSettings(before)
+        throw e
+      }
     },
     async saveOutfit(outfit: Outfit) {
       await store.saveOutfit(outfit)

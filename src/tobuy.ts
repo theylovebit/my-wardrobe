@@ -19,7 +19,7 @@ export const tick = (i: Wanted): Wanted => ({ ...i, to_buy: { ...i.to_buy, got: 
 /** One bought piece for the wardrobe, and what stays on the list when more are wanted. */
 export function moveOne(i: Wanted, newId: string): { piece: Item; rest?: Wanted } {
   const { amount, got } = i.to_buy
-  const owned = { ...i, owned: true, to_buy: null, details: { Brand: '', Size: '', ...i.details } }
+  const owned = { ...i, owned: true, to_buy: null }
   if (amount === 1) return { piece: owned }
   return {
     piece: { ...owned, id: newId, photo: null, photoUrl: undefined },

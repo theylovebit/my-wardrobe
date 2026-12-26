@@ -22,7 +22,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
 
   const list = items.filter(isWanted)
   const left = piecesLeft(list)
-  const add = () => setOpen({ sheet: 'add', start: { ...blankItem(), owned: false, details: {}, to_buy: { amount: 1, got: 0, note: '' } } })
+  const add = () => setOpen({ sheet: 'add', start: { ...blankItem(), owned: false, to_buy: { amount: 1, got: 0, note: '' } } })
 
   async function toggle(i: Wanted) {
     setBusy(i.id)
@@ -105,10 +105,8 @@ export function ToBuy({ data }: { data: WardrobeData }) {
           key={open.start.id}
           {...TEXTS[open.sheet]}
           start={open.start}
-          items={items}
-          types={types}
+          data={data}
           onClose={() => setOpen(undefined)}
-          onAddType={data.addType}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
             if (open.sheet === 'move') {

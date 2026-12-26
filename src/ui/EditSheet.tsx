@@ -1,94 +1,67 @@
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type MouseEvent, useState } from 'react'
 import type { PhotoChange } from '../data/store'
-import { cutOut, shrink } from '../photo'
+import { CUTS, REGIONS, sizeRows, usesCut } from '../sizes'
 import { MOST } from '../tobuy'
-import { cleanDetails, type ClothingType, detailNames, findByName, findType, type Item, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
+import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
-
-const NEW_TYPE = '+'
+import type { WardrobeData } from './data'
+import { Tags } from './Tags'
+import { usePhoto } from './usePhoto'
 
 interface Props {
   title: string
   submit: string
   /** The piece as it is now, or a blank one. */
   start: Item
-  items: Item[]
-  types: ClothingType[]
+  data: WardrobeData
   onClose: () => void
-  onAddType: (name: string, slot: Slot) => Promise<ClothingType>
   onSave: (item: Item, photo: PhotoChange) => Promise<void>
   onRemove?: () => Promise<void>
 }
 
-/** A picked photo in both versions. `use` is the one that gets saved. */
-interface Picked {
-  original: Blob
-  cut?: Blob
-  use: 'cut' | 'original'
-}
+const slotsOf = (part: Part) => SLOTS.filter((s) => s.part === part)
 
-function useBlobUrl(blob?: Blob) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    if (!blob) return setUrl(undefined)
-    const next = URL.createObjectURL(blob)
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
-  }, [blob])
-  return url
-}
-
-export function EditSheet({ title, submit, start, items, types, onClose, onAddType, onSave, onRemove }: Props) {
+export function EditSheet({ title, submit, start, data, onClose, onSave, onRemove }: Props) {
+  const { items = [], types, settings } = data
   const [name, setName] = useState(start.name)
+  const [part, setPart] = useState<Part | undefined>(start.kind ? partOf(findType(types, start.kind)) : undefined)
   const [kind, setKind] = useState(start.kind)
   const [details, setDetails] = useState(start.details)
   const [toBuy, setToBuy] = useState(start.to_buy)
   const [asking, setAsking] = useState(false)
-  const [picked, setPicked] = useState<Picked>()
-  const [cutting, setCutting] = useState('')
   const [newType, setNewType] = useState<{ name: string; slot: Slot }>()
   const [newDetail, setNewDetail] = useState<string>()
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
-  const latest = useRef(0)
-  const work = useRef<Promise<Blob | undefined>>(Promise.resolve(undefined))
 
-  const photo = picked && (picked.use === 'cut' ? picked.cut : picked.original)
-  const url = useBlobUrl(photo) ?? start.photoUrl
+  const photo = usePhoto(start.photoUrl)
+  const [erasing, setErasing] = useState(false)
   const type = findType(types, kind)
+  const sizes = kind ? sizeRows(type, settings) : []
 
-  function pick(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (file) work.current = prepare(file)
+  function chooseKind(id: string) {
+    // A size of a jacket means nothing on a boot.
+    if (findType(types, id).slot !== type.slot) setDetails(({ Size: _size, ...rest }) => rest)
+    setKind(id)
+    setNewType(undefined)
   }
 
-  /** Runs beside the form, which stays usable. Gives the photo to save. */
-  async function prepare(file: File): Promise<Blob | undefined> {
-    const turn = ++latest.current
-    const now = (job: () => void) => turn === latest.current && job()
-    setProblem('')
-    setPicked(undefined)
-    setCutting('Getting the photo ready…')
-    let result: Blob | undefined
-    try {
-      const original = (result = await shrink(file))
-      now(() => setPicked({ original, use: 'original' }))
-      now(() => setCutting('Cutting out the background. You can fill in the rest meanwhile.'))
-      try {
-        const cut = (result = await cutOut(file, original, (share) =>
-          now(() => setCutting(share < 1 ? `Getting the background remover, first time only: ${Math.round(share * 100)}%. You can fill in the rest meanwhile.` : 'Cutting out the background…')),
-        ))
-        now(() => setPicked({ original, cut, use: 'cut' }))
-      } catch (err) {
-        console.error(err)
-        now(() => setProblem('The background could not be removed, so the photo stays as it is. You can still save it.'))
-      }
-    } catch {
-      now(() => setProblem('That picture could not be opened. Try a JPG or PNG.'))
-    }
-    now(() => setCutting(''))
-    return result
+  function choosePart(p: Part) {
+    if (p === part) return
+    setPart(p)
+    setKind('')
+    setNewType(undefined)
+  }
+
+  /** Finds the tapped point in the picture, which is centered in its box. */
+  function erase(e: MouseEvent<HTMLElement>) {
+    const img = e.currentTarget.querySelector('img')
+    if (!erasing || !photo.canErase || !img) return
+    const box = img.getBoundingClientRect()
+    const k = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight)
+    const x = 0.5 + (e.clientX - box.left - box.width / 2) / (img.naturalWidth * k)
+    const y = 0.5 + (e.clientY - box.top - box.height / 2) / (img.naturalHeight * k)
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) void photo.erase(x, y)
   }
 
   const setAmount = (amount: number) => setToBuy((b) => b && { ...b, amount, got: Math.min(b.got, amount) })
@@ -98,9 +71,9 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
     if (!wanted) return
     setProblem('')
     try {
-      const t = findByName(types, wanted) ?? (await onAddType(wanted, newType!.slot))
-      setKind(t.id)
-      setNewType(undefined)
+      const t = findByName(types, wanted) ?? (await data.addType(wanted, newType!.slot))
+      setPart(partOf(t))
+      chooseKind(t.id)
     } catch (e) {
       setProblem(messageOf(e))
     }
@@ -120,7 +93,6 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
     setBusy(true)
     setProblem('')
     try {
-      const ready = cutting ? await work.current : photo
       await onSave(
         {
           ...start,
@@ -129,7 +101,7 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           details: cleanDetails(details, items.filter((i) => i.id !== start.id)),
           to_buy: toBuy && { ...toBuy, note: toBuy.note.trim() },
         },
-        ready,
+        await photo.ready(),
       )
     } catch (err) {
       setProblem(messageOf(err))
@@ -147,51 +119,69 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
     }
   }
 
-  const more = detailNames(items).filter((k) => !(k in details))
+  const more = detailNames(items).filter((k) => !(k in details) && !(k === 'Size' && sizes.length))
 
   return (
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="big" aria-busy={!!cutting}><Picture url={url} type={type} color={details.Color} /></div>
-        {cutting && <p className="soft small" role="status">{cutting}</p>}
-        {picked?.cut && (
+        <div className={erasing && photo.canErase ? 'big erasing' : 'big'} aria-busy={!!photo.status} onClick={erase}>
+          {photo.url || kind ? <Picture url={photo.url} type={type} color={details.Color} /> : <p className="soft">Add a photo, or choose what it is first</p>}
+        </div>
+        {photo.status && <p className="soft small" role="status">{photo.status}</p>}
+        {erasing && photo.canErase && <p className="soft small">Tap a leftover patch of background to erase it.</p>}
+        {photo.problem && <p className="problem" role="alert">{photo.problem}</p>}
+        {(photo.hasBoth || photo.canErase || photo.canUndo) && (
           <div className="wrap">
-            <Chip on={picked.use === 'cut'} onClick={() => setPicked({ ...picked, use: 'cut' })}>Cut out</Chip>
-            <Chip on={picked.use === 'original'} onClick={() => setPicked({ ...picked, use: 'original' })}>Original photo</Chip>
+            {photo.hasBoth && <Chip on={photo.useCut} onClick={() => photo.setUseCut(true)}>Cut out</Chip>}
+            {photo.hasBoth && <Chip on={!photo.useCut} onClick={() => photo.setUseCut(false)}>Original photo</Chip>}
+            {photo.canErase && <Chip on={erasing} onClick={() => setErasing(!erasing)}>Erase leftovers</Chip>}
+            {photo.canUndo && <Chip onClick={photo.undo}>Undo</Chip>}
           </div>
         )}
         <label className="file">
-          {url ? 'Choose another photo' : 'Take or upload a photo'}
-          <input type="file" accept="image/*" onChange={pick} />
+          {photo.url ? 'Choose another photo' : 'Take or upload a photo'}
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) photo.pick(file)
+            }}
+          />
         </label>
 
-        <label>
-          What is it?
-          <select value={newType ? NEW_TYPE : kind} onChange={(e) => (e.target.value === NEW_TYPE ? setNewType({ name: '', slot: 'base' }) : (setKind(e.target.value), setNewType(undefined)))}>
-            {PARTS.map((p) => (
-              <optgroup key={p.id} label={p.name}>
-                {types.filter((t) => partOf(t) === p.id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </optgroup>
-            ))}
-            <option value={NEW_TYPE}>Add a new type…</option>
-          </select>
-        </label>
-        {newType && (
+        <div className="tags" role="group" aria-label="Where does it go?">
+          <b>Where does it go?</b>
+          <div className="wrap">
+            {PARTS.map((p) => <Chip key={p.id} on={p.id === part} onClick={() => choosePart(p.id)}>{p.name}</Chip>)}
+          </div>
+        </div>
+        {part && (
+          <div className="tags" role="group" aria-label="What is it?">
+            <b>What is it?</b>
+            <div className="wrap">
+              {types.filter((t) => partOf(t) === part).map((t) => <Chip key={t.id} on={!newType && t.id === kind} onClick={() => chooseKind(t.id)}>{t.name}</Chip>)}
+              <Chip on={!!newType} onClick={() => setNewType({ name: '', slot: slotsOf(part)[0]!.id })}>+ New type</Chip>
+            </div>
+          </div>
+        )}
+        {part && newType && (
           <div className="box">
             <label>
-              New type
+              Name of the new type
               <input autoFocus maxLength={60} placeholder="For example, cardigan" value={newType.name} onChange={(e) => setNewType({ ...newType, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addType() } }} />
             </label>
-            <label>
-              Where does it go?
-              <select value={newType.slot} onChange={(e) => setNewType({ ...newType, slot: e.target.value as Slot })}>
-                {SLOTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
+            {slotsOf(part).length > 1 && (
+              <div className="wrap">
+                {slotsOf(part).map((s) => <Chip key={s.id} on={s.id === newType.slot} onClick={() => setNewType({ ...newType, slot: s.id })}>{s.name}</Chip>)}
+              </div>
+            )}
             <button type="button" className="quiet" onClick={() => void addType()}>Add this type</button>
           </div>
         )}
 
+        {kind && !newType && <>
         <label>
           Name
           <input maxLength={120} placeholder="For example, grey hoodie" value={name} onChange={(e) => setName(e.target.value)} />
@@ -212,25 +202,28 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           </>
         )}
 
-        {Object.entries(details).map(([key, value]) => {
-          const common = valuesOf(items, key).slice(0, 6)
-          return (
-            <div key={key} className="prop">
-              <label>
-                {key}
-                <input maxLength={120} placeholder={key === 'Size' ? 'M, 32, 43' : 'Type or pick one'} value={value} onChange={(e) => setDetails({ ...details, [key]: e.target.value })} />
-              </label>
-              <button type="button" className="icon bare" aria-label={`Remove ${key}`} onClick={() => setDetails(({ [key]: _gone, ...rest }) => rest)}>
-                <Icon name="close" />
-              </button>
-              {common.length > 0 && (
-                <div className="wrap">
-                  {common.map((v) => <Chip key={v} on={v === value} onClick={() => setDetails({ ...details, [key]: v === value ? '' : v })}>{v}</Chip>)}
-                </div>
-              )}
-            </div>
-          )
-        })}
+        {(sizes.length > 0 || 'Size' in details) && (
+          <div>
+            <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
+            {!settings.cut && usesCut(type) && (
+              <div className="wrap hint">
+                <span className="soft small">Show {REGIONS.find((r) => r.id === settings.region)!.adjective} sizes for</span>
+                {CUTS.map((c) => <Chip key={c.id} onClick={() => void data.saveSettings({ ...settings, cut: c.id }).catch((e) => setProblem(messageOf(e)))}>{c.name}</Chip>)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {Object.entries(details).filter(([key]) => key !== 'Size').map(([key, value]) => (
+          <Tags
+            key={key}
+            name={key}
+            rows={[{ title: key, options: [...new Set([...valuesOf(items, key).slice(0, 8), ...(COMMON_VALUES[key] ?? [])])].map((v) => ({ value: v, label: v })) }]}
+            value={value}
+            onChange={(v) => setDetails({ ...details, [key]: v })}
+            onRemove={() => setDetails(({ [key]: _gone, ...rest }) => rest)}
+          />
+        ))}
 
         <div>
           <p className="soft small">Add a detail</p>
@@ -249,6 +242,8 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           </div>
         )}
 
+        </>}
+
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">
           {onRemove ? (
@@ -256,7 +251,7 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           ) : (
             <button type="button" className="quiet" onClick={onClose}>Cancel</button>
           )}
-          <button className="main" disabled={busy || !!newType}>{busy ? (cutting ? 'Finishing the photo…' : 'Saving…') : submit}</button>
+          <button className="main" disabled={busy || !kind || !!newType}>{busy ? (photo.status ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
     </Sheet>

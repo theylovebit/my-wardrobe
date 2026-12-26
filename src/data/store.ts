@@ -1,4 +1,5 @@
 import type { Outfit } from '../outfit'
+import type { Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 
 /** A new photo to upload, null to remove the photo, undefined to leave it as it is. */
@@ -8,6 +9,7 @@ export interface Contents {
   items: Item[]
   types: ClothingType[]
   outfits: Outfit[]
+  settings: Settings
 }
 
 export interface Store {
@@ -18,4 +20,5 @@ export interface Store {
   addType(name: string, slot: Slot): Promise<ClothingType>
   saveOutfit(outfit: Outfit): Promise<void>
   removeOutfit(id: string): Promise<void>
+  saveSettings(settings: Settings): Promise<void>
 }

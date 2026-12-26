@@ -1,8 +1,8 @@
 import type { ToBuy } from './tobuy'
 
 /** Where a piece goes on an outfit. */
-export type Slot = 'head' | 'base' | 'outer' | 'bottom' | 'extra' | 'shoes' | 'socks' | 'accessories'
-export type Part = 'head' | 'top' | 'bottoms' | 'shoes' | 'accessories'
+export type Slot = 'head' | 'base' | 'outer' | 'bottom' | 'shoes' | 'socks' | 'accessories'
+export type Part = 'head' | 'tops' | 'jackets' | 'bottoms' | 'shoes' | 'accessories'
 
 export interface ClothingType {
   id: string
@@ -25,11 +25,12 @@ export interface Item {
   to_buy?: ToBuy | null
 }
 
-export const blankItem = (): Item => ({ id: crypto.randomUUID(), name: '', kind: 'tee', owned: true, details: { Brand: '', Size: '' }, photo: null })
+export const blankItem = (): Item => ({ id: crypto.randomUUID(), name: '', kind: '', owned: true, details: {}, photo: null })
 
 export const PARTS: { id: Part; name: string }[] = [
   { id: 'head', name: 'Head' },
-  { id: 'top', name: 'Top' },
+  { id: 'tops', name: 'Tops' },
+  { id: 'jackets', name: 'Jackets' },
   { id: 'bottoms', name: 'Bottoms' },
   { id: 'shoes', name: 'Shoes' },
   { id: 'accessories', name: 'Accessories' },
@@ -37,10 +38,9 @@ export const PARTS: { id: Part; name: string }[] = [
 
 export const SLOTS: { id: Slot; name: string; part: Part }[] = [
   { id: 'head', name: 'Head', part: 'head' },
-  { id: 'base', name: 'Top, first layer', part: 'top' },
-  { id: 'outer', name: 'Top, worn over it', part: 'top' },
+  { id: 'base', name: 'Tops', part: 'tops' },
+  { id: 'outer', name: 'Jackets', part: 'jackets' },
   { id: 'bottom', name: 'Bottoms', part: 'bottoms' },
-  { id: 'extra', name: 'Extra for bottoms', part: 'bottoms' },
   { id: 'shoes', name: 'Shoes', part: 'shoes' },
   { id: 'socks', name: 'Socks', part: 'shoes' },
   { id: 'accessories', name: 'Accessories', part: 'accessories' },
@@ -61,8 +61,6 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('coat', 'Coat', 'outer'),
   type('pants', 'Pants', 'bottom'),
   type('shorts', 'Shorts', 'bottom'),
-  type('belt', 'Belt', 'extra'),
-  type('keychain', 'Keychain', 'extra'),
   type('sneakers', 'Sneakers', 'shoes'),
   type('boots', 'Boots', 'shoes'),
   type('clogs', 'Crocs or slippers', 'shoes'),
@@ -70,8 +68,16 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('watch', 'Watch', 'accessories'),
   type('ring', 'Ring', 'accessories'),
   type('necklace', 'Necklace', 'accessories'),
+  type('belt', 'Belt', 'accessories'),
+  type('keychain', 'Keychain', 'accessories'),
   type('bag', 'Bag', 'accessories'),
 ]
+
+/** Offered as tags, next to what the person used before. */
+export const COMMON_VALUES: Record<string, string[]> = {
+  Material: ['Cotton', 'Denim', 'Leather', 'Linen', 'Nylon', 'Polyester', 'Suede', 'Wool'],
+  Color: ['Black', 'White', 'Grey', 'Beige', 'Brown', 'Navy', 'Blue', 'Green', 'Olive', 'Red', 'Pink', 'Purple', 'Orange', 'Yellow'],
+}
 
 export const DEFAULT_DETAILS = ['Brand', 'Size', 'Material', 'Color']
 

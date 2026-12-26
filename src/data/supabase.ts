@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Outfit } from '../outfit'
+import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { PhotoChange, Store } from './store'
 
@@ -19,17 +20,20 @@ export class SupabaseStore implements Store {
   ) {}
 
   async load() {
-    const [items, types, outfits] = await Promise.all([
+    const [items, types, outfits, profile] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
       this.db.from('outfits').select('id, name, future, outfit_items (item_id, position)').order('created_at', { ascending: false }),
+      this.db.from('profiles').select('settings').maybeSingle(),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
     if (outfits.error) throw outfits.error
+    if (profile.error) throw profile.error
     return {
       items: await this.withLinks(items.data as Item[]),
       types: types.data as ClothingType[],
+      settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
       outfits: outfits.data.map(({ outfit_items, ...o }): Outfit => ({
         ...o,
         pieces: outfit_items.sort((a, b) => a.position - b.position).map((p) => p.item_id as string),
@@ -78,6 +82,11 @@ export class SupabaseStore implements Store {
 
   async removeOutfit(id: string) {
     const { error } = await this.db.from('outfits').delete().eq('id', id)
+    if (error) throw error
+  }
+
+  async saveSettings(settings: Settings) {
+    const { error } = await this.db.from('profiles').upsert({ user_id: this.userId, settings })
     if (error) throw error
   }
 

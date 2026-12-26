@@ -1,4 +1,5 @@
 import type { Outfit } from '../outfit'
+import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { PhotoChange, Store } from './store'
 
@@ -36,7 +37,7 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') } }
   }
 
   private async show({ created: _created, ...item }: Row): Promise<Item> {
@@ -72,6 +73,10 @@ export class LocalStore implements Store {
 
   async removeOutfit(id: string) {
     await done((await this.table('outfits', 'readwrite')).delete(id))
+  }
+
+  async saveSettings(settings: Settings) {
+    localStorage.setItem('settings', JSON.stringify(settings))
   }
 
   async addType(name: string, slot: Slot) {

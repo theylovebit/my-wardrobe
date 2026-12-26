@@ -3,8 +3,7 @@ import { drawing } from '../drawings'
 import type { ClothingType, Item } from '../wardrobe'
 
 const ICONS = {
-  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1.5V3M12 21v1.5M1.5 12H3M21 12h1.5M4.5 4.5l1 1M18.5 18.5l1 1M19.5 4.5l-1 1M5.5 18.5l-1 1',
-  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.500Z',
+  sliders: 'M4 7H11M17 7H20M4 17H7M13 17H20M14 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M10 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   hanger: 'M12 8a2 2 0 1 1 2-2c0 1.5-2 1.5-2 3L3 16c-1 1-.5 3 1 3h16c1.5 0 2-2 1-3L12 9',
   shirt: 'M8 3L3 6 1.5 11 5 12V21H19V12L22.5 11 21 6 16 3Q12 7 8 3Z',
   plus: 'M12 5V19M5 12H19',

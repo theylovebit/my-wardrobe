@@ -10,7 +10,7 @@ test('ticking counts up to the amount and then starts over', () => {
 })
 
 test('the last piece moves as itself, earlier ones as new pieces', () => {
-  expect(moveOne(jacket(1, 1), 'b')).toEqual({ piece: { ...jacket(1), owned: true, to_buy: null, details: { Brand: '', Size: '', Color: 'Black' } } })
+  expect(moveOne(jacket(1, 1), 'b')).toEqual({ piece: { ...jacket(1), owned: true, to_buy: null, details: { Color: 'Black' } } })
   const { piece, rest } = moveOne(jacket(3, 2), 'b')
   expect(piece).toMatchObject({ id: 'b', owned: true, photo: null, to_buy: null })
   expect(rest).toMatchObject({ id: 'a', owned: false, photo: 'a.webp', to_buy: { amount: 2, got: 1 } })

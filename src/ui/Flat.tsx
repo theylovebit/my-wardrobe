@@ -21,15 +21,15 @@ interface Props {
   pieces: string[]
   items: Item[]
   types: ClothingType[]
-  outerOff?: boolean
+  frontOff?: boolean
   /** Shows dashed boxes where nothing has been picked yet. */
   hints?: boolean
-  onTapOuter?: () => void
+  onTapFront?: () => void
 }
 
 /** The outfit laid out flat, head at the top and accessories next to the shoes. */
-export function Flat({ pieces, items, types, outerOff, hints, onTapOuter }: Props) {
-  const placed = layOut(pieces, items, types, outerOff)
+export function Flat({ pieces, items, types, frontOff, hints, onTapFront }: Props) {
+  const placed = layOut(pieces, items, types, frontOff)
   const taken = new Set(items.filter((i) => pieces.includes(i.id)).map((i) => findType(types, i.kind).slot as string))
   return (
     <div className="flat" role="img" aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || 'nothing picked yet'}`}>
@@ -37,7 +37,7 @@ export function Flat({ pieces, items, types, outerOff, hints, onTapOuter }: Prop
         <span key={h.name} className="hint" style={place(h.at)}>{h.name}</span>
       ))}
       {placed.map((p) => (
-        <span key={p.item.id} className="piece" style={place(p)} onClick={p.spot === 'outer' ? onTapOuter : undefined}>
+        <span key={p.item.id} className="piece" style={place(p)} onClick={p.spot === 'front' ? onTapFront : undefined}>
           <Picture {...pictureOf(p.item, p.type)} align={p.align} />
         </span>
       ))}

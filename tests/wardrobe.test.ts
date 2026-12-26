@@ -21,7 +21,8 @@ test('filters combine across details and widen within one', () => {
 })
 
 test('custom types and details can be searched and filtered', () => {
-  expect(find({ part: 'top' })).toEqual(['Swoosh', 'Plain', 'Runner', 'Grey'])
+  expect(find({ part: 'tops' })).toEqual(['Swoosh', 'Plain', 'Runner'])
+  expect(find({ part: 'jackets' })).toEqual(['Grey'])
   expect(find({ text: 'cardigan' })).toEqual(['Grey'])
   expect(find({ text: 'nike cotton' })).toEqual(['Swoosh', 'Beanie'])
   expect(find({ filters: { Season: ['Winter'] } })).toEqual(['Beanie'])

@@ -123,3 +123,44 @@ export async function cutOut(file: Blob, small: Blob, onProgress: (share: number
   if (await isCutOut(file)) return trim(await toCanvas(file))
   return trim(await removeBackground(small, onProgress))
 }
+
+/** Marks the patch of similar color around a point. */
+export function patchAt(pixels: Uint8ClampedArray, width: number, height: number, x: number, y: number): Uint8Array {
+  const patch = new Uint8Array(width * height)
+  const start = y * width + x
+  if (pixels[start * 4 + 3]! < 13) return patch
+  const [r, g, b] = [pixels[start * 4]!, pixels[start * 4 + 1]!, pixels[start * 4 + 2]!]
+  const near = (i: number, reach: number) => pixels[i * 4 + 3]! > 12 && Math.hypot(pixels[i * 4]! - r, pixels[i * 4 + 1]! - g, pixels[i * 4 + 2]! - b) < reach
+  const spread = (from: number[], reach: number, steps: number) => {
+    let edge = from
+    for (let n = 0; edge.length && n < steps; n++) {
+      const next: number[] = []
+      for (const i of edge)
+        for (const j of [i % width ? i - 1 : -1, (i + 1) % width ? i + 1 : -1, i - width, i + width])
+          if (j >= 0 && j < patch.length && !patch[j] && near(j, reach)) {
+            patch[j] = 1
+            next.push(j)
+          }
+      edge = next
+    }
+  }
+  patch[start] = 1
+  spread([start], 42, Infinity)
+  // The rim is a blend of the patch and the clothes, so it goes too.
+  spread([...patch.keys()].filter((i) => patch[i]), 150, 2)
+  return patch
+}
+
+/** Erases the patch at a point, given from 0 to 1 across the picture. Gives null where there is nothing to erase. */
+export async function eraseAt(photo: Blob, x: number, y: number): Promise<Blob | null> {
+  const canvas = await toCanvas(photo)
+  const { width, height } = canvas
+  const ctx = canvas.getContext('2d')!
+  const image = ctx.getImageData(0, 0, width, height)
+  const at = (share: number, size: number) => Math.min(size - 1, Math.max(0, Math.floor(share * size)))
+  const patch = patchAt(image.data, width, height, at(x, width), at(y, height))
+  if (!patch.includes(1)) return null
+  patch.forEach((on, i) => on && (image.data[i * 4 + 3] = 0))
+  ctx.putImageData(image, 0, 0)
+  return trim(canvas)
+}

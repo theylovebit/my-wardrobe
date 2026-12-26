@@ -40,7 +40,7 @@ socks:[90,110,(c,d,l)=>two(p('M22 6H50V58Q52 70 34 86 18 100 8 90 0 80 10 70 22 
 bag:[90,110,(c,d)=>ln('M28 44Q26 6 45 6T62 44',d,5)+p('M12 40H78L84 104H6Z',c)+p('M64 40H78L84 104H66Z',d,'opacity=".4"')+ln('M28 62H60M28 74H50',d,4)]
 };
 
-const FOR_SLOT: Record<Slot, string> = { head: 'cap', base: 'tee', outer: 'jacket', bottom: 'pants', extra: 'belt', shoes: 'sneakers', socks: 'socks', accessories: 'bag' }
+const FOR_SLOT: Record<Slot, string> = { head: 'cap', base: 'tee', outer: 'jacket', bottom: 'pants', shoes: 'sneakers', socks: 'socks', accessories: 'bag' }
 
 const COLORS: [RegExp, string][] = [
   [/black|preto/, '#38343c'], [/white|cream|branco/, '#f7f5f0'], [/gr[ea]y|silver|cinza/, '#9296a1'], [/navy/, '#2f4270'], [/denim/, '#4a74b0'],

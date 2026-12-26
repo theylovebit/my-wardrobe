@@ -38,6 +38,7 @@ beforeAll(async () => {
   await as(OWNER, `insert into items (id, name, kind) values ('${TEE}', 'White tee', 'tee')`)
   await as(OWNER, save(FIT, 'Weekend', TEE))
   await as(OWNER, `insert into clothing_types (name, slot) values ('Cardigan', 'outer')`)
+  await as(OWNER, `insert into profiles (settings) values ('{"region":"EU"}')`)
   await as(OWNER, `insert into storage.objects (bucket_id, name) values ('clothes', '${OWNER}/a.webp')`)
 })
 
@@ -58,12 +59,16 @@ test('another person sees and changes nothing', async () => {
 test('nobody can add things for someone else', async () => {
   await expect(as(FRIEND, `insert into items (name, kind, user_id) values ('x', 'tee', '${OWNER}')`)).rejects.toThrow(/row-level security/)
   await expect(as(FRIEND, `insert into storage.objects (bucket_id, name) values ('clothes', '${OWNER}/b.webp')`)).rejects.toThrow(/row-level security/)
+  expect((await as(FRIEND, 'select * from profiles')).rows).toHaveLength(0)
+  expect((await as(FRIEND, `update profiles set settings = '{}'`)).affectedRows).toBe(0)
+  await expect(as(FRIEND, `insert into profiles (user_id) values ('${OWNER}')`)).rejects.toThrow(/row-level security/)
   await expect(as(OWNER, `update items set user_id = '${FRIEND}'`)).rejects.toThrow(/row-level security/)
 })
 
 test('without a login there is no access', async () => {
   await expect(as(null, 'select * from items')).rejects.toThrow(/permission denied/)
   for (const t of ['clothing_types', 'outfits', 'outfit_items']) await expect(as(null, `select * from ${t}`)).rejects.toThrow(/permission denied/)
+  await expect(as(null, 'select * from profiles')).rejects.toThrow(/permission denied/)
   await expect(as(null, save(FIT, 'x'))).rejects.toThrow(/permission denied/)
   expect((await as(null, 'select * from storage.objects')).rows).toHaveLength(0)
 })

@@ -1,4 +1,4 @@
-import { type ClothingType, findType, type Item, type Part, type Slot } from './wardrobe'
+import { type ClothingType, findType, type Item, type Slot } from './wardrobe'
 
 export interface Outfit {
   id: string
@@ -9,24 +9,41 @@ export interface Outfit {
   pieces: string[]
 }
 
+interface Choice {
+  name: string
+  slots: Slot[]
+  /** For the second of two tops. */
+  second?: boolean
+}
+const TOPS: Slot[] = ['base', 'outer']
+
 /** The steps of the builder, in order. Some have a second choice next to the main one. */
-export const STEPS: { part: Part; name: string; choices: { slot: Slot; name: string }[] }[] = [
-  { part: 'head', name: 'Head', choices: [{ slot: 'head', name: 'Head' }] },
-  { part: 'top', name: 'Top', choices: [{ slot: 'base', name: 'First layer' }, { slot: 'outer', name: 'Over it' }] },
-  { part: 'bottoms', name: 'Bottoms', choices: [{ slot: 'bottom', name: 'Pants or shorts' }, { slot: 'extra', name: 'One extra' }] },
-  { part: 'shoes', name: 'Shoes', choices: [{ slot: 'shoes', name: 'Shoes' }, { slot: 'socks', name: 'Socks' }] },
-  { part: 'accessories', name: 'Accessories', choices: [{ slot: 'accessories', name: 'Accessories' }] },
+export const STEPS: { name: string; choices: Choice[] }[] = [
+  { name: 'Head', choices: [{ name: 'Head', slots: ['head'] }] },
+  { name: 'Top', choices: [{ name: 'First piece', slots: TOPS }, { name: 'Second piece', slots: TOPS, second: true }] },
+  { name: 'Bottoms', choices: [{ name: 'Bottoms', slots: ['bottom'] }] },
+  { name: 'Shoes', choices: [{ name: 'Shoes', slots: ['shoes'] }, { name: 'Socks', slots: ['socks'] }] },
+  { name: 'Accessories', choices: [{ name: 'Accessories', slots: ['accessories'] }] },
 ]
 
-/** The spot a piece takes on the outfit. Two pieces cannot share a spot, except for accessories. */
+/** The spot a piece takes on the outfit. One piece fits in each, but two for the top and any number of accessories. */
 export function spotOf(type: ClothingType): string {
+  if (TOPS.includes(type.slot)) return 'top'
   if (type.slot !== 'head') return type.slot
   return type.id === 'glasses' || type.id === 'scarf' ? type.id : 'hat'
 }
 
+/** The shirts and jackets of an outfit: the first piece, and the second one if there is one. */
+export const topsOf = (pieces: string[], items: Item[], types: ClothingType[]): Item[] =>
+  pieces.flatMap((id) => items.find((i) => i.id === id && TOPS.includes(findType(types, i.kind).slot)) ?? []).slice(0, 2)
+
 /** Puts a piece on, or takes it off if it is already there. It replaces whatever had the same spot. */
-export function togglePiece(pieces: string[], item: Item, items: Item[], types: ClothingType[]): string[] {
+export function togglePiece(pieces: string[], item: Item, items: Item[], types: ClothingType[], second = false): string[] {
   if (pieces.includes(item.id)) return pieces.filter((id) => id !== item.id)
+  if (TOPS.includes(findType(types, item.kind).slot)) {
+    const old = topsOf(pieces, items, types)[second ? 1 : 0]
+    return old ? pieces.map((id) => (id === old.id ? item.id : id)) : [...pieces, item.id]
+  }
   const spot = spotOf(findType(types, item.kind))
   const stay = pieces.filter((id) => {
     const other = items.find((i) => i.id === id)
@@ -56,7 +73,6 @@ const box = (x: number, y: number, w: number, h: number, align: Box['align'] = '
 
 export const SPOTS: Record<string, Box> = {
   bottom: box(117, 304, 166, 272, 'top'),
-  extra: box(300, 336, 92, 92),
   base: box(87, 94, 226, 226, 'top'),
   outer: box(71, 88, 258, 310, 'top'),
   hat: box(144, 6, 112, 84, 'bottom'),
@@ -74,34 +90,34 @@ function accessoryBox(index: number, count: number): Box {
   return box(222 + (index % columns) * w, 702 - (rows - Math.floor(index / columns)) * h, w - 4, h - 4, 'bottom')
 }
 
+/** The piece that lies in front when there are two tops: the jacket, or else the first piece. */
+export function frontOf(tops: Item[], types: ClothingType[]): Item | undefined {
+  if (tops.length < 2) return undefined
+  return tops.find((t) => findType(types, t.kind).slot === 'outer') ?? tops[0]
+}
+
 /** Lays an outfit out flat, from the piece at the bottom of the pile to the one on top. */
-export function layOut(pieces: string[], items: Item[], types: ClothingType[], outerOff = false): Placed[] {
+export function layOut(pieces: string[], items: Item[], types: ClothingType[], frontOff = false): Placed[] {
   const all = pieces.flatMap((id) => {
     const item = items.find((i) => i.id === id)
     if (!item) return []
     const type = findType(types, item.kind)
     return { item, type, spot: spotOf(type) }
   })
-  // Changing the type of a piece can leave two in one spot. The one added last wins.
-  const inSpot = (spot: string) => all.findLast((p) => p.spot === spot)
-  const base = inSpot('base')
-  const outer = outerOff ? undefined : inSpot('outer')
+  const tops = topsOf(pieces, items, types)
+  const front = frontOf(tops, types)
+  const back = front && !frontOff ? tops.find((t) => t !== front) : undefined
 
-  const placed = Object.entries(SPOTS).flatMap(([spot, place]): Placed[] => {
-    const p = spot === 'outer' ? outer : inSpot(spot)
-    if (!p) return []
-    if (spot === 'extra' && !p.item.photo) {
-      // The drawn belt and keychain are made to sit on the pants.
-      if (p.type.id === 'belt') return [{ ...p, ...box(148, 303, 104, 26) }]
-      if (p.type.id === 'keychain') return [{ ...p, ...box(124, 330, 44, 50) }]
-    }
-    // A photo of a closed jacket would hide the shirt, so the two are laid side by side, half over each other.
-    if (outer?.item.photo && base) {
-      if (spot === 'base') return [{ ...p, ...place, x: 38 }]
-      if (spot === 'outer') return [{ ...p, ...place, x: 128, y: 100 }]
-    }
-    return [{ ...p, ...place }]
-  })
+  const place = (item: Item, spot: string, box: Box): Placed => ({ item, type: findType(types, item.kind), spot, ...box })
+  const boxOf = (item: Item) => SPOTS[findType(types, item.kind).slot]!
+  // The drawn jacket is open, so a shirt shows under it. Anything else would hide it, so the two lie side by side, half over each other.
+  const open = back && front && !front.photo && findType(types, front.kind).slot === 'outer' && findType(types, back.kind).slot === 'base'
+  const top = !back
+    ? tops.filter((t) => t !== front || !frontOff).map((t) => place(t, 'top', boxOf(t)))
+    : [place(back, 'top', open ? boxOf(back) : { ...boxOf(back), x: 24 }), place(front!, 'front', open ? boxOf(front!) : { ...boxOf(front!), x: 400 - boxOf(front!).w, y: 100 })]
+
+  // Changing the type of a piece can leave two in one spot. The one added last wins.
+  const at = (spot: string) => all.filter((p) => p.spot === spot).slice(-1).map((p) => ({ ...p, ...SPOTS[spot]! }))
   const extras = all.filter((p) => p.spot === 'accessories')
-  return [...placed, ...extras.map((p, i) => ({ ...p, ...accessoryBox(i, extras.length) }))]
+  return [...at('bottom'), ...top, ...['hat', 'glasses', 'scarf', 'socks', 'shoes'].flatMap(at), ...extras.map((p, i) => ({ ...p, ...accessoryBox(i, extras.length) }))]
 }

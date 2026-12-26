@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Outfit } from '../outfit'
+import { frontOf, type Outfit, topsOf } from '../outfit'
 import { findType } from '../wardrobe'
 import { hue, messageOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
@@ -42,12 +42,12 @@ export function Outfits({ data, onNew, onEdit }: { data: WardrobeData; onNew: ()
 }
 
 function OutfitSheet({ outfit, data, onClose, onEdit }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: () => void }) {
-  const [outerOff, setOuterOff] = useState(false)
+  const [frontOff, setFrontOff] = useState(false)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const items = data.items ?? []
-  const outer = items.find((i) => outfit.pieces.includes(i.id) && findType(data.types, i.kind).slot === 'outer')
+  const front = frontOf(topsOf(outfit.pieces, items, data.types), data.types)
 
   async function run(job: () => Promise<void>) {
     setBusy(true)
@@ -63,7 +63,7 @@ function OutfitSheet({ outfit, data, onClose, onEdit }: { outfit: Outfit; data: 
 
   return (
     <Sheet title={outfit.name} onClose={onClose}>
-      <div className="big tall"><Flat pieces={outfit.pieces} items={items} types={data.types} outerOff={outerOff} onTapOuter={() => setOuterOff(true)} /></div>
+      <div className="big tall"><Flat pieces={outfit.pieces} items={items} types={data.types} frontOff={frontOff} onTapFront={() => setFrontOff(true)} /></div>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {asking ? (
         <div className="btns">
@@ -72,7 +72,7 @@ function OutfitSheet({ outfit, data, onClose, onEdit }: { outfit: Outfit; data: 
         </div>
       ) : (
         <div className="btns">
-          {outer && <button className="quiet" onClick={() => setOuterOff(!outerOff)}>{outerOff ? 'Show' : 'Hide'} {findType(data.types, outer.kind).name.toLowerCase()}</button>}
+          {front && <button className="quiet" onClick={() => setFrontOff(!frontOff)}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
           <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
           <button className="quiet" disabled={busy} onClick={() => run(() => data.saveOutfit({ ...outfit, id: crypto.randomUUID(), name: `${outfit.name} copy`.slice(0, 120) }))}>Copy</button>
           <button className="main wide" onClick={onEdit}>Edit</button>

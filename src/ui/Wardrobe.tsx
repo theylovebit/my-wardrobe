@@ -5,8 +5,9 @@ import { Chip, hue, Icon, Picture, pictureOf } from './bits'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
+import { SettingsSheet } from './SettingsSheet'
 
-type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
+type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' | 'settings' } | null
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
 
@@ -39,8 +40,8 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
         </div>
         <div className="acts">
-          <button className="icon" aria-label={`Switch to ${look === 'dark' ? 'light' : 'dark'} mode`} onClick={onSwitchLook}>
-            <Icon name={look === 'dark' ? 'sun' : 'moon'} />
+          <button className="icon" aria-label="Settings" onClick={() => setOpen({ sheet: 'settings' })}>
+            <Icon name="sliders" />
           </button>
           <button className="main" disabled={!items} onClick={add}>
             Add clothes
@@ -104,22 +105,13 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
       )}
       {owned.length > 0 && !shown.length && <p className="center soft">Nothing matches. Try removing a filter.</p>}
 
-      {account && (
-        <footer className="soft small">
-          <span>Signed in as {account.email}</span>
-          <button className="quiet" onClick={account.signOut}>Sign out</button>
-        </footer>
-      )}
-
       {open?.sheet === 'edit' && (
         <EditSheet
           title={open.item ? 'Edit piece' : 'Add clothes'}
           submit={open.item ? 'Save' : 'Add to wardrobe'}
           start={open.start}
-          items={items ?? []}
-          types={types}
+          data={data}
           onClose={close}
-          onAddType={data.addType}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
             if (!open.item) setSearch({ text: '', part: 'all', filters: {} })
@@ -141,6 +133,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           }}
         />
       )}
+      {open?.sheet === 'settings' && <SettingsSheet settings={data.settings} onSave={data.saveSettings} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open?.sheet === 'filters' && <FilterSheet items={owned} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={close} />}
     </div>
   )
