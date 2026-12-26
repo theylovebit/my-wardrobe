@@ -1,24 +1,20 @@
 import { useMemo, useState } from 'react'
 import { blankItem, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
 import type { WardrobeData } from './data'
-import { Chip, Icon } from './bits'
+import { Chip } from './bits'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
-import { SettingsSheet } from './SettingsSheet'
 
-type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' | 'settings' } | null
+type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
 
 interface Props {
   data: WardrobeData
   onBuild: (item: Item) => void
-  look: string
-  onSwitchLook: () => void
-  account?: { email?: string; signOut: () => void }
 }
 
-export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) {
+export function Wardrobe({ data, onBuild }: Props) {
   const { items, types, outfits } = data
   const [search, setSearch] = useState<Search>({ text: '', part: 'all', filters: {} })
   const [open, setOpen] = useState<Open>(null)
@@ -38,20 +34,13 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           <h1>Wardrobe</h1>
           <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
         </div>
-        <div className="acts">
-          <button className="icon" aria-label="Account and settings" onClick={() => setOpen({ sheet: 'settings' })}>
-            <Icon name="sliders" />
-          </button>
-          <button className="main" disabled={!items} onClick={add}>
-            Add clothes
-          </button>
-        </div>
+        <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
 
       {owned.length > 0 && (
         <>
           <div className="find">
-            <input type="search" placeholder="Search your clothes" aria-label="Search your clothes" value={search.text} onChange={(e) => setSearch({ ...search, text: e.target.value })} />
+            <input type="search" placeholder="Search your pieces" aria-label="Search your pieces" value={search.text} onChange={(e) => setSearch({ ...search, text: e.target.value })} />
             <button className={count ? 'quiet on' : 'quiet'} onClick={() => setOpen({ sheet: 'filters' })}>
               Filter{count ? ` (${count})` : ''}
             </button>
@@ -93,7 +82,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
 
       {open?.sheet === 'edit' && (
         <EditSheet
-          title={open.item ? 'Edit piece' : 'Add clothes'}
+          title={open.item ? 'Edit piece' : 'Add a piece'}
           submit={open.item ? 'Save' : 'Add to wardrobe'}
           start={open.start}
           data={data}
@@ -119,7 +108,6 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
           }}
         />
       )}
-      {open?.sheet === 'settings' && <SettingsSheet settings={data.settings} onSave={data.saveSettings} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open?.sheet === 'filters' && <FilterSheet items={owned} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={close} />}
     </div>
   )

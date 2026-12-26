@@ -11,16 +11,19 @@ import { OutfitSheet } from './Outfits'
 
 type Open = { sheet: 'fit' | 'piece'; id: string } | { sheet: 'edit'; start: Item; isNew: boolean }
 
+export type FutureTab = 'pieces' | 'fits'
+
 interface Props {
   data: WardrobeData
+  tab: FutureTab
+  onTab: (tab: FutureTab) => void
   onNew: (pieces?: string[]) => void
   onEdit: (o: Outfit) => void
 }
 
-/** Outfits with clothes that are not owned yet. Those clothes stay out of the wardrobe. */
-export function Future({ data, onNew, onEdit }: Props) {
+/** Pieces that are not owned yet, and fits made with them. They stay out of the wardrobe. */
+export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   const { items = [], types, outfits } = data
-  const [tab, setTab] = useState<'fits' | 'clothes'>('fits')
   const [open, setOpen] = useState<Open>()
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
@@ -54,16 +57,16 @@ export function Future({ data, onNew, onEdit }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <h1>Future fits</h1>
+        <h1>Future pieces</h1>
         {tab === 'fits' ? (
           <button className="main in-menu" disabled={!data.items} onClick={() => onNew()}>New future fit</button>
         ) : (
-          <button className="main" disabled={!data.items} onClick={() => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false } })}>Add a piece</button>
+          <button className="main" disabled={!data.items} onClick={() => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false } })}>Add piece</button>
         )}
       </header>
       <div className="wrap">
-        <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>Fits{fits.length ? ` (${fits.length})` : ''}</Chip>
-        <Chip on={tab === 'clothes'} onClick={() => setTab('clothes')}>Clothes I don’t own{pieces.length ? ` (${pieces.length})` : ''}</Chip>
+        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces I don’t own{pieces.length ? ` (${pieces.length})` : ''}</Chip>
+        <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>Future fits{fits.length ? ` (${fits.length})` : ''}</Chip>
       </div>
       {message && <p className="problem note" role="status">{message}</p>}
       {problem && <p className="problem note" role="alert">{problem}</p>}
@@ -85,7 +88,7 @@ export function Future({ data, onNew, onEdit }: Props) {
       {data.items && !(tab === 'fits' ? fits : pieces).length && (
         <div className="center">
           <h2>{tab === 'fits' ? 'No future fits yet' : 'Nothing here yet'}</h2>
-          <p className="soft">Try out clothes you don’t own, mixed with the ones you do. They stay out of your wardrobe.</p>
+          <p className="soft">{tab === 'fits' ? 'See how pieces you want go together, also with ones from your wardrobe.' : 'Add pieces you’re thinking of buying. They stay out of your wardrobe, and you can use them in future fits.'}</p>
         </div>
       )}
 

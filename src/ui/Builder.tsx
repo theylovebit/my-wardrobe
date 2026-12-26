@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
+import { PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
@@ -19,7 +20,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [step, setStep] = useState(0)
   const [choice, setChoice] = useState(0)
   const [frontOff, setFrontOff] = useState(false)
-  const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
+  const [asking, setAsking] = useState<'name' | 'leave' | 'add' | 'bring'>()
 
   const saved = outfits.find((o) => o.id === draft.id)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
@@ -31,7 +32,10 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   // Each of the two tops has its own list, without the piece that is already picked in the other.
   const isTop = slots.includes('base')
   const [mine, other] = second ? [tops[1], tops[0]] : [tops[0], tops[1]]
-  const options = items.filter((i) => (i.owned || draft.future) && slots.includes(slotOf(i)) && !(isTop && i.id === other?.id))
+  const fitting = items.filter((i) => slots.includes(slotOf(i)) && !(isTop && i.id === other?.id))
+  // A future fit starts from pieces that are not owned. Owned ones show up once they are brought in.
+  const options = fitting.filter((i) => (draft.future ? !i.owned || draft.pieces.includes(i.id) : i.owned))
+  const fromWardrobe = draft.future ? fitting.filter((i) => i.owned && !draft.pieces.includes(i.id)) : []
   // For the second piece, a jacket is the likely choice over a shirt, and the other way round.
   if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
   const isMine = (id: string) => (isTop ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
@@ -74,6 +78,18 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             <span className="pic">None</span>
             Skip
           </button>
+          {draft.future && (
+            <button className="pick none" onClick={() => setAsking('bring')}>
+              <span className="pic"><Icon name="hanger" /></span>
+              From my wardrobe
+            </button>
+          )}
+          {draft.future && (
+            <button className="pick none" onClick={() => setAsking('add')}>
+              <span className="pic"><Icon name="plus" /></span>
+              New piece
+            </button>
+          )}
           {options.map((i) => (
             <button
               key={i.id}
@@ -86,15 +102,9 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             >
               <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
               {i.name}
-              {!i.owned && <span className="soft"> (not owned)</span>}
+              {draft.future && i.owned && <span className="soft"> (wardrobe)</span>}
             </button>
           ))}
-          {draft.future && (
-            <button className="pick none" onClick={() => setAsking('add')}>
-              <span className="pic"><Icon name="plus" /></span>
-              Add a piece
-            </button>
-          )}
           {!options.length && !draft.future && <p className="soft small">Nothing here yet. Add some in your wardrobe.</p>}
         </div>
         <div className="btns">
@@ -114,6 +124,19 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             <button className="quiet" onClick={onDone}>Leave</button>
             <button className="main" onClick={() => setAsking(undefined)}>Keep editing</button>
           </div>
+        </Sheet>
+      )}
+      {asking === 'bring' && (
+        <Sheet title="From my wardrobe" onClose={() => setAsking(undefined)}>
+          <PieceGrid
+            shown={fromWardrobe}
+            types={types}
+            onOpen={(id) => {
+              onChange({ ...draft, pieces: togglePiece(draft.pieces, items.find((i) => i.id === id)!, items, types, second) })
+              setAsking(undefined)
+            }}
+          />
+          {!fromWardrobe.length && <p className="soft">Your wardrobe has nothing else for this part of the fit.</p>}
         </Sheet>
       )}
       {asking === 'add' && (

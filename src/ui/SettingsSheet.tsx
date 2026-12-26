@@ -18,7 +18,7 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
     onSave(s).catch((e) => setProblem(messageOf(e)))
   }
   return (
-    <Sheet title="Account and settings" onClose={onClose}>
+    <Sheet title="Account" onClose={onClose}>
       <section>
         <h3>Look</h3>
         <div className="wrap">
@@ -41,7 +41,6 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
       {problem && <p className="problem" role="alert">{problem}</p>}
       {account && (
         <section>
-          <h3>Account</h3>
           <p className="soft">Signed in as {account.email}</p>
           <button className="quiet" onClick={account.signOut}>Sign out</button>
         </section>

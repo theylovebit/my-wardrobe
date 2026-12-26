@@ -18,7 +18,7 @@ export function FilterSheet({ items, types, filters, shown, onChange, onClose }:
   ].filter((g) => g.values.length)
 
   return (
-    <Sheet title="Filter clothes" onClose={onClose}>
+    <Sheet title="Filter pieces" onClose={onClose}>
       {groups.map((g) => (
         <section key={g.key}>
           <h3>{g.title}</h3>

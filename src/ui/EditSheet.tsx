@@ -150,6 +150,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
             }}
           />
         </label>
+        {!photo.url && <p className="soft small">Tip: for the best picture, use a plain white background without shadows.</p>}
 
         <div className="tags" role="group" aria-label="Where does it go?">
           <b>Where does it go?</b>
@@ -205,7 +206,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
         {(sizes.length > 0 || 'Size' in details) && (
           <div>
             <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
-            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in Account and settings to see the numbers.</p>}
+            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in Account to see the numbers.</p>}
           </div>
         )}
 

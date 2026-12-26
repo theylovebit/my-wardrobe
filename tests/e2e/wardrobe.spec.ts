@@ -29,7 +29,7 @@ async function setDetail(page: Page, name: string, value: string) {
 }
 
 async function add(page: Page, name: string, type: string, details: Record<string, string> = {}) {
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await choose(page, type)
   await page.getByLabel('Name', { exact: true }).fill(name)
   for (const [k, v] of Object.entries(details)) await setDetail(page, k, v)
@@ -69,7 +69,7 @@ test('add, filter, edit and remove clothes', async ({ page }) => {
 })
 
 test('add your own type and your own detail', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await page.getByRole('button', { name: 'Jackets', exact: true }).last().click()
   await page.getByRole('button', { name: '+ New type' }).click()
   await page.getByLabel('Name of the new type').fill('Cardigan')
@@ -87,7 +87,7 @@ test('add your own type and your own detail', async ({ page }) => {
 
 test('a photo is trimmed and kept', async ({ page }) => {
   const buffer = Buffer.from(await cutOutPicture(page), 'base64')
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await choose(page, 'T-shirt')
   await page.locator('input[type=file]').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer })
   await expect(page.getByRole('button', { name: 'Cut out' })).toHaveAttribute('aria-pressed', 'true')
@@ -111,7 +111,7 @@ test('a photo is trimmed and kept', async ({ page }) => {
 test('light mode is remembered and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await add(page, 'A piece with quite a long name that has to wrap', 'Jacket', { Brand: 'Levi’s', Size: 'M' })
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'Light', exact: true }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
@@ -162,7 +162,7 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await page.getByRole('textbox', { name: 'Name' }).fill('No tee')
   await button('Save fit').click()
   await card(page, 'No tee').click()
-  await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, White socks, Red sneakers')
+  await expect(page.getByRole('dialog').getByRole('group')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, White socks, Red sneakers')
   await button('Delete').click()
   await button('Delete for good').click()
   await expect(page.locator('.card')).toHaveCount(1)
@@ -256,7 +256,7 @@ test('the background is removed while the form stays usable', async ({ page }) =
     x.fill(new Path2D('M330 300Q450 370 570 300L690 350 800 640 690 690 640 560V920H260V560L210 690 100 640 210 350Z'))
     return c.toDataURL('image/jpeg', 0.9).split(',')[1]!
   })
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await page.locator('input[type=file]').setInputFiles({ name: 'jumper.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })
   await choose(page, 'T-shirt')
   await page.getByLabel('Name', { exact: true }).fill('Blue jumper')
@@ -281,10 +281,10 @@ test('the background is removed while the form stays usable', async ({ page }) =
 })
 
 test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
-  await page.getByRole('button', { name: 'Account and settings' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'Men’s', exact: true }).click()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await expect(page.getByRole('button', { name: 'Add to wardrobe' })).toBeDisabled()
   await choose(page, 'Jacket')
   await expect(page.getByRole('group', { name: 'Brand' })).toHaveCount(0)
@@ -294,14 +294,14 @@ test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
   await expect(card(page, 'Jacket')).toContainText('Jacket, M')
 
   // The region is a setting, and shoes keep the region they were saved with.
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await choose(page, 'Jacket')
   await size.getByRole('button', { name: 'M (48)' }).click()
   await choose(page, 'Boots')
   await size.getByRole('button', { name: '43', exact: true }).click()
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(card(page, 'Boots')).toContainText('EU 43')
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'US', exact: true }).click()
   await page.reload()
   await card(page, 'Boots').click()
@@ -333,7 +333,7 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
       const at = (a: number, b: number) => x.getImageData(Math.floor(c.width * a), Math.floor(c.height * b), 1, 1).data[3]!
       return [at(0.5, 0.5), at(0.2, 0.5)]
     })
-  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByRole('button', { name: 'Add piece' }).click()
   await choose(page, 'Pants')
   await page.locator('input[type=file]').setInputFiles({ name: 'legs.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   await page.getByRole('button', { name: 'Erase leftovers' }).click()
@@ -363,31 +363,49 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   const pick = (name: string) => page.locator('.pick', { hasText: name })
   await add(page, 'Blue jeans', 'Pants')
 
-  await nav('Future fits').click()
-  await button('Future fit').click()
-  await button('Top').click()
-  await button('Add a piece').click()
+  await add(page, 'White tee', 'T-shirt')
+  await nav('Future pieces').click()
+  await button('Add piece').click()
   await choose(page, 'Jacket')
   await page.getByLabel('Name', { exact: true }).fill('Leather jacket')
+  await expect(page.getByText('plain white background')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Add piece' }).click()
-  await expect(pick('Leather jacket')).toHaveAttribute('aria-pressed', 'true')
-  await expect(pick('Leather jacket')).toContainText('not owned')
+  await expect(card(page, 'Leather jacket')).toBeVisible()
+
+  // Only pieces that are not owned are offered, and one can be brought in from the wardrobe.
+  await button('Future fit').click()
+  await button('Top').click()
+  await expect(pick('White tee')).toHaveCount(0)
+  await pick('Leather jacket').click()
   await button('Bottoms').click()
-  await pick('Blue jeans').click()
+  await expect(pick('Blue jeans')).toHaveCount(0)
+  await pick('From my wardrobe').click()
+  await card(page, 'Blue jeans').click()
+  await expect(pick('Blue jeans')).toContainText('(wardrobe)')
   await button('Save').click()
   await page.getByRole('textbox', { name: 'Name' }).fill('Concert')
   await button('Save fit').click()
   await expect(card(page, 'Concert')).toContainText('1 piece to get')
 
+  // Each piece says what it is and whose it is.
+  await card(page, 'Concert').click()
+  const info = page.getByRole('dialog').getByRole('status')
+  await page.getByRole('dialog').getByRole('button', { name: 'Blue jeans' }).click({ position: { x: 40, y: 120 } })
+  await expect(info).toContainText('From your wardrobe')
+  await page.getByRole('dialog').getByRole('button', { name: 'Leather jacket' }).click()
+  await expect(info).toContainText('Not owned yet')
+  await button('Close').click()
+
   // It stays out of the wardrobe and the normal outfits.
   await nav('Outfits').click()
   await expect(page.getByText('No fits yet')).toBeVisible()
   await nav('Wardrobe').click()
-  await expect(page.locator('.card')).toHaveCount(1)
+  await expect(page.locator('.card')).toHaveCount(2)
 
   // On the list, off again without losing the piece, and on again.
   const list = async () => {
-    await nav('Future fits').click()
+    await nav('Future pieces').click()
+    await page.getByRole('button', { name: /^Future fits/ }).click()
     await card(page, 'Concert').click()
     await button('Add it to To buy').click()
     await expect(page.getByText('Added to your to-buy list.')).toBeVisible()
@@ -405,14 +423,15 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await page.reload()
-  await nav('Future fits').click()
+  await nav('Future pieces').click()
+    await page.getByRole('button', { name: /^Future fits/ }).click()
   await expect(card(page, 'Concert')).toContainText('You own everything')
   await card(page, 'Concert').click()
   await button('I own it all. Move to Outfits').click()
   await expect(page.getByText('No future fits yet')).toBeVisible()
   await nav('Outfits').click()
   await card(page, 'Concert').click()
-  await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName('Outfit: Blue jeans, Leather jacket')
+  await expect(page.getByRole('dialog').getByRole('group')).toHaveAccessibleName('Outfit: Blue jeans, Leather jacket')
 })
 
 test('the phone keyboard never covers the field being typed in', async ({ page }) => {
