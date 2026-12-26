@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react'
+import { shuffled } from '../shuffle'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
@@ -40,6 +41,21 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   // For the second piece, a jacket is the likely choice over a shirt, and the other way round.
   if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
   const empty = !draft.pieces.length
+  /** Pieces that the last shuffle chose. The next one changes only these, and keeps what was picked by hand. */
+  const [rolled, setRolled] = useState<string[]>([])
+  // A future fit is mostly about pieces that are not owned, so owned ones only fill the gaps.
+  const wanted = items.filter((i) => !i.owned)
+  const pool = !draft.future ? items.filter((i) => i.owned) : items.filter((i) => !i.owned || !wanted.some((w) => slotOf(w) === slotOf(i)))
+  function shuffle() {
+    const hand = draft.pieces.filter((id) => !rolled.includes(id))
+    // With everything picked already, there is nothing to add, so all of it changes.
+    const full = !rolled.length && ['bottom', 'shoes'].every((s) => hand.some((id) => items.some((i) => i.id === id && slotOf(i) === s)))
+    const keep = full ? [] : hand
+    const pieces = shuffled([...pool, ...items.filter((i) => keep.includes(i.id) && !pool.includes(i))], types, keep, draft.pieces)
+    setRolled(pieces.filter((id) => !keep.includes(id)))
+    setFrontOff(false)
+    onChange({ ...draft, pieces })
+  }
   const has = (n: number) => STEPS[n]!.choices.some((c) => items.some((i) => draft.pieces.includes(i.id) && c.slots.includes(slotOf(i))))
   const open = (n: number) => {
     setStep(n)
@@ -113,6 +129,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         </div>
         <div className="btns">
           {step > 0 && <button className="quiet back" onClick={() => open(step - 1)}>Back</button>}
+          <button className="quiet back" disabled={!pool.length} onClick={shuffle}>Shuffle</button>
           {step < STEPS.length - 1 ? (
             <button className="main" onClick={() => open(step + 1)}>Next: {STEPS[step + 1]!.name.toLowerCase()}</button>
           ) : (

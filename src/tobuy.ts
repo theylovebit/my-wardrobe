@@ -1,4 +1,5 @@
 import type { Outfit } from './outfit'
+import type { Region } from './sizes'
 import type { Item } from './wardrobe'
 
 export interface ToBuy {
@@ -7,6 +8,8 @@ export interface ToBuy {
   /** How many of those are bought but not in the wardrobe yet. */
   got: number
   note: string
+  /** For one piece, in the currency of the person's region. */
+  price?: number
   /** It came from future fits, and goes back there when it is taken off the list. */
   idea?: boolean
 }
@@ -21,6 +24,22 @@ export const isIdea = (i: Item, futureFits: Outfit[]) => !i.owned && (!i.to_buy 
 export const MOST = 99
 export const isWanted = (i: Item): i is Wanted => !i.owned && !!i.to_buy
 export const piecesLeft = (list: Wanted[]) => list.reduce((n, { to_buy: b }) => n + b.amount - b.got, 0)
+
+/** What is left to pay, and how many of those pieces have no price. */
+export const costLeft = (list: Wanted[]) => ({
+  total: list.reduce((n, { to_buy: b }) => n + (b.price ?? 0) * (b.amount - b.got), 0),
+  unknown: piecesLeft(list.filter((i) => i.to_buy.price === undefined)),
+})
+
+const CURRENCY: Record<Region, string> = { EU: 'EUR', UK: 'GBP', US: 'USD' }
+export const money = (n: number, region: Region) =>
+  n.toLocaleString('en-GB', { style: 'currency', currency: CURRENCY[region], currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })
+
+/** Reads "59,90", "€ 59.90" or "1200". Gives undefined for anything else. */
+export function readPrice(text: string): number | undefined {
+  const m = /^[^\d]*(\d{1,6}(?:[.,]\d{1,2})?)[^\d]*$/.exec(text.trim())
+  return m ? Number(m[1]!.replace(',', '.')) : undefined
+}
 
 /** Ticks off one more. Once all are bought, the next tap starts over. */
 export const tick = (i: Wanted): Wanted => ({ ...i, to_buy: { ...i.to_buy, got: i.to_buy.got < i.to_buy.amount ? i.to_buy.got + 1 : 0 } })

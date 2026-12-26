@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import type { NewPhoto } from '../data/store'
 import { sizeRows, usesCut } from '../sizes'
-import { MOST } from '../tobuy'
+import { MOST, readPrice } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 import type { WardrobeData } from './data'
@@ -32,6 +32,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   const [kind, setKind] = useState(start.kind)
   const [details, setDetails] = useState(start.details)
   const [toBuy, setToBuy] = useState(start.to_buy)
+  const [price, setPrice] = useState(start.to_buy?.price?.toString() ?? '')
   const [asking, setAsking] = useState(false)
   const [newType, setNewType] = useState<{ name: string; slot: Slot }>()
   const [newDetail, setNewDetail] = useState<string>()
@@ -85,6 +86,8 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
 
   async function save(e: FormEvent) {
     e.preventDefault()
+    const cost = readPrice(price)
+    if (toBuy && price.trim() && cost === undefined) return setProblem('Write the price as a number, such as 59.90.')
     setBusy(true)
     setProblem('')
     try {
@@ -94,7 +97,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           name: name.trim() || type.name,
           kind,
           details: cleanDetails(details, items.filter((i) => i.id !== start.id)),
-          to_buy: toBuy && { ...toBuy, note: toBuy.note.trim() },
+          to_buy: toBuy && { ...toBuy, note: toBuy.note.trim(), price: cost },
         },
         await photo.ready(),
       )
@@ -210,6 +213,10 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
               <output>{toBuy.amount}</output>
               <button type="button" className="icon" aria-label="One more" disabled={toBuy.amount === MOST} onClick={() => setAmount(toBuy.amount + 1)}><Icon name="plus" /></button>
             </div>
+            <label>
+              Price for one
+              <input inputMode="decimal" maxLength={12} placeholder="For example, 59.90" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </label>
             <label>
               Note or link
               <input maxLength={500} placeholder="Shop link, or for rainy days" value={toBuy.note} onChange={(e) => setToBuy({ ...toBuy, note: e.target.value })} />

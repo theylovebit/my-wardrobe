@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isIdea, moveOne, splitNote, tick, type Wanted, wish } from '../src/tobuy'
+import { costLeft, isIdea, money, moveOne, readPrice, splitNote, tick, type Wanted, wish } from '../src/tobuy'
 
 const jacket = (amount: number, got = 0): Wanted => ({ id: 'a', name: 'Jacket', kind: 'jacket', owned: false, details: { Color: 'Black' }, photo: 'a.webp', to_buy: { amount, got, note: '' } })
 
@@ -28,4 +28,15 @@ test('a piece from future fits is told apart from a plain line on the list', () 
   expect(isIdea(plain, fits)).toBe(true)
   expect(isIdea(wish({ ...plain, to_buy: null }), [])).toBe(true)
   expect(isIdea({ ...plain, owned: true, to_buy: null }, fits)).toBe(false)
+})
+
+test('the total counts what is still to buy, and says what has no price', () => {
+  const priced = (price: number | undefined, amount: number, got: number) => ({ ...jacket(amount, got), to_buy: { amount, got, note: '', price } })
+  expect(costLeft([priced(60, 2, 1), priced(19.9, 1, 0), priced(100, 1, 1), priced(undefined, 3, 1)])).toEqual({ total: 79.9, unknown: 2 })
+})
+
+test('prices are read with a comma, a point or a currency sign', () => {
+  expect(['59,90', '€ 59.9', '1200', '60 €', '0'].map(readPrice)).toEqual([59.9, 59.9, 1200, 60, 0])
+  expect(['', 'cheap', '1.200,00', '12-15'].map(readPrice)).toEqual([undefined, undefined, undefined, undefined])
+  expect([money(60, 'EU'), money(59.9, 'UK'), money(1200, 'US')]).toEqual(['€60', '£59.90', '$1,200'])
 })

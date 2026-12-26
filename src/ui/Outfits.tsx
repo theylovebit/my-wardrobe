@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from 'react'
 import { comingDays, dayKey, dayName } from '../calendar'
-import { frontOf, type Outfit, topsOf } from '../outfit'
+import { frontOf, type Outfit, searchFits, topsOf } from '../outfit'
+import { shuffled } from '../shuffle'
+import { type Sort, sorted } from '../sort'
 import { findType } from '../wardrobe'
 import { timesText, wornFits } from '../worn'
 import { Chip, Icon, messageOf, Sheet } from './bits'
@@ -8,24 +10,46 @@ import { Calendar } from './Calendar'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { ScanFit } from './Scan'
+import { SortSelect } from './SortSelect'
 
-export function Outfits({ data, onEdit }: { data: WardrobeData; onEdit: (o: Outfit) => void }) {
+export function Outfits({ data, onEdit, onShuffle }: { data: WardrobeData; onEdit: (o: Outfit) => void; onShuffle: (pieces: string[]) => void }) {
   const [openId, setOpenId] = useState<string>()
   const [tab, setTab] = useState<'fits' | 'calendar'>('fits')
   const items = data.items ?? []
   const outfits = data.outfits.filter((o) => !o.future)
+  const owned = items.filter((i) => i.owned)
+  const [text, setText] = useState('')
+  const [sort, setSort] = useState<Sort>('new')
+  const worn = wornFits(data.plans, data.wears)
+  const shown = sorted(searchFits(outfits, items, data.types, text), sort, worn)
   const open = outfits.find((o) => o.id === openId)
 
   return (
     <div className="page">
       <header className="top">
         <h1>Outfits</h1>
+        <button className="quiet" disabled={!owned.length} onClick={() => onShuffle(shuffled(owned, data.types))}>Shuffle a fit</button>
       </header>
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'calendar'} onClick={() => setTab('calendar')}>Calendar</Chip>
       </div>
-      {tab === 'calendar' ? <Calendar data={data} onOpen={setOpenId} /> : <FitGrid fits={outfits} items={items} types={data.types} onOpen={setOpenId} />}
+      {tab === 'calendar' ? (
+        <Calendar data={data} onOpen={setOpenId} />
+      ) : (
+        <>
+          {outfits.length > 1 && (
+            <>
+              <div className="find">
+                <input type="search" placeholder="Search your fits" aria-label="Search your fits" value={text} onChange={(e) => setText(e.target.value)} />
+              </div>
+              <SortSelect value={sort} onChange={setSort} />
+            </>
+          )}
+          <FitGrid fits={shown} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} onOpen={setOpenId} />
+          {outfits.length > 0 && !shown.length && <p className="center soft">Nothing matches “{text}”.</p>}
+        </>
+      )}
       {tab === 'fits' && data.items && !outfits.length && (
         <div className="center">
           <h2>No fits yet</h2>

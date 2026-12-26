@@ -190,6 +190,10 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   await page.getByLabel('Name', { exact: true }).fill('Rain jacket')
   await button('One more').click()
   await page.getByLabel('Note or link').fill('For autumn https://shop.example/jacket')
+  await page.getByLabel('Price for one').fill('cheap')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to list' }).click()
+  await expect(page.getByRole('alert')).toContainText('Write the price as a number')
+  await page.getByLabel('Price for one').fill('59,90')
   await page.getByRole('dialog').getByRole('button', { name: 'Add to list' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await button('Add to list').click()
@@ -202,7 +206,8 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await expect(page.getByText('3 pieces to go')).toBeVisible()
-  await expect(row('Rain jacket')).toContainText('2 to buy · For autumn')
+  await expect(row('Rain jacket')).toContainText('€59.90 each · 2 to buy · For autumn')
+  await expect(page.getByText('€119.80 plus 1 without a price')).toBeVisible()
   await expect(row('Rain jacket').getByRole('link')).toHaveAttribute('href', 'https://shop.example/jacket')
 
   // What is on the list is not in the wardrobe, and cannot be put in a normal fit.
@@ -857,4 +862,44 @@ test('worn fits count for their pieces, and show what is never worn', async ({ p
   await button('Wardrobe').click()
   await page.getByLabel('Sort by').selectOption({ label: 'Worn most' })
   await expect(card(page, 'White tee')).toContainText('Not worn yet')
+})
+
+test('shuffle makes a fit around what was picked, and fits can be searched and sorted', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Blue jeans', 'Pants')
+  await add(page, 'Grey pants', 'Pants')
+  await add(page, 'Black boots', 'Boots')
+  await button('Outfits').click()
+  await button('Shuffle a fit').click()
+  await expect(page.getByRole('img', { name: /^Outfit:.*(Blue jeans|Grey pants).*White tee.*Black boots/ })).toBeVisible()
+  const save = async (name: string) => {
+    await button('Save').click()
+    await page.getByLabel('Name', { exact: true }).fill(name)
+    await button('Save fit').click()
+    await expect(card(page, name)).toBeVisible()
+  }
+  await save('Zoo trip')
+
+  // Jeans picked by hand stay, however often it shuffles.
+  await button('New fit').click()
+  await button('Bottoms').click()
+  await page.locator('.pick', { hasText: 'Blue jeans' }).click()
+  for (let n = 0; n < 4; n++) {
+    await button('Shuffle').click()
+    await expect(page.getByRole('img', { name: /^Outfit:.*Blue jeans.*White tee.*Black boots/ })).toBeVisible()
+  }
+  await save('All day')
+
+  await expect(page.locator('.card').first()).toContainText('All day')
+  await card(page, 'Zoo trip').click()
+  await button('I’m wearing this today').click()
+  await button('Close').click()
+  await page.getByLabel('Sort by').selectOption({ label: 'Worn most' })
+  await expect(page.locator('.card').first()).toContainText('Zoo trip')
+  await expect(page.locator('.card').first()).toContainText('Worn once')
+  await page.getByLabel('Search your fits').fill('all')
+  await expect(page.locator('.card')).toHaveCount(1)
+  await page.getByLabel('Search your fits').fill('hat')
+  await expect(page.getByText('Nothing matches “hat”.')).toBeVisible()
 })

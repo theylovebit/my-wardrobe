@@ -30,6 +30,16 @@ export const STEPS: { name: string; choices: Choice[] }[] = [
 /** The pieces of an outfit that are not owned yet. */
 export const missingFrom = (o: Outfit, items: Item[]) => items.filter((i) => !i.owned && o.pieces.includes(i.id))
 
+/** Finds fits by their name, or by the name or type of a piece in them. */
+export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[], text: string): Outfit[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  return fits.filter((o) => {
+    const pieces = items.filter((i) => o.pieces.includes(i.id))
+    const hay = [o.name, ...pieces.flatMap((i) => [i.name, findType(types, i.kind).name])].join(' ').toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
+
 /** The spot a piece takes on the outfit. One piece fits in each, but two for the top and any number of accessories. */
 export function spotOf(type: ClothingType): string {
   if (TOPS.includes(type.slot)) return 'top'

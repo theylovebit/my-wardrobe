@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isIdea, isWanted, moveOne, piecesLeft, splitNote, tick, type Wanted } from '../tobuy'
+import { costLeft, isIdea, isWanted, money, moveOne, piecesLeft, splitNote, tick, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { hue, Icon, messageOf, Picture, pictureOf } from './bits'
 import type { WardrobeData } from './data'
@@ -15,6 +15,7 @@ const TEXTS = {
 
 export function ToBuy({ data }: { data: WardrobeData }) {
   const { items = [], types } = data
+  const { region } = data.settings
   const [open, setOpen] = useState<Open>()
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
@@ -22,6 +23,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
 
   const list = items.filter(isWanted)
   const left = piecesLeft(list)
+  const { total, unknown } = costLeft(list)
   const add = () => setOpen({ sheet: 'add', start: { ...blankItem(), owned: false, to_buy: { amount: 1, got: 0, note: '' } } })
 
   async function toggle(i: Wanted) {
@@ -48,6 +50,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
         <div>
           <h1>To buy</h1>
           <p className="soft small">{left > 0 ? `${left} ${left === 1 ? 'piece' : 'pieces'} to go` : ' '}</p>
+          {total > 0 && <p className="total"><strong>{money(total, region)}</strong> <span className="soft small">{unknown > 0 && `plus ${unknown} without a price`}</span></p>}
         </div>
         <button className="main" disabled={!data.items} onClick={add}>Add to list</button>
       </header>
@@ -62,7 +65,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
             <h2>{p.name}</h2>
             <ul className="list">
               {rows.map((i) => {
-                const { amount, got, note } = i.to_buy
+                const { amount, got, note, price } = i.to_buy
                 const { text, link } = splitNote(note)
                 const all = got === amount
                 const count = amount > 1 ? (got ? `${got} of ${amount} bought` : `${amount} to buy`) : all ? 'Bought' : ''
@@ -75,7 +78,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
                       <span className="pic" style={{ background: `var(--t${hue(i.id) % 6})` }}><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
                       <span>
                         <strong>{i.name}</strong>
-                        <span className="soft small">{[count, i.details.Brand, i.details.Size, text].filter(Boolean).join(' · ')}</span>
+                        <span className="soft small">{[price !== undefined && `${money(price, region)}${amount > 1 ? ' each' : ''}`, count, i.details.Brand, i.details.Size, text].filter(Boolean).join(' · ')}</span>
                       </span>
                     </button>
                     {(link || got > 0) && (
