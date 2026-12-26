@@ -90,6 +90,8 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .facts dt { color: var(--soft); }
 .facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 
+.page footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 32px; overflow-wrap: anywhere; }
+
 .signin { max-width: 380px; margin: auto; padding: 16vh 20px 40px; display: grid; gap: 16px; }
 
 @media (min-width: 820px) {

@@ -69,11 +69,6 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
           <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
         </div>
         <div className="acts">
-          {onSignOut && (
-            <button className="icon" aria-label={`Sign out ${email ?? ''}`} title={`Sign out ${email ?? ''}`} onClick={onSignOut}>
-              <Icon name="out" />
-            </button>
-          )}
           <button className="icon" aria-label={`Switch to ${look === 'dark' ? 'light' : 'dark'} mode`} onClick={switchLook}>
             <Icon name={look === 'dark' ? 'sun' : 'moon'} />
           </button>
@@ -144,6 +139,13 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
         </div>
       )}
       {owned.length > 0 && !shown.length && <p className="center soft">Nothing matches. Try removing a filter.</p>}
+
+      {onSignOut && (
+        <footer className="soft small">
+          <span>Signed in as {email}</span>
+          <button className="quiet" onClick={onSignOut}>Sign out</button>
+        </footer>
+      )}
 
       {open?.sheet === 'edit' && (
         <EditSheet

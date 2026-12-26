@@ -6,7 +6,6 @@ const ICONS = {
   sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1.5V3M12 21v1.5M1.5 12H3M21 12h1.5M4.5 4.5l1 1M18.5 18.5l1 1M19.5 4.5l-1 1M5.5 18.5l-1 1',
   moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.500Z',
   close: 'M6 6L18 18M18 6L6 18',
-  out: 'M10 4H5V20H10M15 8L19 12 15 16M19 12H9',
 }
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
