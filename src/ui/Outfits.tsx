@@ -18,10 +18,7 @@ export function Outfits({ data, onEdit }: { data: WardrobeData; onEdit: (o: Outf
   return (
     <div className="page">
       <header className="top">
-        <div>
-          <h1>Outfits</h1>
-          <p className="soft small">{data.items ? `${outfits.length} ${outfits.length === 1 ? 'fit' : 'fits'}` : ' '}</p>
-        </div>
+        <h1>Outfits</h1>
       </header>
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>

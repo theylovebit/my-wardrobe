@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { layOut, SPOTS, STAGE } from '../outfit'
 import { type ClothingType, findType, type Item } from '../wardrobe'
 import { Picture, pictureOf } from './bits'
@@ -29,11 +28,10 @@ interface Props {
   /** Makes every piece a button that shows what it is, by tap or by hovering with a mouse. */
   onShow?: (id: string) => void
   shownId?: string
-  children?: ReactNode
 }
 
 /** The outfit laid out flat, head at the top and accessories next to the shoes. */
-export function Flat({ pieces, items, types, frontOff, hints, onTapFront, onShow, shownId, children }: Props) {
+export function Flat({ pieces, items, types, frontOff, hints, onTapFront, onShow, shownId }: Props) {
   const placed = layOut(pieces, items, types, frontOff)
   const taken = new Set(items.filter((i) => pieces.includes(i.id)).map((i) => findType(types, i.kind).slot as string))
   return (
@@ -60,7 +58,6 @@ export function Flat({ pieces, items, types, frontOff, hints, onTapFront, onShow
           <span key={p.item.id} className="piece" style={place(p)} onClick={p.spot === 'front' ? onTapFront : undefined}>{picture}</span>
         )
       })}
-      {children}
     </div>
   )
 }

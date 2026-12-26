@@ -41,10 +41,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
     <div className="page">
       <header className="person">
         <Avatar url={profile.photoUrl} />
-        <div>
-          <h1>{profile.name || 'Your profile'}</h1>
-          <p className="soft small">{items.filter((i) => i.owned).length} pieces, {mine.length} {mine.length === 1 ? 'fit' : 'fits'}</p>
-        </div>
+        <h1>{profile.name || 'Your profile'}</h1>
         <button className="icon" aria-label="Settings" onClick={() => setOpen('settings')}><Icon name="gear" /></button>
         <p className={profile.about ? 'about' : 'about soft'}>{profile.about || 'Add a picture and a few words about your style.'}</p>
       </header>
@@ -53,7 +50,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
       </div>
       <div className="wrap">
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
-        <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites{favorites.length ? ` (${favorites.length})` : ''}</Chip>
+        <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites</Chip>
         <Chip on={tab === 'body'} onClick={() => setTab('body')}>Measurements</Chip>
       </div>
       {tab === 'body' ? (

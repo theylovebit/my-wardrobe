@@ -4,7 +4,7 @@ import { hue, Picture, pictureOf } from './bits'
 import { Flat } from './Flat'
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
-const tint = (id: string) => `var(--t${hue(id) % 6})`
+export const tint = (id: string) => `var(--t${hue(id) % 6})`
 
 interface Pieces {
   shown: Item[]

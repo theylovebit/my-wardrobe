@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
-import { Chip, messageOf } from './bits'
+import { Chip, Icon, messageOf, Picture, pictureOf } from './bits'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -34,7 +34,6 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   const fit = open?.sheet === 'fit' ? fits.find((o) => o.id === open.id) : undefined
   const piece = open?.sheet === 'piece' ? pieces.find((i) => i.id === open.id) : undefined
   const missing = fit ? missingFrom(fit, items) : []
-  const unlisted = missing.filter((i) => !i.to_buy)
   const close = () => setOpen(undefined)
 
   async function run(done: string, job: () => Promise<void>) {
@@ -50,8 +49,16 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
     setBusy(false)
     close()
   }
-  const list = async (all: Item[]) => {
-    for (const i of all) await data.saveItem(wish(i), undefined)
+  // The fit stays open, so that the next missing piece can be added too.
+  async function addToList(item: Item) {
+    setBusy(true)
+    setProblem('')
+    try {
+      await data.saveItem(wish(item), undefined)
+    } catch (e) {
+      setProblem(messageOf(e))
+    }
+    setBusy(false)
   }
 
   return (
@@ -63,8 +70,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
         )}
       </header>
       <div className="wrap">
-        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces I don’t own{pieces.length ? ` (${pieces.length})` : ''}</Chip>
-        <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>Future fits{fits.length ? ` (${fits.length})` : ''}</Chip>
+        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces I don’t own</Chip>
+        <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>Future fits</Chip>
       </div>
       {message && <p className="problem note" role="status">{message}</p>}
       {problem && <p className="problem note" role="alert">{problem}</p>}
@@ -93,14 +100,22 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       {fit && (
         <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={close} onEdit={() => onEdit(fit)}>
           {missing.length > 0 ? (
-            <>
-              <p>You don’t own: {missing.map((i) => i.name).join(', ')}.</p>
-              {unlisted.length > 0 ? (
-                <button className="quiet" disabled={busy} onClick={() => void run('Added to your to-buy list.', () => list(unlisted))}>Add {unlisted.length === 1 ? 'it' : 'them'} to To buy</button>
-              ) : (
-                <p className="soft small">{missing.length === 1 ? 'It is' : 'They are'} on your to-buy list.</p>
-              )}
-            </>
+            <section className="toget">
+              <h3>Still to get</h3>
+              <ul>
+                {missing.map((i) => (
+                  <li key={i.id}>
+                    <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
+                    <span>
+                      <strong>{i.name}</strong>
+                      <span className="soft small">{[findType(types, i.kind).name, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}</span>
+                    </span>
+                    {i.to_buy ? <span className="tag listed"><Icon name="check" />On your list</span> : <button className="quiet" aria-label={`Add ${i.name} to To buy`} disabled={busy} onClick={() => void addToList(i)}>+ To buy</button>}
+                  </li>
+                ))}
+              </ul>
+              {problem && <p className="problem" role="alert">{problem}</p>}
+            </section>
           ) : (
             <button className="quiet" disabled={busy} onClick={() => void run(`${fit.name} is in your outfits now.`, () => data.saveOutfit({ ...fit, future: false }))}>I own it all. Move to Outfits</button>
           )}
@@ -122,7 +137,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           {piece.to_buy ? (
             <p className="soft small">It is on your to-buy list.</p>
           ) : (
-            <button className="quiet" disabled={busy} onClick={() => void run('Added to your to-buy list.', () => list([piece]))}>Add to To buy</button>
+            <button className="quiet" disabled={busy} onClick={() => void run('Added to your to-buy list.', async () => void (await data.saveItem(wish(piece), undefined)))}>Add to To buy</button>
           )}
         </ItemSheet>
       )}

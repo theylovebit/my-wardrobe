@@ -11,6 +11,7 @@ A personal wardrobe and outfit planner. It runs in the browser on phones and com
 - `src/wardrobe.ts`: clothing types, details, search and filters, with no screen or network code.
 - `src/outfit.ts`: what goes into an outfit, and where each piece lies in the preview.
 - `src/tobuy.ts`: the to-buy list.
+- `src/scan.ts`: where the details of a tapped piece pop up.
 - `src/calendar.ts`: which fit is planned for which day.
 - `src/ui/`: the screens, in React.
 - `src/sizes.ts`: size charts by region, what sizes each kind of clothing has, and body measurements.

@@ -30,10 +30,7 @@ export function Wardrobe({ data, onBuild }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <div>
-          <h1>Wardrobe</h1>
-          <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
-        </div>
+        <h1>Wardrobe</h1>
         <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
 

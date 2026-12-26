@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { dateOf, dayKey, dayName, monthDays, WEEKDAYS } from '../calendar'
 import { messageOf, Sheet } from './bits'
-import { FitGrid } from './Cards'
+import { FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
 
@@ -44,12 +44,12 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
           <button className="icon" aria-label="Next month" onClick={() => move(1)}>›</button>
         </div>
         <div className="days">
-          {WEEKDAYS.map((w) => <span key={w} className="soft small">{w}</span>)}
+          {WEEKDAYS.map((w) => <span key={w} className="weekday">{w}</span>)}
           {monthDays(month.year, month.month).map((d, i) => {
             if (!d) return <span key={i} />
             const planned = fitOn(d)
             return (
-              <button key={d} className="day" aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: tint(planned.id) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
                 <b>{Number(d.slice(8))}</b>
                 {planned && <Flat pieces={planned.pieces} items={items} types={data.types} />}
               </button>

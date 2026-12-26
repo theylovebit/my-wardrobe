@@ -401,8 +401,9 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await page.getByRole('dialog').getByRole('button', { name: 'Blue jeans' }).click({ position: { x: 40, y: 120 } })
   await expect(info).toContainText('In fits1')
   await expect(info).toContainText('From your wardrobe')
-  await page.getByRole('dialog').getByRole('button', { name: 'Leather jacket' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Leather jacket', exact: true }).click()
   await expect(info).toContainText('Not owned yet')
+  await expect(page.locator('.beam polyline')).toHaveCount(1)
   await button('Close').click()
 
   // It stays out of the wardrobe and the normal outfits.
@@ -416,8 +417,9 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
     await nav('Future pieces').click()
     await page.getByRole('button', { name: /^Future fits/ }).click()
     await card(page, 'Concert').click()
-    await button('Add it to To buy').click()
-    await expect(page.getByText('Added to your to-buy list.')).toBeVisible()
+    await button('Add Leather jacket to To buy').click()
+    await expect(page.locator('.toget')).toContainText('On your list')
+    await button('Close').click()
     await nav('To buy').click()
   }
   await list()
@@ -615,7 +617,7 @@ test('a profile keeps a picture and a description, and collects favorites', asyn
   await expect(page.getByRole('heading', { name: 'Sam' })).toBeVisible()
   await expect(page.getByText('Old football shirts')).toBeVisible()
   expect(await page.locator('.person .avatar img').evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([200, 200])
-  await page.getByRole('button', { name: 'Favorites (1)' }).click()
+  await page.getByRole('button', { name: 'Favorites' }).click()
   await card(page, 'Sunday').click()
   await button('Favorite').click()
   await button('Close').click()
