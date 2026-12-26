@@ -41,9 +41,26 @@ test('pieces that make no sense together stay apart', () => {
 })
 
 test('it keeps what was picked by hand, and changes the rest', () => {
-  for (const f of many(all, { keep: ['shorts'], before: ['shorts', 'tee', 'boots'] })) expect([f[0], f.includes('hoodie')]).toEqual(['shorts', true])
+  for (const f of many(all, { keep: ['shorts'], recent: [['shorts', 'tee', 'boots']] })) expect([f[0], f.includes('hoodie')]).toEqual(['shorts', true])
   for (const f of many(all, { keep: ['tee', 'hoodie'] })) expect(f.slice(0, 2).concat(f.filter((id) => ['coat', 'blazer', 'overalls', 'dress'].includes(id)))).toEqual(['tee', 'hoodie'])
   for (const f of many(all, { keep: ['bikini'] })) expect(f).toContain('bikini')
+})
+
+test('spamming the button brings something else each time, and full body only now and then', () => {
+  const of = (kind: string, n: number) => Array.from({ length: n }, (_, k) => item(`${kind}${k}`, kind))
+  const wardrobe = [...of('tee', 4), ...of('hoodie', 2), ...of('jacket', 2), ...of('jeans', 3), ...of('pants', 2), ...of('jumpsuit', 1), ...of('overalls', 1), ...of('sneakers', 3)]
+  const random = dice(3)
+  const seen: string[][] = []
+  for (let n = 0; n < 600; n++) seen.unshift(shuffled(wardrobe, BUILT_IN_TYPES, { recent: seen.slice(0, 12), now: JANUARY, random }))
+  const isFull = (f: string[]) => f.some((id) => /jumpsuit|overalls/.test(id))
+  expect(share(seen, isFull)).toBeGreaterThan(0.05)
+  expect(share(seen, isFull)).toBeLessThan(0.25)
+  const bottoms = seen.map((f) => f.find((id) => /jeans|pants/.test(id))).filter((id) => id !== undefined)
+  // Every one gets a turn, and rarely the same one twice in a row.
+  for (const id of new Set(bottoms)) expect(bottoms.filter((b) => b === id).length / bottoms.length).toBeGreaterThan(0.12)
+  expect(new Set(bottoms).size).toBe(5)
+  expect(bottoms.filter((b, n) => b === bottoms[n + 1]).length / bottoms.length).toBeLessThan(0.08)
+  expect(new Set(seen.slice(0, 40).map((f) => [...f].sort().join())).size).toBeGreaterThan(30)
 })
 
 test('colors, the season, the occasion and what was worn count', () => {
@@ -54,7 +71,7 @@ test('colors, the season, the occasion and what was worn count', () => {
   expect(share(many(seasons), (f) => f.includes('linen'))).toBe(0)
   expect(share(many(seasons, { now: JULY }), (f) => f.includes('linen'))).toBe(1)
   const worn = new Map([['tee', { times: 1, last: '2026-01-14' }]])
-  expect(share(many([item('tee', 'tee'), item('other', 'tee'), item('jeans', 'jeans')], { worn }), (f) => f.includes('other'))).toBeGreaterThan(0.85)
+  expect(share(many([item('tee', 'tee'), item('other', 'tee'), item('jeans', 'jeans')], { worn }), (f) => f.includes('other'))).toBeGreaterThan(0.75)
 })
 
 test('fits are found by name and by what is in them', () => {

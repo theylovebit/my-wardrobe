@@ -6,8 +6,8 @@ import type { Worn } from './worn'
 export interface ShuffleOptions {
   /** Ids of the pieces that stay. */
   keep?: string[]
-  /** What was there before, so that something else comes. */
-  before?: string[]
+  /** What the last shuffles gave, newest first, so that the other pieces get a turn. */
+  recent?: string[][]
   /** What the photo of each piece shows. */
   colors?: Record<string, string[]>
   worn?: Map<string, Worn>
@@ -33,8 +33,8 @@ function once<T>(ask: (i: Item) => T) {
   }
 }
 
-/** Puts pieces together that make sense: it tries many fits that follow the rules, and takes one of the best. */
-export function shuffled(items: Item[], types: ClothingType[], { keep = [], before = [], colors = {}, worn, now = new Date(), random = Math.random }: ShuffleOptions = {}): string[] {
+/** Puts pieces together that make sense: it tries many fits that follow the rules, and takes one of the good ones. */
+export function shuffled(items: Item[], types: ClothingType[], { keep = [], recent = [], colors = {}, worn, now = new Date(), random = Math.random }: ShuffleOptions = {}): string[] {
   // Every try looks at the same pieces, so what is known about them is worked out once.
   const slotOf = once((i) => findType(types, i.kind).slot)
   const seasons = once(seasonsOf)
@@ -48,6 +48,17 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
   const pool = items.filter((i) => !keep.includes(i.id) && i.kind !== 'swimsuit')
   const chance = (n: number) => random() < n
 
+  // How often a full body piece comes depends on how many there are, and not twice in a row.
+  const count = (slot: Slot) => pool.filter((i) => slotOf(i) === slot).length
+  const [fulls, bottoms] = [count('full'), count('bottom')]
+  const justFull = recent.slice(0, 2).some((f) => items.some((i) => slotOf(i) === 'full' && f.includes(i.id)))
+  const wantFull = fulls > 0 && (!count('base') || !bottoms || chance(Math.min(0.4, fulls / (fulls + bottoms * 1.5)) * (justFull ? 0.15 : 1)))
+  /** How lately a piece came up, from 1 for the last shuffle down to 0. */
+  const lateness = once((i) => {
+    const n = recent.findIndex((f) => f.includes(i.id))
+    return n < 0 ? 0 : 0.8 ** n
+  })
+
   function attempt(): Item[] {
     const fit = [...kept]
     const has = (slot: Slot) => fit.some((i) => slotOf(i) === slot)
@@ -57,10 +68,9 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
       if (one) fit.push(one)
       return one
     }
-    const any = (slot: Slot) => pool.some((i) => slotOf(i) === slot)
     const tops = () => fit.filter((i) => ['base', 'outer'].includes(slotOf(i))).length
 
-    if (!has('full') && !has('base') && !has('bottom') && any('full') && (!any('base') || !any('bottom') || chance(0.35))) add('full')
+    if (!has('full') && !has('base') && !has('bottom') && wantFull) add('full')
     const full = fit.find((i) => slotOf(i) === 'full')
     if (full) {
       // Overalls need something under them. A jacket goes over a dress, and the rest is complete by itself.
@@ -89,12 +99,12 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
     return fit
   }
 
-  const recent = (days: number) => {
+  const daysAgo = (days: number) => {
     const d = new Date(now)
     d.setDate(d.getDate() - days)
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
-  const [lately, thisWeek] = [recent(3), recent(7)]
+  const [lately, thisWeek] = [daysAgo(3), daysAgo(7)]
 
   function score(fit: Item[]): number {
     let points = 0
@@ -103,7 +113,7 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
     // Weather: nothing for the snow next to something for the beach, and rather what suits this time of year.
     const warmth = fit.map((i) => (seasons(i).length ? (seasons(i).every((s) => s === 'Summer') ? 1 : seasons(i).every((s) => s === 'Winter') ? -1 : 0) : WARM.includes(i.kind) ? 1 : COLD.includes(i.kind) ? -1 : 0))
     if (warmth.includes(1) && warmth.includes(-1)) points -= 12
-    for (const i of fit) if (!suits(i)) points -= 3
+    for (const i of fit) if (!suits(i)) points -= 12
     const told = fit.map(seasons).filter((s) => s.length)
     if (told.some((a) => told.some((b) => !a.some((s) => b.includes(s))))) points -= 8
 
@@ -128,18 +138,16 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
       if (i.favorite) points += 0.5
       const last = worn?.get(i.id)?.last
       if (last && BIG.includes(slotOf(i)) && slotOf(i) !== 'shoes') points -= last >= lately ? 2 : last >= thisWeek ? 1 : 0
-      if (before.includes(i.id)) points -= BIG.includes(slotOf(i)) ? 2.5 : 1
+      points -= lateness(i) * (slotOf(i) === 'bottom' ? 5 : BIG.includes(slotOf(i)) ? 4 : 1.5)
     }
-    return points + random() * 1.5
+    return points
   }
 
-  let best: Item[] = kept
-  let most = -Infinity
-  for (let n = 0; n < TRIES; n++) {
-    const fit = attempt()
-    if (!fit.length) break
-    const points = score(fit)
-    if (points > most) [best, most] = [fit, points]
-  }
+  const tries = Array.from({ length: TRIES }, attempt).map((fit) => ({ fit, points: score(fit) }))
+  const most = Math.max(...tries.map((t) => t.points))
+  // Any good fit can come. The better it is, the more likely.
+  const good = tries.filter((t) => t.points > most - 3.5).map((t) => ({ ...t, weight: Math.exp((t.points - most) / 1.2) }))
+  let left = random() * good.reduce((sum, t) => sum + t.weight, 0)
+  const best = (good.find((t) => (left -= t.weight) < 0) ?? good[0]!).fit
   return [...keep, ...best.filter((i) => !keep.includes(i.id)).map((i) => i.id)]
 }

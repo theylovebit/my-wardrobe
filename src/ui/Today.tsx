@@ -99,7 +99,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                 <strong>A shuffle from your wardrobe</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
-                  <button className="quiet" onClick={() => setIdea(shuffle(owned, [], pieces))}>Another one</button>
+                  <button className="quiet" onClick={() => setIdea(shuffle(owned))}>Another one</button>
                 </div>
               </section>
             )}
