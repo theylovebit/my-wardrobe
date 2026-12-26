@@ -7,6 +7,7 @@ const items = [
   item('cap', 'cap'), item('beanie', 'beanie'), item('shades', 'glasses'),
   item('tee', 'tee'), item('shirt', 'shirt'), item('denim', 'jacket'), item('photo jacket', 'jacket', 'x.webp'),
   item('jeans', 'pants'), item('belt', 'belt'), item('boots', 'boots'), item('socks', 'socks'),
+  item('dress', 'dress'), item('romper', 'romper'), item('blazer', 'blazer', 'y.webp'),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => item(`ring ${n}`, 'ring')),
 ]
 const find = (id: string) => items.find((i) => i.id === id)!
@@ -38,6 +39,25 @@ test('a jacket can be worn alone, and lies in front of a shirt in any order', ()
   }
   // Two shirts: the first piece is in front.
   expect(lay(second(pick('shirt'), 'tee')).map((p) => p.item.id)).toEqual(['tee', 'shirt'])
+})
+
+test('a full-body piece and bottoms take each other’s place, and tops stay', () => {
+  expect(pick('tee', 'jeans', 'dress')).toEqual(['tee', 'dress'])
+  expect(pick('dress', 'romper')).toEqual(['romper'])
+  expect(second(pick('dress', 'blazer'), 'tee')).toEqual(['dress', 'blazer', 'tee'])
+  expect(pick('dress', 'blazer', 'jeans')).toEqual(['blazer', 'jeans'])
+})
+
+test('tops lie beside a full-body piece, and nothing else covers them', () => {
+  const [dress, tee, blazer, ...rest] = lay(second(pick('dress', 'blazer', 'boots', 'cap', 'shades', 'ring 1', 'ring 2', 'ring 3', 'ring 4', 'socks'), 'tee'))
+  expect([dress!.item.id, tee!.item.id, blazer!.item.id]).toEqual(['dress', 'tee', 'blazer'])
+  expect(Math.min(tee!.x, blazer!.x) - dress!.x).toBeGreaterThan(150)
+  for (const p of [dress!, tee!, blazer!, ...rest]) {
+    expect(Math.min(p.x, p.y)).toBeGreaterThanOrEqual(0)
+    expect(p.x + p.w).toBeLessThanOrEqual(STAGE.width)
+    expect(p.y + p.h).toBeLessThanOrEqual(STAGE.height)
+  }
+  for (const p of rest.filter((p) => p.spot === 'accessories' || p.type.slot === 'head')) expect(p.y + p.h <= tee!.y || p.y >= blazer!.y + blazer!.h).toBe(true)
 })
 
 test('a front piece that would hide the other one is laid beside it', () => {

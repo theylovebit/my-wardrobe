@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { bodyRange, type Cut, CUTS, letterFor, LETTERS, NUMBERS, type Region, REGIONS, type Settings, SHOE_ROWS } from '../sizes'
+import { bodyRange, type Cut, CUTS, DRESS_ROWS, letterFor, LETTERS, NUMBERS, type Region, REGIONS, type Settings, SHOE_ROWS } from '../sizes'
 import { Chip, Sheet } from './bits'
 
-export type Topic = 'clothing' | 'jeans' | 'shoes'
+export type Topic = 'clothing' | 'dresses' | 'jeans' | 'shoes'
 const TOPICS: { id: Topic; name: string }[] = [
   { id: 'clothing', name: 'Tops and bottoms' },
+  { id: 'dresses', name: 'Dresses' },
   { id: 'jeans', name: 'Jeans' },
   { id: 'shoes', name: 'Shoes' },
 ]
@@ -18,14 +19,15 @@ export function SizeGuide({ settings, start = 'clothing', onClose }: { settings:
       <div className="wrap">
         {TOPICS.map((t) => <Chip key={t.id} on={topic === t.id} onClick={() => setTopic(t.id)}>{t.name}</Chip>)}
       </div>
-      {topic !== 'jeans' && (
+      {(topic === 'clothing' || topic === 'shoes') && (
         <div className="wrap" role="group" aria-label="Whose sizes">
           {CUTS.map((c) => <Chip key={c.id} on={cut === c.id} onClick={() => setCut(c.id)}>{c.name}</Chip>)}
         </div>
       )}
       {topic === 'clothing' && <Clothing cut={cut} body={settings.body ?? {}} />}
       {topic === 'jeans' && <Jeans />}
-      {topic === 'shoes' && <Shoes key={cut} cut={cut} home={settings.region} />}
+      {topic === 'shoes' && <Convert key={cut} rows={SHOE_ROWS[cut]} home={settings.region} />}
+      {topic === 'dresses' && <Convert key="dresses" rows={DRESS_ROWS} home={settings.region} />}
       <p className="soft small">These are common charts, and brands differ. When the label or the shop says something else, trust that.</p>
     </Sheet>
   )
@@ -82,8 +84,8 @@ function Jeans() {
   )
 }
 
-function Shoes({ cut, home }: { cut: Cut; home: Region }) {
-  const rows = SHOE_ROWS[cut]
+/** One size in all three regions. */
+function Convert({ rows, home }: { rows: (Record<Region, string> & { body?: number[] })[]; home: Region }) {
   const [region, setRegion] = useState(home)
   const [size, setSize] = useState<string>()
   // One UK size can cover two European ones.
@@ -100,6 +102,7 @@ function Shoes({ cut, home }: { cut: Cut; home: Region }) {
         <div className="wrap">{[...new Set(rows.map((r) => r[region]))].map((s) => <Chip key={s} on={s === size} onClick={() => setSize(s)}>{s}</Chip>)}</div>
       </div>
       {same.length > 0 && <Answer sizes={{ EU: all('EU'), UK: all('UK'), US: all('US') }} />}
+      {same[0]?.body && <p>Made for a body of about: chest {same[0].body[0]} cm, waist {same[0].body[1]} cm, hips {same[0].body[2]} cm.</p>}
       <details>
         <summary>See all sizes</summary>
         <Table head={REGIONS.map((r) => r.name)} rows={rows.map((row) => REGIONS.map((r) => row[r.id]))} marked={(row) => same.some((s) => s.EU === row[0])} />

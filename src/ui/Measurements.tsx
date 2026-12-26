@@ -35,7 +35,7 @@ export function Measurements({ settings, onSave, onClose }: { settings: Settings
       <form onSubmit={save}>
         <p className="soft">Fill in what you know. Only you can see this.</p>
         <h3>Sizes I usually wear</h3>
-        {USUAL.map((u) => (
+        {USUAL.filter((u) => u.id !== 'usualDress' || settings.cut === 'women' || body[u.id]).map((u) => (
           <label key={u.id} className="measure">
             <span>{u.name}</span>
             <input maxLength={30} placeholder={u.example} value={body[u.id] ?? ''} onChange={(e) => set(u.id, e.target.value)} />

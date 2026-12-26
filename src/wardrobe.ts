@@ -3,8 +3,8 @@ import { tidySize } from './sizes'
 import type { ToBuy } from './tobuy'
 
 /** Where a piece goes on an outfit. */
-export type Slot = 'head' | 'base' | 'outer' | 'bottom' | 'shoes' | 'socks' | 'accessories'
-export type Part = 'head' | 'tops' | 'jackets' | 'bottoms' | 'shoes' | 'accessories'
+export type Slot = 'head' | 'base' | 'outer' | 'full' | 'bottom' | 'shoes' | 'socks' | 'accessories'
+export type Part = 'head' | 'tops' | 'jackets' | 'full' | 'bottoms' | 'shoes' | 'accessories'
 
 export interface ClothingType {
   id: string
@@ -39,6 +39,7 @@ export const PARTS: { id: Part; name: string }[] = [
   { id: 'head', name: 'Head' },
   { id: 'tops', name: 'Tops' },
   { id: 'jackets', name: 'Jackets' },
+  { id: 'full', name: 'Full body' },
   { id: 'bottoms', name: 'Bottoms' },
   { id: 'shoes', name: 'Shoes' },
   { id: 'accessories', name: 'Accessories' },
@@ -48,6 +49,7 @@ export const SLOTS: { id: Slot; name: string; part: Part }[] = [
   { id: 'head', name: 'Head', part: 'head' },
   { id: 'base', name: 'Tops', part: 'tops' },
   { id: 'outer', name: 'Jackets', part: 'jackets' },
+  { id: 'full', name: 'Full body', part: 'full' },
   { id: 'bottom', name: 'Bottoms', part: 'bottoms' },
   { id: 'shoes', name: 'Shoes', part: 'shoes' },
   { id: 'socks', name: 'Socks', part: 'shoes' },
@@ -65,14 +67,35 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('polo', 'Polo', 'base'),
   type('pullover', 'Pullover', 'base'),
   type('hoodie', 'Hoodie', 'base'),
+  type('blouse', 'Blouse', 'base'),
+  type('tank', 'Tank top', 'base'),
+  type('crop', 'Crop top', 'base'),
+  type('corset', 'Corset', 'base'),
+  type('bodysuit', 'Bodysuit', 'base'),
   type('jacket', 'Jacket', 'outer'),
   type('coat', 'Coat', 'outer'),
+  type('blazer', 'Blazer', 'outer'),
+  type('cardigan', 'Cardigan', 'outer'),
+  type('vest', 'Vest', 'outer'),
+  type('dress', 'Dress', 'full'),
+  type('jumpsuit', 'Jumpsuit', 'full'),
+  type('romper', 'Romper', 'full'),
+  type('overalls', 'Overalls', 'full'),
+  type('set', 'Matching set', 'full'),
+  type('swimsuit', 'Swimsuit', 'full'),
   type('pants', 'Pants', 'bottom'),
   type('jeans', 'Jeans', 'bottom'),
   type('shorts', 'Shorts', 'bottom'),
+  type('skirt', 'Skirt', 'bottom'),
+  type('miniskirt', 'Mini skirt', 'bottom'),
+  type('leggings', 'Leggings', 'bottom'),
   type('sneakers', 'Sneakers', 'shoes'),
   type('boots', 'Boots', 'shoes'),
   type('clogs', 'Crocs or slippers', 'shoes'),
+  type('heels', 'Heels', 'shoes'),
+  type('sandals', 'Sandals', 'shoes'),
+  type('flats', 'Flats', 'shoes'),
+  type('loafers', 'Loafers', 'shoes'),
   type('socks', 'Socks', 'socks'),
   type('watch', 'Watch', 'accessories'),
   type('ring', 'Ring', 'accessories'),
@@ -80,7 +103,10 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('belt', 'Belt', 'accessories'),
   type('keychain', 'Keychain', 'accessories'),
   type('bag', 'Bag', 'accessories'),
+  type('handbag', 'Handbag', 'accessories'),
+  type('shoulderbag', 'Shoulder bag', 'accessories'),
   type('backpack', 'Backpack', 'accessories'),
+  type('earrings', 'Earrings', 'accessories'),
   type('headphones', 'Headphones', 'accessories'),
   type('bracelet', 'Bracelet', 'accessories'),
   type('pin', 'Brooch or pin', 'accessories'),
@@ -88,6 +114,17 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('gloves', 'Gloves', 'accessories'),
   type('tie', 'Tie', 'accessories'),
 ]
+
+/** What comes first in each area for women's sizes. Everyone can choose every type. */
+const WOMENS_FIRST = ['blouse', 'crop', 'tank', 'tee', 'corset', 'bodysuit', 'jacket', 'blazer', 'cardigan', 'coat', 'jeans', 'skirt', 'miniskirt', 'pants', 'leggings', 'heels', 'sneakers', 'flats', 'sandals', 'boots', 'handbag', 'shoulderbag', 'earrings', 'necklace']
+
+/** The built-in types and those that the person added, in the order to show them. */
+export function allTypes(custom: ClothingType[], womens: boolean): ClothingType[] {
+  // Some types became built in after people had already added them, and theirs stays.
+  const builtIn = BUILT_IN_TYPES.filter((t) => !findByName(custom, t.name))
+  const place = (t: ClothingType) => (WOMENS_FIRST.indexOf(t.id) + 1 || Infinity)
+  return [...(womens ? builtIn.sort((a, b) => place(a) - place(b) || 0) : builtIn), ...custom]
+}
 
 /** Offered as tags, next to what the person used before. */
 export const COMMON_VALUES: Record<string, string[]> = {

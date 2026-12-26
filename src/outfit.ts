@@ -31,6 +31,7 @@ const TOPS: Slot[] = ['base', 'outer']
 export const STEPS: { name: string; choices: Choice[] }[] = [
   { name: 'Head', choices: [{ name: 'Head', slots: ['head'] }] },
   { name: 'Top', choices: [{ name: 'First piece', slots: TOPS }, { name: 'Second piece', slots: TOPS, second: true }] },
+  { name: 'Full body', choices: [{ name: 'Full body', slots: ['full'] }] },
   { name: 'Bottoms', choices: [{ name: 'Bottoms', slots: ['bottom'] }] },
   { name: 'Shoes', choices: [{ name: 'Shoes', slots: ['shoes'] }, { name: 'Socks', slots: ['socks'] }] },
   { name: 'Accessories', choices: [{ name: 'Accessories', slots: ['accessories'] }] },
@@ -60,6 +61,9 @@ export function spotOf(type: ClothingType): string {
 export const topsOf = (pieces: string[], items: Item[], types: ClothingType[]): Item[] =>
   pieces.flatMap((id) => items.find((i) => i.id === id && TOPS.includes(findType(types, i.kind).slot)) ?? []).slice(0, 2)
 
+/** A dress or overalls take the place of the bottoms, and the other way round. */
+const LEGS = ['full', 'bottom']
+
 /** Puts a piece on, or takes it off if it is already there. It replaces whatever had the same spot. */
 export function togglePiece(pieces: string[], item: Item, items: Item[], types: ClothingType[], second = false): string[] {
   if (pieces.includes(item.id)) return pieces.filter((id) => id !== item.id)
@@ -70,7 +74,9 @@ export function togglePiece(pieces: string[], item: Item, items: Item[], types: 
   const spot = spotOf(findType(types, item.kind))
   const stay = pieces.filter((id) => {
     const other = items.find((i) => i.id === id)
-    return other && (spot === 'accessories' || spotOf(findType(types, other.kind)) !== spot)
+    if (!other) return false
+    const taken = spotOf(findType(types, other.kind))
+    return spot === 'accessories' || !(taken === spot || (LEGS.includes(taken) && LEGS.includes(spot)))
   })
   return [...stay, item.id]
 }
@@ -100,24 +106,32 @@ const box = (x: number, y: number, w: number, h: number, align: Box['align'] = '
 export const SPOTS = {
   base: box(6, 14, 274, 274, 'top'),
   outer: box(2, 8, 284, 326, 'top'),
+  full: box(6, 14, 262, 640, 'top'),
   bottom: box(26, 254, 238, 392, 'top'),
   shoes: box(196, 548, 230, 154, 'bottom'),
 } satisfies Record<string, Box>
-/** Shorts end higher, and the shoes follow them. */
-const SHORT_SHOES = box(170, 420, 230, 154, 'bottom')
+/** These end higher, and the shoes follow them. The number is how high the piece is. */
+const SHORT: Record<string, number> = { shorts: 212, miniskirt: 212, romper: 440, swimsuit: 440 }
 
 /** How large the small things are next to each other. Everything else is 1. */
-const SCALE: Record<string, number> = { glasses: 0.6, ring: 0.5, pin: 0.5, bracelet: 0.55, belt: 0.6, keychain: 0.75, watch: 0.85, wallet: 0.7, bag: 1.3, backpack: 1.35, headphones: 1.2 }
+const SCALE: Record<string, number> = { glasses: 0.6, ring: 0.5, pin: 0.5, bracelet: 0.55, belt: 0.6, keychain: 0.75, watch: 0.85, wallet: 0.7, bag: 1.3, handbag: 1.3, shoulderbag: 1.3, earrings: 0.6, backpack: 1.35, headphones: 1.2 }
 
 /** The free space beside the big pieces: what is worn on the head at the top, and everything else below it. */
-export function besideOf(two: boolean, heads: number, reserve = false): { head: Box; rest: Box } {
+export function besideOf({ two = false, full = false, tops = 0 }: { two?: boolean; full?: boolean; tops?: number }, heads: number, reserve = false): { head: Box; tops: Box[]; rest: Box } {
+  if (full) {
+    // Tops lie beside a full-body piece, with the first or only one half over it.
+    const y = heads || reserve ? 116 : 30
+    const beside = tops > 1 ? [box(206, y, 218, 190, 'top'), box(192, y + 112, 232, 206, 'top')] : tops || reserve ? [box(200, y, 226, 216, 'top')] : []
+    const top = [y, y + 224, y + 326][beside.length]!
+    return { head: box(286, 6, 138, 108), tops: beside, rest: beside.length ? box(262, top, 162, 544 - top) : box(276, top, 150, 540 - top) }
+  }
   if (two) {
     const top = heads || reserve ? 350 : 290
-    return { head: box(286, 6, 138, 108), rest: box(262, top, 162, 540 - top) }
+    return { head: box(286, 6, 138, 108), tops: [], rest: box(262, top, 162, 540 - top) }
   }
   const h = heads ? Math.min(250, heads * 122) : reserve ? 100 : 0
   const top = h ? 24 + h : 30
-  return { head: box(290, 10, 136, h), rest: box(290, top, 136, 540 - top) }
+  return { head: box(290, 10, 136, h), tops: [], rest: box(290, top, 136, 540 - top) }
 }
 
 /** Spreads small things over an area, in as many columns as keeps them largest. */
@@ -179,17 +193,23 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
   // The drawn jacket is open, so a shirt shows under it. Anything else would hide it, so that lies beside it, half behind.
   const open = back && !front.photo && findType(types, front.kind).slot === 'outer' && findType(types, back.kind).slot === 'base'
   const two = !!back && !open
-  const { head, rest } = besideOf(two, heads.length, reserve)
-  const top = !back
+  const legs = all.filter((p) => LEGS.includes(p.spot)).at(-1)
+  const full = legs?.spot === 'full'
+  const { head, tops: beside, rest } = besideOf({ two, full, tops: tops.length }, heads.length, reserve)
+  const top = full
+    ? [back, front ?? tops[0]].flatMap((t, n) => (t && !(frontOff && t === front) ? place(t, t === front ? 'front' : 'top', beside[back ? n : 0]!) : []))
+    : !back
     ? tops.map((t) => place(t, 'top', boxOf(t)))
     : [
         frontOff ? place(back, 'top', boxOf(back)) : open ? place(back, 'top', box(26, 22, 236, 236, 'top')) : place(back, 'top', box(196, heads.length || reserve ? 116 : 44, 230, 240, 'top'), 6),
         ...(frontOff ? [] : [place(front!, 'front', open ? boxOf(front!) : { ...boxOf(front!), x: 0, w: 262 })]),
       ]
 
-  const [bottom] = at('bottom')
-  const shoes = bottom?.type.id === 'shorts' ? SHORT_SHOES : SPOTS.shoes
-  const placed = [...(bottom ? [{ ...bottom, ...SPOTS.bottom, h: bottom.type.id === 'shorts' ? 212 : SPOTS.bottom.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
+  const long = SPOTS[full ? 'full' : 'bottom']
+  const short = legs && SHORT[legs.type.id]
+  // The shoes lie over the end of a short piece.
+  const shoes = short ? box(170, long.y + short - 46, 230, 154, 'bottom') : SPOTS.shoes
+  const placed = [...(legs ? [{ ...legs, ...long, h: short ?? long.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
   if (layout) {
     const order = new Map(layout.map((a, n) => [a.id, { ...a, n }]))
     return placed

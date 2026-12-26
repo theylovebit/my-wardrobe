@@ -26,6 +26,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [choice, setChoice] = useState(0)
   const [frontOff, setFrontOff] = useState(false)
   const [picked, setPicked] = useState<'want' | 'own'>()
+  /** What came off because the new piece covers it, and how the fit was before. */
+  const [swap, setSwap] = useState<{ off: Item; before: string[] }>()
   const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
   const idea = data.ideas.find((i) => i.id === draft.idea)
@@ -55,11 +57,19 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   function shuffle() {
     const hand = draft.pieces.filter((id) => !rolled.includes(id))
     // With everything picked already, there is nothing to add, so all of it changes.
-    const full = !rolled.length && ['bottom', 'shoes'].every((s) => hand.some((id) => items.some((i) => i.id === id && slotOf(i) === s)))
+    const full = !rolled.length && [['bottom', 'full'], ['shoes']].every((s) => hand.some((id) => items.some((i) => i.id === id && s.includes(slotOf(i)))))
     const keep = full ? [] : hand
     const pieces = shuffled([...pool, ...items.filter((i) => keep.includes(i.id) && !pool.includes(i))], types, keep, draft.pieces)
+    setSwap(undefined)
     setRolled(pieces.filter((id) => !keep.includes(id)))
     setFrontOff(false)
+    onChange({ ...draft, pieces })
+  }
+  function put(piece: Item, all = items) {
+    const pieces = togglePiece(draft.pieces, piece, all, types, second)
+    const legs = (i: Item) => ['full', 'bottom'].includes(slotOf(i))
+    const off = items.find((i) => legs(i) && legs(piece) && slotOf(i) !== slotOf(piece) && draft.pieces.includes(i.id) && !pieces.includes(i.id))
+    setSwap(off && { off, before: draft.pieces })
     onChange({ ...draft, pieces })
   }
   const has = (n: number) => STEPS[n]!.choices.some((c) => items.some((i) => draft.pieces.includes(i.id) && c.slots.includes(slotOf(i))))
@@ -120,7 +130,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           </div>
         )}
         <div className="row picks" key={`${step} ${choice} ${from}`}>
-          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (tops.length < 2) setChoice(isTop ? 0 : choice) }}>
+          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { setSwap(undefined); onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (tops.length < 2) setChoice(isTop ? 0 : choice) }}>
             <span className="pic">None</span>
             Skip
           </button>
@@ -136,7 +146,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
               className="pick"
               aria-pressed={draft.pieces.includes(i.id)}
               onClick={() => {
-                onChange({ ...draft, pieces: togglePiece(draft.pieces, i, items, types, second) })
+                put(i)
                 if (isTop) setFrontOff(false)
               }}
             >
@@ -149,6 +159,12 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           ))}
           {!options.length && <p className="soft small">{from === 'own' ? 'Your wardrobe has nothing for this yet.' : 'Add a piece you’re thinking of buying, or switch to your wardrobe.'}</p>}
         </div>
+        {swap && (
+          <p className="note-box swap" role="status">
+            <span>{swap.off.name} came off, because {slotOf(swap.off) === 'full' ? 'it already covers the legs' : 'a full-body piece goes in its place'}.</span>
+            <button className="link" onClick={() => { onChange({ ...draft, pieces: swap.before }); setSwap(undefined) }}>Undo</button>
+          </p>
+        )}
         <div className="btns">
           <button className="quiet back" disabled={!pool.length} onClick={shuffle}>Shuffle</button>
           <button className="quiet back" disabled={empty} onClick={() => onChange({ ...draft, arranging: true })}>Arrange</button>
@@ -177,7 +193,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           onClose={() => setAsking(undefined)}
           onSave={async (item, photo) => {
             const added = await data.saveItem(item, photo)
-            onChange({ ...draft, pieces: togglePiece(draft.pieces, added, [...items, added], types, second) })
+            put(added, [...items, added])
             setAsking(undefined)
           }}
         />

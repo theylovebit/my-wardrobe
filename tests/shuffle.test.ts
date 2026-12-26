@@ -18,6 +18,15 @@ test('it keeps what was picked by hand, and changes the rest', () => {
   expect(go(['tee', 'hoodie'], [], () => 0)).toEqual(['tee', 'hoodie', 'jeans', 'boots', 'cap', 'watch'])
 })
 
+test('a dress takes the place of top and bottoms, now and then or when it is all there is', () => {
+  const all = [...ITEMS, item('dress', 'dress')]
+  expect(go([], [], () => 0, all)).toEqual(['dress', 'coat', 'boots', 'cap', 'watch'])
+  expect(go([], [], () => 0.99, all)).toEqual(['hoodie', 'shorts', 'boots'])
+  expect(go(['shorts'], [], () => 0, all)).toEqual(['shorts', 'tee', 'coat', 'boots', 'cap', 'watch'])
+  expect(go(['dress'], [], () => 0.99, all)).toEqual(['dress', 'boots'])
+  expect(go([], [], () => 0.99, all.filter((i) => i.kind !== 'tee' && i.kind !== 'hoodie'))).toEqual(['dress', 'boots'])
+})
+
 test('fits are found by name and by what is in them', () => {
   const fits = [{ id: '1', name: 'Friday', future: false, pieces: ['jeans', 'coat'] }, { id: '2', name: 'Gym', future: false, pieces: ['shorts'] }]
   const find = (text: string) => searchFits(fits, ITEMS, BUILT_IN_TYPES, text).map((o) => o.name)

@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { bodyRange, letterFor, LETTERS, NUMBERS, readCm, SHOE_ROWS } from '../src/sizes'
 import { visibleBox } from '../src/photo'
-import { BUILT_IN_TYPES, cleanDetails, detailNames, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
+import { drawing } from '../src/drawings'
+import { allTypes, BUILT_IN_TYPES, cleanDetails, detailNames, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
 
 const cardigan = { id: 'my-cardigan', name: 'Cardigan', slot: 'outer' as const }
 const types = [...BUILT_IN_TYPES, cardigan]
@@ -69,4 +70,19 @@ test('every size chart row is complete', () => {
       expect(shoes.every((n) => n > 0)).toBe(true)
     }
   }
+})
+
+test('everyone gets every type, only in another order, and a type of their own replaces the built-in one', () => {
+  const ids = (womens: boolean) => allTypes([cardigan], womens).map((t) => t.id)
+  expect([...ids(true)].sort()).toEqual([...ids(false)].sort())
+  expect(ids(false)).not.toContain('cardigan')
+  expect(ids(false)).toContain('my-cardigan')
+  expect(allTypes([], true).find((t) => t.slot === 'base')!.id).toBe('blouse')
+  expect(allTypes([], false).find((t) => t.slot === 'base')!.id).toBe('tee')
+})
+
+test('every built-in type has a drawing of its own', () => {
+  const drawn = BUILT_IN_TYPES.map((t) => drawing(t.id, t.slot))
+  // A polo is drawn as a t-shirt, and jeans as pants.
+  expect(new Set(drawn).size).toBeGreaterThanOrEqual(BUILT_IN_TYPES.length - 2)
 })

@@ -188,7 +188,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           <div className="box">
             <label>
               Name of the new type
-              <input autoFocus maxLength={60} placeholder="For example, cardigan" value={newType.name} onChange={(e) => setNewType({ ...newType, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addType() } }} />
+              <input autoFocus maxLength={60} placeholder="For example, kimono" value={newType.name} onChange={(e) => setNewType({ ...newType, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addType() } }} />
             </label>
             {slotsOf(part).length > 1 && (
               <div className="wrap">
@@ -274,7 +274,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           <button className="main" disabled={busy || !kind || !!newType}>{busy ? (photo.status ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
-      {guide && <SizeGuide settings={settings} start={type.slot === 'shoes' ? 'shoes' : isJeans(type) ? 'jeans' : 'clothing'} onClose={() => setGuide(false)} />}
+      {guide && <SizeGuide settings={settings} start={type.slot === 'shoes' ? 'shoes' : isJeans(type) ? 'jeans' : type.slot === 'full' ? 'dresses' : 'clothing'} onClose={() => setGuide(false)} />}
       {touching && <TouchUpSheet photo={photo} onClose={() => setTouching(false)} />}
     </Sheet>
   )

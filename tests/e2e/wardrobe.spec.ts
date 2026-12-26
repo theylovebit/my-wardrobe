@@ -19,7 +19,7 @@ const cutOutPicture = (page: Page, sleeves = false) =>
     return c.toDataURL('image/png').split(',')[1]!
   }, sleeves)
 
-const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets' }
+const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
   await page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: type, exact: true }).click()
@@ -1435,4 +1435,29 @@ test('read the privacy and terms pages without signing in', async ({ page }) => 
     await page.goto(`${file}.html`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!)
   }
+})
+
+test('build a fit around a dress, and get swapped bottoms back', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await add(page, 'Red dress', 'Dress', { Size: '38' })
+  await add(page, 'Blue jeans', 'Jeans')
+  await add(page, 'White blazer', 'Blazer')
+  await expect(card(page, 'Red dress')).toContainText('EU 38')
+  await button('New fit').click()
+  await button('Choose bottoms').click()
+  await page.locator('.pick', { hasText: 'Blue jeans' }).click()
+  await button('Full body').click()
+  await page.locator('.pick', { hasText: 'Red dress' }).click()
+  await expect(page.getByRole('status')).toContainText('Blue jeans came off')
+  await button('Undo').click()
+  await expect(button('Change Blue jeans')).toBeVisible()
+  await expect(button('Change Red dress')).toHaveCount(0)
+  await page.locator('.pick', { hasText: 'Red dress' }).click()
+  await expect(button('Choose bottoms')).toHaveCount(0)
+  await button('Choose top').click()
+  await page.locator('.pick', { hasText: 'White blazer' }).click()
+  await button('Name and save').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Dinner')
+  await button('Save fit').click()
+  await expect(page.getByLabel('Outfit: Red dress, White blazer').first()).toBeVisible()
 })

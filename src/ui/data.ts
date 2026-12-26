@@ -4,7 +4,7 @@ import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, 
 import type { Outfit } from '../outfit'
 import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
-import { BUILT_IN_TYPES, type ClothingType, findByName, type Item, type Slot } from '../wardrobe'
+import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 import { messageOf } from './bits'
 
@@ -71,8 +71,7 @@ export function useWardrobe(store: Store) {
 
   return {
     items,
-    // Jeans became a type of their own late, so some people had already added them.
-    types: useMemo(() => [...BUILT_IN_TYPES.filter((t) => t.id !== 'jeans' || !findByName(custom, t.name)), ...custom], [custom]),
+    types: useMemo(() => allTypes(custom, settings.cut === 'women'), [custom, settings.cut]),
     outfits,
     settings,
     plans,

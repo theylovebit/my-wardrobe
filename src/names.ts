@@ -43,12 +43,12 @@ export function colorOfPiece(piece: Item, colors: string[] = []): string | undef
 }
 
 const COLD = ['coat', 'scarf', 'beanie']
-const WARM = ['shorts', 'clogs']
+const WARM = ['shorts', 'clogs', 'sandals', 'swimsuit']
 
 /** Names to tap for a fit, from the pieces in it. `colors` holds what the photo of each piece shows. */
 export function fitNames(pieces: Item[], types: ClothingType[], colors: Record<string, string[]>, taken: string[] = []): string[] {
   const slotOf = (i: Item) => findType(types, i.kind).slot
-  const big = ['outer', 'base', 'bottom', 'shoes'].flatMap((s) => pieces.filter((i) => slotOf(i) === s))
+  const big = ['outer', 'full', 'base', 'bottom', 'shoes'].flatMap((s) => pieces.filter((i) => slotOf(i) === s))
   const shades = big.map((i) => colorOfPiece(i, colors[i.id]))
   const known = shades.every(Boolean) ? [...new Set(shades as string[])] : []
   const brand = pieces.map((i) => i.details.Brand).find((b) => b && pieces.filter((i) => i.details.Brand && same(i.details.Brand, b)).length > 1)

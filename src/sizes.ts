@@ -97,8 +97,14 @@ export function tapSize(value: string, option: string, row: SizeRow): string {
 /** Also true for a type that the person added, such as "Baggy jeans". */
 export const isJeans = (type: ClothingType) => type.id === 'jeans' || /jeans/i.test(type.name)
 
+/** Made in women's sizes, whatever the person wears otherwise. */
+const WOMENS = ['blouse', 'corset', 'bodysuit', 'dress', 'romper', 'swimsuit', 'skirt', 'miniskirt']
+
 /** The sizes to choose from, or an empty list for things that rarely have one, such as a bag. */
-export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow[] {
+export function sizeRows(type: ClothingType, { region, cut: own }: Settings): SizeRow[] {
+  const womens = WOMENS.includes(type.id)
+  const cut = own && womens ? 'women' : own
+  const numbered = (title: string, extra = true): SizeRow => ({ title: `${region} ${title}`, options: marked(region, TROUSERS[region].women), extra })
   const letters: SizeRow = {
     title: cut ? `Letter, with ${region} number` : 'Letter',
     options: LETTERS.map((v, i) => ({ value: v, label: cut ? `${v} (${NUMBERS[cut][region][i]})` : v })),
@@ -106,11 +112,16 @@ export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow
   switch (type.slot) {
     case 'base':
     case 'outer':
-      return [letters]
+      return cut === 'women' || womens ? [letters, numbered('number')] : [letters]
+    case 'full':
+      if (type.id === 'dress') return [numbered('dress size', false), { ...letters, extra: false }]
+      return cut === 'men' ? [letters] : [letters, numbered('dress size')]
     case 'bottom': {
       const inches = (title: string, half: 'W' | 'L', sizes: string[], extra: boolean): SizeRow => ({ title, half, extra, options: plain(sizes.map((n) => half + n)) })
       const numbers = TROUSERS[region][cut ?? 'any']
       const trousers: SizeRow[] = numbers.length ? [{ title: `${region} trouser size`, options: marked(region, numbers), extra: true }] : []
+      if (womens) return [letters, numbered('skirt size')]
+      if (type.id === 'leggings') return [letters, ...trousers]
       if (isJeans(type))
         return [
           inches('Waist', 'W', range(28, 38, 1), false),
@@ -131,7 +142,7 @@ export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow
     case 'shoes':
       return [false, true].map((half) => ({
         title: half ? 'Half sizes' : `${region} size`,
-        options: marked(region, SHOES[region][cut ?? 'any'].filter((n) => n.includes('.') === half)),
+        options: marked(region, SHOES[region][(type.id === 'heels' && cut === 'men' ? undefined : cut) ?? 'any'].filter((n) => n.includes('.') === half)),
         extra: half,
       }))
     case 'socks':
@@ -145,7 +156,7 @@ export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow
 }
 
 /** Whether number charts for men or women change what is shown for this type. */
-export const usesCut = (type: ClothingType) => ['base', 'outer', 'bottom', 'shoes'].includes(type.slot)
+export const usesCut = (type: ClothingType) => ['base', 'outer', 'full', 'bottom', 'shoes'].includes(type.slot)
 
 /** Shoes, row by row, from Nike's charts. Other brands can be half a size off. */
 const shoes = (rows: string): Record<Region, string>[] =>
@@ -157,6 +168,20 @@ export const SHOE_ROWS: Record<Cut, Record<Region, string>[]> = {
   men: shoes('38/5/5.5 38.5/5.5/6 39/6/6.5 40/6/7 40.5/6.5/7.5 41/7/8 42/7.5/8.5 42.5/8/9 43/8.5/9.5 44/9/10 44.5/9.5/10.5 45/10/11 45.5/10.5/11.5 46/11/12 47/11.5/12.5 47.5/12/13 48/12.5/13.5 48.5/13/14 49/13.5/14.5 49.5/14/15 50/14.5/15.5'),
   women: shoes('35.5/2.5/5 36/3/5.5 36.5/3.5/6 37.5/4/6.5 38/4.5/7 38.5/5/7.5 39/5.5/8 40/6/8.5 40.5/6.5/9 41/7/9.5 42/7.5/10 42.5/8/10.5 43/8.5/11 44/9/11.5 44.5/9.5/12'),
 }
+
+/** Dresses, row by row, with the body that ASOS makes them for: chest, waist and hips in cm. Larger sizes follow the same steps. */
+export const DRESS_ROWS: (Record<Region, string> & { body?: [number, number, number] })[] = [
+  { EU: '32', UK: '4', US: '0', body: [78, 60, 83.5] },
+  { EU: '34', UK: '6', US: '2', body: [80.5, 62.5, 86] },
+  { EU: '36', UK: '8', US: '4', body: [83, 65, 88.5] },
+  { EU: '38', UK: '10', US: '6', body: [88, 70, 93.5] },
+  { EU: '40', UK: '12', US: '8', body: [93, 75, 98.5] },
+  { EU: '42', UK: '14', US: '10', body: [98, 80, 103.5] },
+  { EU: '44', UK: '16', US: '12', body: [103, 85, 108.5] },
+  { EU: '46', UK: '18', US: '14', body: [110.5, 92.5, 116] },
+  { EU: '48', UK: '20', US: '16' },
+  { EU: '50', UK: '22', US: '18' },
+]
 
 export type Girth = 'chest' | 'waist' | 'hips'
 /** Where each letter starts and the next one takes over, in cm around the body. From Nike's charts for tops. */
@@ -197,6 +222,7 @@ export const MEASURES: { id: string; name: string; how: string }[] = [
 ]
 export const USUAL: { id: string; name: string; example: string }[] = [
   { id: 'usualTop', name: 'Tops and jackets', example: 'M' },
+  { id: 'usualDress', name: 'Dresses', example: 'EU 38' },
   { id: 'usualBottom', name: 'Bottoms', example: 'W32 L32' },
   { id: 'usualShoe', name: 'Shoes', example: 'EU 43' },
 ]

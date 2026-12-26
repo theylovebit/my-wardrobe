@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { covers, DEFAULT_SETTINGS, type SizeRow, sizeRows, tapSize, tidySize } from '../src/sizes'
+import { covers, DEFAULT_SETTINGS, DRESS_ROWS, type SizeRow, sizeRows, tapSize, tidySize } from '../src/sizes'
 import { BUILT_IN_TYPES, findType } from '../src/wardrobe'
 
 const rows = (kind: string, settings = {}) => sizeRows(findType(BUILT_IN_TYPES, kind), { ...DEFAULT_SETTINGS, ...settings })
@@ -16,6 +16,18 @@ test('only the most common sizes show first, and the rest is extra', () => {
   expect(titles(rows('shorts', { cut: 'men', region: 'US' }), true)).toEqual(['Waist, as on jeans'])
   expect(rows('sneakers', { cut: 'men' })[0]!.options.every((o) => !o.value.includes('.'))).toBe(true)
   expect(titles(sizeRows({ id: 'x', name: 'Baggy jeans', slot: 'bottom' }, DEFAULT_SETTINGS), false)).toEqual(['Waist', 'Length'])
+})
+
+test('dresses and skirts have women’s sizes for everyone', () => {
+  const dress = rows('dress', { cut: 'men' })
+  expect(titles(dress, false)).toEqual(['EU dress size', 'Letter, with EU number'])
+  expect(dress[0]!.options.map((o) => o.label)).toEqual(DRESS_ROWS.map((r) => r.EU))
+  expect(rows('dress', { region: 'UK' })[0]!.options.map((o) => o.label)).toEqual(DRESS_ROWS.map((r) => r.UK))
+  expect(rows('dress', { region: 'US' })[0]!.options.map((o) => o.label)).toEqual(DRESS_ROWS.map((r) => r.US))
+  expect(dress[1]!.options[3]!.label).toBe('M (40–42)')
+  expect(titles(rows('skirt'), true)).toEqual(['EU skirt size'])
+  expect(titles(rows('blouse', { cut: 'women' }), true)).toEqual(['EU number'])
+  expect(titles(rows('hoodie', { cut: 'men' }), true)).toEqual([])
 })
 
 test('a typed size becomes the tag that means the same', () => {
