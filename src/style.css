@@ -81,7 +81,7 @@ input, select { width: 100%; height: 48px; border: 1.5px solid var(--line); bord
 label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
 label input, label select { font-weight: 400; font-size: 16px; }
 
-.page { max-width: 1160px; margin: auto; padding: max(22px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.page { max-width: 1560px; margin: auto; padding: max(22px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .top, .sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .top { margin-bottom: 16px; }
 .acts { display: flex; gap: 8px; flex: none; }
@@ -123,6 +123,7 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .btns > * { flex: 1 1 auto; }
 .btns .wide { flex-basis: 100%; }
 .more { display: grid; gap: 8px; }
+.split { display: grid; gap: 14px; }
 .note { margin-top: 12px; }
 .btns .back { flex-grow: 0; }
 .stick { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
@@ -346,13 +347,17 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .signin { max-width: 380px; margin: auto; padding: 16vh 20px 40px; display: grid; gap: 16px; }
 
 @media (min-width: 820px) {
-  .calendar { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
+  .calendar { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
   .days { gap: 8px; }
   .day { height: 108px; }
   .page { padding: 34px 36px; }
   .row { margin-inline: 0; padding-inline: 3px; }
-  .grid { columns: auto 190px; column-gap: 18px; }
-  .rows { columns: auto; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 18px; }
+  .grid { columns: auto 230px; column-gap: 20px; }
+  .rows { columns: auto; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 20px; }
+  dialog .rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  dialog:has(.split) { max-width: min(1000px, 92vw); }
+  .split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+  .split > .big { height: min(74dvh, 660px); }
   .card { margin-bottom: 22px; }
   dialog { margin: auto; border-radius: 26px; }
 
@@ -373,12 +378,13 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   .plus { order: -1; background: var(--go); color: var(--on-go); font-weight: 600; margin-bottom: 8px; }
   .plus i { width: auto; height: auto; background: none; }
 
-  .build { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(360px, 440px); }
+  .build { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(380px, 34vw, 620px); }
   .bar { grid-column: 1 / -1; padding: 10px 20px; }
   .panel { padding: 20px 24px; align-content: start; gap: 12px; overflow: auto; }
-  .picks { flex-wrap: wrap; overflow: visible; gap: 14px 10px; }
-  .pick { width: 112px; }
-  .pick .pic { height: 108px; }
+  .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); overflow: visible; gap: 18px 14px; }
+  .pick { width: auto; font-size: 15px; }
+  .pick .pic { height: 170px; padding: 12px; }
+  .picks > p { grid-column: 1 / -1; justify-self: start; }
 }
 
 .top > .main { white-space: nowrap; flex: none; }

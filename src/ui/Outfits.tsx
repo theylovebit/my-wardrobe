@@ -98,7 +98,9 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
         </button>
       }
     >
+      <div className="split">
       <ScanFit outfit={outfit} outfits={data.outfits} items={items} types={data.types} frontOff={frontOff} shownId={shownId} onShow={setShownId} />
+      <div className="stack">
       <p className="soft small">Tap a piece to see its details.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {asking ? (
@@ -115,6 +117,8 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
           <button className="main wide" onClick={onEdit}>Edit</button>
         </div>
       )}
+      </div>
+      </div>
     </Sheet>
   )
 }

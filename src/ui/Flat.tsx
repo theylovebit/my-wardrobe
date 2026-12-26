@@ -12,9 +12,9 @@ const place = (b: { x: number; y: number; w: number; h: number }) => ({
 const HINTS = [
   { name: 'Head', spots: ['hat', 'glasses', 'scarf'], at: SPOTS.hat! },
   { name: 'Top', spots: ['base', 'outer'], at: { ...SPOTS.base!, h: 200 } },
-  { name: 'Bottoms', spots: ['bottom'], at: { ...SPOTS.bottom!, h: 258 } },
-  { name: 'Shoes', spots: ['shoes'], at: { ...SPOTS.shoes!, y: 612, h: 86 } },
-  { name: 'Accessories', spots: ['accessories'], at: { x: 226, y: 622, w: 180, h: 76 } },
+  { name: 'Bottoms', spots: ['bottom'], at: { ...SPOTS.bottom!, h: 262 } },
+  { name: 'Shoes', spots: ['shoes'], at: { ...SPOTS.shoes!, x: 22, w: 182, y: 582, h: 116 } },
+  { name: 'Accessories', spots: ['accessories'], at: { x: 226, y: 582, w: 182, h: 116 } },
 ]
 
 interface Props {

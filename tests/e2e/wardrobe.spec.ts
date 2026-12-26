@@ -81,6 +81,8 @@ test('add your own type and your own detail', async ({ page }) => {
   await setDetail(page, 'Season', 'Winter')
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  // The step that the sheet had in the browser history is undone first.
+  await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBeFalsy()
   await page.reload()
   await add(page, 'Second one', 'Cardigan', { Season: 'Autumn' })
   await expect(page.locator('.card')).toHaveCount(2)

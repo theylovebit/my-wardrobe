@@ -32,7 +32,9 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRem
 
   return (
     <Sheet title={item.name} onClose={onClose}>
+      <div className="split">
       <div className="big"><Picture {...pictureOf(item, type)} /></div>
+      <div className="stack">
       <dl className="facts">
         <dt>Type</dt>
         <dd>{type.name}</dd>
@@ -72,6 +74,8 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRem
           <button className="main wide" onClick={onBuild}>Build a fit with this</button>
         </div>
       )}
+      </div>
+      </div>
     </Sheet>
   )
 }

@@ -88,22 +88,22 @@ export interface Placed extends Box {
 const box = (x: number, y: number, w: number, h: number, align: Box['align'] = 'center'): Box => ({ x, y, w, h, align })
 
 export const SPOTS: Record<string, Box> = {
-  bottom: box(117, 304, 166, 272, 'top'),
+  bottom: box(117, 304, 166, 262, 'top'),
   base: box(87, 94, 226, 226, 'top'),
   outer: box(71, 88, 258, 310, 'top'),
   hat: box(144, 6, 112, 84, 'bottom'),
   glasses: box(14, 36, 100, 56),
   scarf: box(318, 12, 72, 124, 'top'),
-  socks: box(30, 498, 70, 88),
-  shoes: box(22, 592, 186, 110, 'bottom'),
+  socks: box(22, 440, 78, 96),
+  shoes: box(6, 546, 204, 156, 'bottom'),
 }
 
 function accessoryBox(index: number, count: number): Box {
-  const rows = count > 4 ? 2 : 1
-  const columns = Math.max(4, Math.ceil(count / rows))
-  const w = 200 / columns
-  const h = rows === 1 ? 78 : 50
-  return box(222 + (index % columns) * w, 702 - (rows - Math.floor(index / columns)) * h, w - 4, h - 4, 'bottom')
+  const rows = count > 3 ? 2 : 1
+  const columns = Math.max(2, Math.ceil(count / rows))
+  const w = 206 / columns
+  const h = rows === 1 ? 122 : 64
+  return box(220 + (index % columns) * w, 702 - (rows - Math.floor(index / columns)) * h, w - 4, h - 4, 'bottom')
 }
 
 /** The piece that lies in front when there are two tops: the jacket, or else the first piece. */
