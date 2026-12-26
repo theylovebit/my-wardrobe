@@ -49,8 +49,8 @@ const COLORS: [RegExp, string][] = [
 ]
 
 /** SVG markup built only from the fixed shapes and colors above, never from anything typed in. */
-export function drawing(kind: string, slot: Slot, colorName = ''): string {
+export function drawing(kind: string, slot: Slot, colorName = '', align: 'top' | 'center' | 'bottom' = 'center'): string {
   const [w, h, draw] = DRAWINGS[kind] ?? DRAWINGS[FOR_SLOT[slot]]!
   const color = COLORS.find(([name]) => name.test(colorName.toLowerCase()))?.[1] ?? '#9d93a3'
-  return `<svg viewBox="-3 -3 ${w + 6} ${h + 6}" aria-hidden="true">${draw(color, mix(color, '#1a1030', 0.38), mix(color, '#ffffff', 0.5))}</svg>`
+  return `<svg viewBox="-3 -3 ${w + 6} ${h + 6}" preserveAspectRatio="xMidY${{ top: 'Min', center: 'Mid', bottom: 'Max' }[align]}" aria-hidden="true">${draw(color, mix(color, '#1a1030', 0.38), mix(color, '#ffffff', 0.5))}</svg>`
 }

@@ -18,7 +18,10 @@ alter default privileges in schema public grant all on tables to anon, authentic
 `
 const OWNER = '00000000-0000-0000-0000-000000000001'
 const FRIEND = '00000000-0000-0000-0000-000000000002'
+const TEE = '00000000-0000-0000-0000-00000000000a'
+const FIT = '00000000-0000-0000-0000-00000000000b'
 const db = new PGlite()
+const save = (id: string, name: string, ...pieces: string[]) => `select save_outfit('${id}', '${name}', false, array[${pieces.map((p) => `'${p}'`)}]::uuid[])`
 
 const as = (user: string | null, sql: string) =>
   db.transaction(async (tx) => {
@@ -32,12 +35,13 @@ beforeAll(async () => {
   const dir = 'supabase/migrations/'
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(dir + f, 'utf8'))
   await db.exec(`insert into auth.users values ('${OWNER}'), ('${FRIEND}')`)
-  await as(OWNER, `insert into items (name, kind) values ('White tee', 'tee')`)
+  await as(OWNER, `insert into items (id, name, kind) values ('${TEE}', 'White tee', 'tee')`)
+  await as(OWNER, save(FIT, 'Weekend', TEE))
   await as(OWNER, `insert into clothing_types (name, slot) values ('Cardigan', 'outer')`)
   await as(OWNER, `insert into storage.objects (bucket_id, name) values ('clothes', '${OWNER}/a.webp')`)
 })
 
-const TABLES = ['items', 'clothing_types', 'storage.objects']
+const TABLES = ['items', 'clothing_types', 'outfits', 'storage.objects']
 
 test('people see their own things', async () => {
   for (const t of TABLES) expect((await as(OWNER, `select * from ${t}`)).rows).toHaveLength(1)
@@ -59,6 +63,24 @@ test('nobody can add things for someone else', async () => {
 
 test('without a login there is no access', async () => {
   await expect(as(null, 'select * from items')).rejects.toThrow(/permission denied/)
-  await expect(as(null, 'select * from clothing_types')).rejects.toThrow(/permission denied/)
+  for (const t of ['clothing_types', 'outfits', 'outfit_items']) await expect(as(null, `select * from ${t}`)).rejects.toThrow(/permission denied/)
+  await expect(as(null, save(FIT, 'x'))).rejects.toThrow(/permission denied/)
   expect((await as(null, 'select * from storage.objects')).rows).toHaveLength(0)
+})
+
+test('outfits hold only your own pieces', async () => {
+  expect((await as(OWNER, 'select * from outfit_items')).rows).toHaveLength(1)
+  expect((await as(FRIEND, 'select * from outfit_items')).rows).toHaveLength(0)
+  await expect(as(FRIEND, save('00000000-0000-0000-0000-00000000000c', 'Copycat', TEE))).rejects.toThrow(/foreign key/)
+  await expect(as(FRIEND, save(FIT, 'Mine now'))).rejects.toThrow(/row-level security/)
+})
+
+test('saving again replaces the pieces, and a removed piece leaves its outfits', async () => {
+  const hat = '00000000-0000-0000-0000-00000000000d'
+  await as(OWNER, `insert into items (id, name, kind) values ('${hat}', 'Cap', 'cap')`)
+  await as(OWNER, save(FIT, 'Sunday', hat, TEE))
+  expect((await as(OWNER, 'select name from outfits')).rows).toEqual([{ name: 'Sunday' }])
+  expect((await as(OWNER, 'select item_id from outfit_items order by position')).rows).toEqual([{ item_id: hat }, { item_id: TEE }])
+  await as(OWNER, `delete from items where id = '${hat}'`)
+  expect((await as(OWNER, 'select item_id from outfit_items')).rows).toEqual([{ item_id: TEE }])
 })

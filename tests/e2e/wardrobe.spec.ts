@@ -51,7 +51,7 @@ test('add, filter, edit and remove clothes', async ({ page }) => {
   await expect(card(page, 'Blue tee')).toBeVisible()
 
   await card(page, 'Winter hat').click()
-  await page.getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
   await page.getByRole('button', { name: 'Remove for good' }).click()
   await expect(page.locator('.card')).toHaveCount(2)
 })
@@ -84,6 +84,15 @@ test('a photo is trimmed and kept', async ({ page }) => {
   const img = page.locator('.card img')
   await expect(img).toBeVisible()
   expect(await img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([100, 60])
+
+  // In a fit, a photo must stay inside its place in the preview.
+  await page.getByRole('button', { name: 'New fit' }).click()
+  await page.getByRole('button', { name: 'Top', exact: true }).click()
+  await page.locator('.pick', { hasText: 'T-shirt' }).click()
+  const outer = (await page.locator('.stage').boundingBox())!
+  const inner = (await page.locator('.stage img').boundingBox())!
+  expect(inner.width).toBeLessThan(outer.width)
+  expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height)
 })
 
 test('light mode is remembered and nothing scrolls sideways', async ({ page }) => {
@@ -93,4 +102,59 @@ test('light mode is remembered and nothing scrolls sideways', async ({ page }) =
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('build a fit with layers and socks, then edit, copy and delete it', async ({ page }) => {
+  for (const [name, type] of [['White tee', 'T-shirt'], ['Denim jacket', 'Jacket'], ['Blue jeans', 'Pants'], ['Red sneakers', 'Sneakers'], ['White socks', 'Socks']] as const) await add(page, name, type)
+  const flat = (names: string) => page.getByRole('img', { name: `Outfit: ${names}`, exact: true })
+  const pick = (name: string) => page.locator('.pick', { hasText: name }).click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+
+  await button('New fit').click()
+  await button('Next: top').click()
+  await pick('White tee')
+  await button('Over it').click()
+  await pick('Denim jacket')
+  await button('Hide jacket').click()
+  await expect(flat('White tee')).toBeVisible()
+  await button('Next: bottoms').click()
+  await pick('Blue jeans')
+  await button('Next: shoes').click()
+  await pick('Red sneakers')
+
+  // The phone's back button must not lose the fit.
+  await page.goBack()
+  await button('New fit').click()
+  await button('Shoes').first().click()
+  await button('Socks').click()
+  await pick('White socks')
+  const all = 'Blue jeans, White tee, Denim jacket, White socks, Red sneakers'
+  await expect(flat(all)).toBeVisible()
+  await button('Save').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Weekend')
+  await button('Save fit').click()
+  await expect(card(page, 'Weekend')).toBeVisible()
+
+  await page.reload()
+  await card(page, 'Weekend').click()
+  await button('Copy').click()
+  await expect(page.locator('.card')).toHaveCount(2)
+  await card(page, 'Weekend copy').click()
+  await button('Edit').click()
+  await button('Top').click()
+  await pick('White tee')
+  await button('Save').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('No tee')
+  await button('Save fit').click()
+  await card(page, 'No tee').click()
+  await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, White socks, Red sneakers')
+  await button('Delete').click()
+  await button('Delete for good').click()
+  await expect(page.locator('.card')).toHaveCount(1)
+
+  // Removing a piece says which fits it comes out of.
+  await button('Wardrobe').click()
+  await card(page, 'White tee').click()
+  await button('Remove').click()
+  await expect(page.getByText('It also comes out of: Weekend.')).toBeVisible()
 })

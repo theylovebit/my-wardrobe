@@ -2,13 +2,14 @@
 
 A personal wardrobe and outfit planner. It runs in the browser on phones and computers, and can be added to the home screen.
 
-**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter.
+**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them.
 
-**Next:** outfit builder, to-buy list, future fits, then a calendar with a fit for each day.
+**Next:** to-buy list, future fits, then a calendar with a fit for each day.
 
 ## How it fits together
 
 - `src/wardrobe.ts`: clothing types, details, search and filters, with no screen or network code.
+- `src/outfit.ts`: what goes into an outfit, and where each piece lies in the preview.
 - `src/ui/`: the screens, in React.
 - `src/photo.ts`, `src/cutout.ts`: shrink photos and cut out the background, all on the device.
 - `src/data/`: where things are saved. Supabase when it is set up, otherwise this browser only.

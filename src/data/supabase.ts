@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Outfit } from '../outfit'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { PhotoChange, Store } from './store'
 
@@ -18,13 +19,22 @@ export class SupabaseStore implements Store {
   ) {}
 
   async load() {
-    const [items, types] = await Promise.all([
+    const [items, types, outfits] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
+      this.db.from('outfits').select('id, name, future, outfit_items (item_id, position)').order('created_at', { ascending: false }),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
-    return { items: await this.withLinks(items.data as Item[]), types: types.data as ClothingType[] }
+    if (outfits.error) throw outfits.error
+    return {
+      items: await this.withLinks(items.data as Item[]),
+      types: types.data as ClothingType[],
+      outfits: outfits.data.map(({ outfit_items, ...o }): Outfit => ({
+        ...o,
+        pieces: outfit_items.sort((a, b) => a.position - b.position).map((p) => p.item_id as string),
+      })),
+    }
   }
 
   private async withLinks(items: Item[]): Promise<Item[]> {
@@ -59,6 +69,16 @@ export class SupabaseStore implements Store {
     const { error } = await this.db.from('items').delete().eq('id', item.id)
     if (error) throw error
     if (item.photo) await this.db.storage.from(BUCKET).remove([item.photo])
+  }
+
+  async saveOutfit(o: Outfit) {
+    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces })
+    if (error) throw error
+  }
+
+  async removeOutfit(id: string) {
+    const { error } = await this.db.from('outfits').delete().eq('id', id)
+    if (error) throw error
   }
 
   async addType(name: string, slot: Slot) {

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Store } from '../data/store'
-import { BUILT_IN_TYPES, type ClothingType, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
-import { Chip, Icon, messageOf, Picture, pictureOf } from './bits'
+import { useMemo, useState } from 'react'
+import { filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
+import type { WardrobeData } from './data'
+import { Chip, hue, Icon, Picture, pictureOf } from './bits'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
@@ -9,51 +9,20 @@ import { ItemSheet } from './ItemSheet'
 type Open = { sheet: 'edit'; item?: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
-/** A steady number for a piece, so its tile keeps the same color and height. */
-const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0)
 
-function useLook() {
-  const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
-  useEffect(() => {
-    document.documentElement.dataset.look = look
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', look === 'dark' ? '#181417' : '#fffafa')
-    localStorage.setItem('look', look)
-  }, [look])
-  return [look, () => setLook(look === 'dark' ? 'light' : 'dark')] as const
+interface Props {
+  data: WardrobeData
+  onBuild: (item: Item) => void
+  look: string
+  onSwitchLook: () => void
+  account?: { email?: string; signOut: () => void }
 }
 
-export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: string; onSignOut?: () => void }) {
-  const [items, setItems] = useState<Item[]>()
-  const [custom, setCustom] = useState<ClothingType[]>([])
-  const [problem, setProblem] = useState('')
+export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) {
+  const { items, types, outfits } = data
   const [search, setSearch] = useState<Search>({ text: '', part: 'all', filters: {} })
   const [open, setOpen] = useState<Open>(null)
-  const [look, switchLook] = useLook()
 
-  const load = useCallback(async () => {
-    try {
-      const all = await store.load()
-      setItems(all.items)
-      setCustom(all.types)
-      setProblem('')
-    } catch (e) {
-      setProblem(messageOf(e))
-    }
-  }, [store])
-  useEffect(() => void load(), [load])
-
-  // Photo links last a day, and another device may have changed things.
-  useEffect(() => {
-    let hidden = 0
-    const check = () => {
-      if (document.hidden) hidden = Date.now()
-      else if (hidden && Date.now() - hidden > 10 * 60_000) void load()
-    }
-    document.addEventListener('visibilitychange', check)
-    return () => document.removeEventListener('visibilitychange', check)
-  }, [load])
-
-  const types = useMemo(() => [...BUILT_IN_TYPES, ...custom], [custom])
   const owned = useMemo(() => (items ?? []).filter((i) => i.owned), [items])
   const shown = useMemo(() => searchItems(owned, types, search), [owned, types, search])
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
@@ -62,14 +31,14 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
   const current = open?.sheet === 'item' ? owned.find((i) => i.id === open.id) : undefined
 
   return (
-    <main className="page">
+    <div className="page">
       <header className="top">
         <div>
           <h1>Wardrobe</h1>
           <p className="soft small">{items ? (shown.length === owned.length ? `${owned.length} ${owned.length === 1 ? 'piece' : 'pieces'}` : `${shown.length} of ${owned.length} pieces`) : ' '}</p>
         </div>
         <div className="acts">
-          <button className="icon" aria-label={`Switch to ${look === 'dark' ? 'light' : 'dark'} mode`} onClick={switchLook}>
+          <button className="icon" aria-label={`Switch to ${look === 'dark' ? 'light' : 'dark'} mode`} onClick={onSwitchLook}>
             <Icon name={look === 'dark' ? 'sun' : 'moon'} />
           </button>
           <button className="main" disabled={!items} onClick={() => setOpen({ sheet: 'edit' })}>
@@ -77,12 +46,6 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
           </button>
         </div>
       </header>
-
-      {problem && (
-        <p className="problem" role="alert">
-          Your wardrobe could not be loaded. {problem} <button className="quiet" onClick={() => void load()}>Try again</button>
-        </p>
-      )}
 
       {owned.length > 0 && (
         <>
@@ -140,10 +103,10 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
       )}
       {owned.length > 0 && !shown.length && <p className="center soft">Nothing matches. Try removing a filter.</p>}
 
-      {onSignOut && (
+      {account && (
         <footer className="soft small">
-          <span>Signed in as {email}</span>
-          <button className="quiet" onClick={onSignOut}>Sign out</button>
+          <span>Signed in as {account.email}</span>
+          <button className="quiet" onClick={account.signOut}>Sign out</button>
         </footer>
       )}
 
@@ -153,14 +116,9 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
           items={items ?? []}
           types={types}
           onClose={close}
-          onAddType={async (name, slot) => {
-            const t = await store.addType(name, slot)
-            setCustom((all) => [...all, t])
-            return t
-          }}
+          onAddType={data.addType}
           onSave={async (item, photo) => {
-            const saved = await store.saveItem(item, photo)
-            setItems((all = []) => (all.some((i) => i.id === saved.id) ? all.map((i) => (i.id === saved.id ? saved : i)) : [saved, ...all]))
+            await data.saveItem(item, photo)
             if (!open.item) setSearch({ text: '', part: 'all', filters: {} })
             close()
           }}
@@ -172,14 +130,15 @@ export function Wardrobe({ store, email, onSignOut }: { store: Store; email?: st
           type={findType(types, current.kind)}
           onClose={close}
           onEdit={() => setOpen({ sheet: 'edit', item: current })}
+          outfits={outfits.filter((o) => o.pieces.includes(current.id)).map((o) => o.name)}
+          onBuild={() => onBuild(current)}
           onRemove={async () => {
-            await store.removeItem(current)
-            setItems((all) => all?.filter((i) => i.id !== current.id))
+            await data.removeItem(current)
             close()
           }}
         />
       )}
       {open?.sheet === 'filters' && <FilterSheet items={owned} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={close} />}
-    </main>
+    </div>
   )
 }

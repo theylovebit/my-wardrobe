@@ -7,6 +7,7 @@ html {
   --ink: light-dark(#241a20, #f8eff2);
   --soft: light-dark(#6f5e67, #bfaeb6);
   --line: light-dark(#e5d6db, #453a41);
+  --tile: light-dark(#f3e9ec, #4b4047);
   --field: light-dark(#ecd6de, #6a4a59);
   --go: light-dark(#c02649, #ff8399);
   --on-go: light-dark(#fff, #2b0d15);
@@ -75,8 +76,10 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .sheet, .sheet form { display: grid; gap: 14px; }
 .big { height: min(32vh, 280px); background: var(--field); border-radius: 20px; padding: 16px; }
 .big[aria-busy='true'] img { opacity: 0.55; }
-.btns { display: flex; gap: 8px; }
-.btns > * { flex: 1; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns > * { flex: 1 1 auto; }
+.btns .wide { flex-basis: 100%; }
+.btns .back { flex-grow: 0; }
 .stick { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
 .box { border: 1.5px solid var(--line); border-radius: 18px; padding: 14px; display: grid; gap: 12px; }
 .file { position: relative; place-items: center; align-content: center; min-height: 48px; border: 1.5px solid var(--line); border-radius: 24px; font-size: 16px; }
@@ -92,6 +95,45 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 
 .page footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 32px; overflow-wrap: anywhere; }
 
+/* main menu: along the bottom on a phone, down the side on a computer */
+.shell main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.shell .problem { margin: 12px 16px 0; }
+nav { position: fixed; inset: auto 0 0; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px env(safe-area-inset-bottom); }
+nav b { display: none; }
+nav button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; padding: 4px 2px; font-size: 13px; font-weight: 500; color: var(--soft); }
+nav [aria-current] { color: var(--ink); font-weight: 600; }
+nav [aria-current] .ico { fill: var(--field); }
+.plus { color: var(--ink); }
+.plus i { width: 54px; height: 36px; border-radius: 18px; background: var(--go); color: var(--on-go); display: grid; place-items: center; }
+.plus .ico { stroke-width: 2.6; }
+
+/* outfits */
+.flat { position: relative; aspect-ratio: 430 / 706; height: 100%; max-width: 100%; margin: auto; }
+.flat span { position: absolute; display: block; }
+.flat .drawn { position: static; }
+.flat .piece img, .flat .piece svg { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+.flat .hint { display: grid; place-items: center; border: 1.5px dashed currentColor; border-radius: 14px; font-size: 13px; opacity: 0.55; overflow: hidden; }
+.card .fit { padding: 10px; }
+.card .fit .flat { height: auto; }
+.tall { height: min(54dvh, 480px); }
+
+.build { height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; }
+.bar h1 { font-size: 17px; }
+.strong { font-weight: 600; }
+.stage { position: relative; flex: 1; min-height: 0; padding: 8px; background: var(--field); }
+.stage > .quiet { position: absolute; right: 10px; top: 60%; background: var(--bg); border-color: transparent; }
+.panel { display: grid; gap: 6px; padding: 6px 16px max(12px, env(safe-area-inset-bottom)); }
+.tabs { display: flex; justify-content: space-between; }
+.tabs button { padding: 0 4px; font-size: 14px; font-weight: 500; color: var(--soft); border-radius: 0; border-bottom: 3px solid transparent; }
+.tabs [aria-pressed='true'] { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.picks { margin-top: 0; min-height: 126px; }
+.picks > p { align-self: center; flex: 1; }
+.pick { width: 92px; padding: 0; font-size: 13px; line-height: 1.2; align-self: flex-start; border-radius: 18px; overflow-wrap: anywhere; }
+.pick .pic { display: block; height: 86px; padding: 8px; margin-bottom: 4px; background: var(--tile); border: 2.5px solid transparent; border-radius: 18px; }
+.pick[aria-pressed='true'] .pic { border-color: var(--ink); }
+.none .pic { display: grid; place-items: center; color: var(--soft); font-size: 15px; }
+
 .signin { max-width: 380px; margin: auto; padding: 16vh 20px 40px; display: grid; gap: 16px; }
 
 @media (min-width: 820px) {
@@ -100,4 +142,20 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
   .grid { columns: auto 190px; column-gap: 18px; }
   .card { margin-bottom: 22px; }
   dialog { margin: auto; border-radius: 26px; }
+
+  .shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); }
+  .shell main { padding: 0; }
+  nav { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 6px; border: 0; border-right: 1px solid var(--line); padding: 28px 14px; }
+  nav b { display: block; font: 600 24px/1 'Outfit Variable', sans-serif; padding: 0 12px 18px; order: -2; }
+  nav button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 50px; padding: 0 14px; font-size: 16px; }
+  nav [aria-current] { background: var(--tile); }
+  .plus { order: -1; background: var(--go); color: var(--on-go); font-weight: 600; margin-bottom: 8px; }
+  .plus i { width: auto; height: auto; background: none; }
+
+  .build { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(360px, 440px); }
+  .bar { grid-column: 1 / -1; padding: 10px 20px; }
+  .panel { padding: 20px 24px; align-content: start; gap: 12px; overflow: auto; }
+  .picks { flex-wrap: wrap; overflow: visible; gap: 14px 10px; }
+  .pick { width: 112px; }
+  .pick .pic { height: 108px; }
 }

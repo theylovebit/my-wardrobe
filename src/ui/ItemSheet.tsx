@@ -5,12 +5,15 @@ import { messageOf, Picture, pictureOf, Sheet } from './bits'
 interface Props {
   item: Item
   type: ClothingType
+  /** Names of the outfits it is part of. */
+  outfits: string[]
+  onBuild: () => void
   onClose: () => void
   onEdit: () => void
   onRemove: () => Promise<void>
 }
 
-export function ItemSheet({ item, type, onClose, onEdit, onRemove }: Props) {
+export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -37,17 +40,27 @@ export function ItemSheet({ item, type, onClose, onEdit, onRemove }: Props) {
             <dd>{v}</dd>
           </div>
         ))}
+        {outfits.length > 0 && (
+          <>
+            <dt>Outfits</dt>
+            <dd>{outfits.join(', ')}</dd>
+          </>
+        )}
       </dl>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {asking ? (
+        <>
+        {outfits.length > 0 && <p>It also comes out of: {outfits.join(', ')}.</p>}
         <div className="btns">
           <button className="quiet" onClick={() => setAsking(false)}>Keep it</button>
           <button className="main" disabled={busy} onClick={remove}>Remove for good</button>
         </div>
+        </>
       ) : (
         <div className="btns">
           <button className="quiet" onClick={() => setAsking(true)}>Remove</button>
-          <button className="main" onClick={onEdit}>Edit</button>
+          <button className="quiet" onClick={onEdit}>Edit</button>
+          <button className="main wide" onClick={onBuild}>Build a fit with this</button>
         </div>
       )}
     </Sheet>
