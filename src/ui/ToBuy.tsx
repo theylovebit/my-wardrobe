@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isWanted, moveOne, piecesLeft, splitNote, tick, type Wanted } from '../tobuy'
+import { isIdea, isWanted, moveOne, piecesLeft, splitNote, tick, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { hue, Icon, messageOf, Picture, pictureOf } from './bits'
 import type { WardrobeData } from './data'
@@ -118,7 +118,9 @@ export function ToBuy({ data }: { data: WardrobeData }) {
           onRemove={
             open.sheet === 'edit'
               ? async () => {
-                  await data.removeItem(open.start)
+                  // Something from future fits only leaves the list.
+                  if (isIdea(open.start, data.outfits)) await data.saveItem({ ...open.start, to_buy: null }, undefined)
+                  else await data.removeItem(open.start)
                   setOpen(undefined)
                 }
               : undefined

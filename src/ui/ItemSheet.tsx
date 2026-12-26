@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { ClothingType, Item } from '../wardrobe'
 import { messageOf, Picture, pictureOf, Sheet } from './bits'
 
@@ -11,9 +11,10 @@ interface Props {
   onClose: () => void
   onEdit: () => void
   onRemove: () => Promise<void>
+  children?: ReactNode
 }
 
-export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove }: Props) {
+export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove, children }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -58,6 +59,7 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRem
         </>
       ) : (
         <div className="btns">
+          {children && <div className="wide more">{children}</div>}
           <button className="quiet" onClick={() => setAsking(true)}>Remove</button>
           <button className="quiet" onClick={onEdit}>Edit</button>
           <button className="main wide" onClick={onBuild}>Build a fit with this</button>

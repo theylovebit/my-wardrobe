@@ -50,6 +50,7 @@ export function useWardrobe(store: Store) {
     async saveItem(item: Item, photo: PhotoChange) {
       const saved = await store.saveItem(item, photo)
       setItems((all = []) => upsert(all, saved))
+      return saved
     },
     async removeItem(item: Item) {
       await store.removeItem(item)

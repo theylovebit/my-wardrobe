@@ -84,7 +84,7 @@ test('a to-buy entry is a piece that is not owned, with a sensible amount', asyn
   const add = (owned: boolean, toBuy: string) => as(OWNER, `insert into items (name, kind, owned, to_buy) values ('Jacket', 'jacket', ${owned}, '${toBuy}') returning id`)
   await expect(add(true, '{"amount":1,"got":0,"note":""}')).rejects.toThrow(/items_to_buy/)
   for (const bad of ['{}', '{"amount":0,"got":0,"note":""}', '{"amount":2,"got":3,"note":""}', '{"amount":2,"got":0}']) await expect(add(false, bad)).rejects.toThrow(/items_to_buy/)
-  const { rows } = await add(false, '{"amount":2,"got":1,"note":"Rain"}')
+  const { rows } = await add(false, '{"amount":2,"got":1,"note":"Rain","idea":true}')
   await as(OWNER, `update items set owned = true, to_buy = null where id = '${rows[0]!.id}'`)
   await as(OWNER, `delete from items where id = '${rows[0]!.id}'`)
 })

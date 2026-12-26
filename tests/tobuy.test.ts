@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { moveOne, splitNote, tick, type Wanted } from '../src/tobuy'
+import { isIdea, moveOne, splitNote, tick, type Wanted, wish } from '../src/tobuy'
 
 const jacket = (amount: number, got = 0): Wanted => ({ id: 'a', name: 'Jacket', kind: 'jacket', owned: false, details: { Color: 'Black' }, photo: 'a.webp', to_buy: { amount, got, note: '' } })
 
@@ -19,4 +19,13 @@ test('the last piece moves as itself, earlier ones as new pieces', () => {
 test('a link is taken out of the note, and only web links count', () => {
   expect(splitNote('Olive https://shop.example/x?a=1 size 32')).toEqual({ text: 'Olive  size 32', link: 'https://shop.example/x?a=1' })
   expect(splitNote('javascript:alert(1)').link).toBeUndefined()
+})
+
+test('a piece from future fits is told apart from a plain line on the list', () => {
+  const plain = jacket(1)
+  const fits = [{ id: 'f', name: 'Fit', future: true, pieces: ['a'] }]
+  expect(isIdea(plain, [])).toBe(false)
+  expect(isIdea(plain, fits)).toBe(true)
+  expect(isIdea(wish({ ...plain, to_buy: null }), [])).toBe(true)
+  expect(isIdea({ ...plain, owned: true, to_buy: null }, fits)).toBe(false)
 })

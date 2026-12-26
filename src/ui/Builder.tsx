@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from 'react'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
-import { findType, type Item } from '../wardrobe'
-import { Chip, messageOf, Picture, pictureOf, Sheet } from './bits'
+import { blankItem, findType, type Item } from '../wardrobe'
+import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
+import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
 
 interface Props {
@@ -18,7 +19,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [step, setStep] = useState(0)
   const [choice, setChoice] = useState(0)
   const [frontOff, setFrontOff] = useState(false)
-  const [asking, setAsking] = useState<'name' | 'leave'>()
+  const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
   const saved = outfits.find((o) => o.id === draft.id)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
@@ -44,7 +45,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     <main className="build">
       <header className="bar">
         <button onClick={() => (changed ? setAsking('leave') : onDone())}>Close</button>
-        <h1>{saved ? 'Edit fit' : 'New fit'}</h1>
+        <h1>{saved ? 'Edit fit' : draft.future ? 'New future fit' : 'New fit'}</h1>
         <button className="strong" disabled={empty} onClick={() => setAsking('name')}>Save</button>
       </header>
 
@@ -85,9 +86,16 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             >
               <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
               {i.name}
+              {!i.owned && <span className="soft"> (not owned)</span>}
             </button>
           ))}
-          {!options.length && <p className="soft small">Nothing here yet. Add some in your wardrobe.</p>}
+          {draft.future && (
+            <button className="pick none" onClick={() => setAsking('add')}>
+              <span className="pic"><Icon name="plus" /></span>
+              Add a piece
+            </button>
+          )}
+          {!options.length && !draft.future && <p className="soft small">Nothing here yet. Add some in your wardrobe.</p>}
         </div>
         <div className="btns">
           {step > 0 && <button className="quiet back" onClick={() => open(step - 1)}>Back</button>}
@@ -107,6 +115,20 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             <button className="main" onClick={() => setAsking(undefined)}>Keep editing</button>
           </div>
         </Sheet>
+      )}
+      {asking === 'add' && (
+        <EditSheet
+          title="Add a piece you don’t own"
+          submit="Add piece"
+          start={{ ...blankItem(), owned: false }}
+          data={data}
+          onClose={() => setAsking(undefined)}
+          onSave={async (item, photo) => {
+            const added = await data.saveItem(item, photo)
+            onChange({ ...draft, pieces: togglePiece(draft.pieces, added, [...items, added], types, second) })
+            setAsking(undefined)
+          }}
+        />
       )}
       {asking === 'name' && (
         <NameSheet

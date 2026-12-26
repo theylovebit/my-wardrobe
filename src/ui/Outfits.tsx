@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { frontOf, type Outfit, topsOf } from '../outfit'
 import { findType } from '../wardrobe'
-import { hue, messageOf, Sheet } from './bits'
+import { messageOf, Sheet } from './bits'
+import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
 
@@ -20,16 +21,7 @@ export function Outfits({ data, onNew, onEdit }: { data: WardrobeData; onNew: ()
         </div>
         <button className="main" onClick={onNew}>New fit</button>
       </header>
-      <div className="grid">
-        {outfits.map((o) => (
-          <button key={o.id} className="card" onClick={() => setOpenId(o.id)}>
-            <span className="pic fit" style={{ background: `var(--t${hue(o.id) % 6})` }}>
-              <Flat pieces={o.pieces} items={items} types={data.types} />
-            </span>
-            <strong>{o.name}</strong>
-          </button>
-        ))}
-      </div>
+      <FitGrid fits={outfits} items={items} types={data.types} onOpen={setOpenId} />
       {data.items && !outfits.length && (
         <div className="center">
           <h2>No fits yet</h2>
@@ -41,7 +33,7 @@ export function Outfits({ data, onNew, onEdit }: { data: WardrobeData; onNew: ()
   )
 }
 
-function OutfitSheet({ outfit, data, onClose, onEdit }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: () => void }) {
+export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: () => void; children?: ReactNode }) {
   const [frontOff, setFrontOff] = useState(false)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -72,6 +64,7 @@ function OutfitSheet({ outfit, data, onClose, onEdit }: { outfit: Outfit; data: 
         </div>
       ) : (
         <div className="btns">
+          {children && <div className="wide more">{children}</div>}
           {front && <button className="quiet" onClick={() => setFrontOff(!frontOff)}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
           <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
           <button className="quiet" disabled={busy} onClick={() => run(() => data.saveOutfit({ ...outfit, id: crypto.randomUUID(), name: `${outfit.name} copy`.slice(0, 120) }))}>Copy</button>

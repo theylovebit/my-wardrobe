@@ -1,0 +1,54 @@
+import type { Outfit } from '../outfit'
+import { type ClothingType, findType, type Item } from '../wardrobe'
+import { hue, Picture, pictureOf } from './bits'
+import { Flat } from './Flat'
+
+const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
+const tint = (id: string) => `var(--t${hue(id) % 6})`
+
+interface Pieces {
+  shown: Item[]
+  types: ClothingType[]
+  onOpen: (id: string) => void
+}
+export function PieceGrid({ shown, types, onOpen }: Pieces) {
+  return (
+    <div className="grid">
+      {shown.map((i) => {
+        const type = findType(types, i.kind)
+        return (
+          <button key={i.id} className="card" onClick={() => onOpen(i.id)}>
+            <span className="pic" style={{ background: tint(i.id), aspectRatio: RATIOS[hue(i.id + 'r') % 4] }}>
+              <Picture {...pictureOf(i, type)} />
+            </span>
+            <strong>{i.name}</strong>
+            <span className="soft small">{[i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+interface Fits {
+  fits: Outfit[]
+  items: Item[]
+  types: ClothingType[]
+  note?: (o: Outfit) => string
+  onOpen: (id: string) => void
+}
+export function FitGrid({ fits, items, types, note, onOpen }: Fits) {
+  return (
+    <div className="grid">
+      {fits.map((o) => (
+        <button key={o.id} className="card" onClick={() => onOpen(o.id)}>
+          <span className="pic fit" style={{ background: tint(o.id) }}>
+            <Flat pieces={o.pieces} items={items} types={types} />
+          </span>
+          <strong>{o.name}</strong>
+          {note && <span className="soft small">{note(o)}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}

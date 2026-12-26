@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import { blankItem, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
 import type { WardrobeData } from './data'
-import { Chip, hue, Icon, Picture, pictureOf } from './bits'
+import { Chip, Icon } from './bits'
+import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
 import { SettingsSheet } from './SettingsSheet'
 
 type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' | 'settings' } | null
-
-const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
 
 interface Props {
   data: WardrobeData
@@ -81,20 +80,7 @@ export function Wardrobe({ data, onBuild, look, onSwitchLook, account }: Props) 
         </>
       )}
 
-      <div className="grid">
-        {shown.map((i) => {
-          const type = findType(types, i.kind)
-          return (
-            <button key={i.id} className="card" onClick={() => setOpen({ sheet: 'item', id: i.id })}>
-              <span className="pic" style={{ background: `var(--t${hue(i.id) % 6})`, aspectRatio: RATIOS[hue(i.id + 'r') % 4] }}>
-                <Picture {...pictureOf(i, type)} />
-              </span>
-              <strong>{i.name}</strong>
-              <span className="soft small">{[i.details.Brand ?? type.name, i.details.Size].filter(Boolean).join(', ')}</span>
-            </button>
-          )
-        })}
-      </div>
+      <PieceGrid shown={shown} types={types} onOpen={(id) => setOpen({ sheet: 'item', id })} />
 
       {items && !owned.length && (
         <div className="center">

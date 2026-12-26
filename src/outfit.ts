@@ -26,6 +26,9 @@ export const STEPS: { name: string; choices: Choice[] }[] = [
   { name: 'Accessories', choices: [{ name: 'Accessories', slots: ['accessories'] }] },
 ]
 
+/** The pieces of an outfit that are not owned yet. */
+export const missingFrom = (o: Outfit, items: Item[]) => items.filter((i) => !i.owned && o.pieces.includes(i.id))
+
 /** The spot a piece takes on the outfit. One piece fits in each, but two for the top and any number of accessories. */
 export function spotOf(type: ClothingType): string {
   if (TOPS.includes(type.slot)) return 'top'

@@ -2,9 +2,9 @@
 
 A personal wardrobe and outfit planner. It runs in the browser on phones and computers, and can be added to the home screen.
 
-**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe.
+**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe. Plan future fits with clothes you don't own yet.
 
-**Next:** future fits, then a calendar with a fit for each day.
+**Next:** a calendar with a fit for each day.
 
 ## How it fits together
 

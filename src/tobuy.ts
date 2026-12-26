@@ -1,3 +1,4 @@
+import type { Outfit } from './outfit'
 import type { Item } from './wardrobe'
 
 export interface ToBuy {
@@ -6,8 +7,16 @@ export interface ToBuy {
   /** How many of those are bought but not in the wardrobe yet. */
   got: number
   note: string
+  /** It came from future fits, and goes back there when it is taken off the list. */
+  idea?: boolean
 }
 export type Wanted = Item & { to_buy: ToBuy }
+
+/** Puts a piece from future fits on the to-buy list. */
+export const wish = (i: Item): Item => ({ ...i, to_buy: { amount: 1, got: 0, note: '', idea: true } })
+
+/** Not owned, and more than just a line on the to-buy list. */
+export const isIdea = (i: Item, futureFits: Outfit[]) => !i.owned && (!i.to_buy || !!i.to_buy.idea || futureFits.some((o) => o.pieces.includes(i.id)))
 
 export const MOST = 99
 export const isWanted = (i: Item): i is Wanted => !i.owned && !!i.to_buy

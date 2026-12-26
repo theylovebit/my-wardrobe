@@ -5,12 +5,13 @@ import type { Item } from '../wardrobe'
 import { Icon } from './bits'
 import { Builder } from './Builder'
 import { useWardrobe } from './data'
+import { Future } from './Future'
 import { Outfits } from './Outfits'
 import { ToBuy } from './ToBuy'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'fit' | 'buy'
-const viewNow = (): View => (['outfits', 'fit', 'buy'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'fit' | 'future-fit'
+const viewNow = (): View => (['outfits', 'future', 'buy', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
 const go = (v: View) => {
   location.hash = v
 }
@@ -25,14 +26,15 @@ function useLook() {
   return [look, () => setLook(look === 'dark' ? 'light' : 'dark')] as const
 }
 
-const blank = (pieces: string[] = []): Outfit => ({ id: crypto.randomUUID(), name: '', future: false, pieces })
+const blank = (future: boolean, pieces: string[] = []): Outfit => ({ id: crypto.randomUUID(), name: '', future, pieces })
 
 export function Home({ store, account }: { store: Store; account?: { email?: string; signOut: () => void } }) {
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [look, switchLook] = useLook()
   // Kept here so that the phone's back button does not lose an unfinished outfit.
-  const [draft, setDraft] = useState<Outfit>(blank)
+  const [draft, setDraft] = useState(() => blank(false))
+  const [futureDraft, setFutureDraft] = useState(() => blank(true))
 
   useEffect(() => {
     const follow = () => {
@@ -44,24 +46,29 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   }, [])
 
   const build = (outfit: Outfit) => {
-    setDraft(outfit)
-    go('fit')
+    if (outfit.future) setFutureDraft(outfit)
+    else setDraft(outfit)
+    go(outfit.future ? 'future-fit' : 'fit')
   }
 
-  if (view === 'fit' && data.items)
+  if ((view === 'fit' || view === 'future-fit') && data.items) {
+    const future = view === 'future-fit'
+    const change = future ? setFutureDraft : setDraft
     return (
       <Builder
+        key={view}
         data={data}
-        draft={draft}
-        onChange={setDraft}
+        draft={future ? futureDraft : draft}
+        onChange={change}
         onDone={() => {
-          setDraft(blank())
-          go('outfits')
+          change(blank(future))
+          go(future ? 'future' : 'outfits')
         }}
       />
     )
+  }
 
-  const tab = (v: View, icon: 'hanger' | 'shirt' | 'bag', name: string) => (
+  const tab = (v: View, icon: 'hanger' | 'shirt' | 'star' | 'bag', name: string) => (
     <button aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
       <Icon name={icon} />
       {name}
@@ -77,6 +84,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           <i><Icon name="plus" /></i>
           New fit
         </button>
+        {tab('future', 'star', 'Future fits')}
         {tab('buy', 'bag', 'To buy')}
       </nav>
       <main>
@@ -87,10 +95,12 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         )}
         {view === 'outfits' ? (
           <Outfits data={data} onNew={() => go('fit')} onEdit={build} />
+        ) : view === 'future' ? (
+          <Future data={data} onNew={(pieces) => (pieces ? build(blank(true, pieces)) : go('future-fit'))} onEdit={build} />
         ) : view === 'buy' ? (
           <ToBuy data={data} />
         ) : (
-          <Wardrobe data={data} look={look} onSwitchLook={switchLook} account={account} onBuild={(item: Item) => build(blank([item.id]))} />
+          <Wardrobe data={data} look={look} onSwitchLook={switchLook} account={account} onBuild={(item: Item) => build(blank(false, [item.id]))} />
         )}
       </main>
     </div>
