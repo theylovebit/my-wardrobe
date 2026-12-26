@@ -20,8 +20,11 @@ export function Ideas({ data, onBuild }: Props) {
   const add = () => setEditing({ id: crypto.randomUUID(), name: '', note: '', photo: '' })
 
   return (
-    <>
-      {data.ideas.length > 0 && <button className="main new" onClick={add}>Add an idea</button>}
+    <div className="page">
+      <header className="top">
+        <h1>Ideas</h1>
+        {data.ideas.length > 0 && <button className="main" onClick={add}>Add idea</button>}
+      </header>
       <div className="grid">
         {data.ideas.map((i) => (
           <button key={i.id} className="card idea" onClick={() => setOpenId(i.id)}>
@@ -50,7 +53,7 @@ export function Ideas({ data, onBuild }: Props) {
           }}
         />
       )}
-    </>
+    </div>
   )
 }
 

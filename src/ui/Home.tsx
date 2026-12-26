@@ -8,13 +8,14 @@ import { BatchPage, useBatch } from './Batch'
 import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Future, type FutureTab } from './Future'
+import { Ideas } from './Ideas'
 import { Outfits } from './Outfits'
 import { Avatar, Profile } from './Profile'
 import { ToBuy } from './ToBuy'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
-const viewNow = (): View => (['outfits', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
+const viewNow = (): View => (['outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
 const go = (v: View) => {
   location.hash = v
 }
@@ -90,10 +91,11 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         data={data}
         draft={future ? futureDraft : draft}
         onChange={change}
-        onDone={() => {
+        onDone={(saved) => {
+          const { idea } = future ? futureDraft : draft
           change(blank(future))
           if (future) setFutureTab('fits')
-          go(future ? 'future' : 'outfits')
+          go(idea && !saved ? 'ideas' : future ? 'future' : 'outfits')
         }}
       />
     )
@@ -104,6 +106,13 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       <Icon name={icon} />
       <span className="short">{short}</span>
       <span className="full">{name}</span>
+    </button>
+  )
+  // The bar at the bottom of a phone is full, so there it is at the top of every page.
+  const ideasButton = (
+    <button className="ideas" aria-current={view === 'ideas' ? 'page' : undefined} onClick={() => go('ideas')}>
+      <Icon name="bulb" />
+      Ideas
     </button>
   )
   const accountButton = (
@@ -118,6 +127,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         <b>My Wardrobe</b>
         {tab('wardrobe', 'hanger', 'Wardrobe')}
         {tab('outfits', 'shirt', 'Outfits')}
+        {ideasButton}
         <button className="plus" onClick={() => go(view === 'future' ? 'future-fit' : 'fit')}>
           <i><Icon name="plus" /></i>
           {view === 'future' ? 'Future fit' : 'New fit'}
@@ -129,6 +139,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       <main>
         <div className="topbar">
           <b>My Wardrobe</b>
+          {ideasButton}
           {accountButton}
         </div>
         {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
@@ -138,7 +149,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           </p>
         )}
         {view === 'outfits' ? (
-          <Outfits data={data} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} onFollow={(idea, future) => build({ ...blank(future), idea: idea.id })} />
+          <Outfits data={data} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
+        ) : view === 'ideas' ? (
+          <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'future' ? (
           <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (

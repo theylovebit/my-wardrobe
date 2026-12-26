@@ -6,12 +6,13 @@ import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
+import { PinnedPhoto } from './PinnedPhoto'
 
 interface Props {
   data: WardrobeData
   draft: Outfit
   onChange: (o: Outfit) => void
-  onDone: () => void
+  onDone: (saved: boolean) => void
 }
 
 export function Builder({ data, draft, onChange, onDone }: Props) {
@@ -24,8 +25,6 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
   const idea = data.ideas.find((i) => i.id === draft.idea)
-  /** How the photo of the idea shows: small in the corner, in full, or behind the pieces. */
-  const [photo, setPhoto] = useState<'small' | 'full' | 'behind'>('small')
   const saved = outfits.find((o) => o.id === draft.id)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
   const { choices } = STEPS[step]!
@@ -69,27 +68,19 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   return (
     <main className="build">
       <header className="bar">
-        <button onClick={() => (changed ? setAsking('leave') : onDone())}>Close</button>
+        <button onClick={() => (changed ? setAsking('leave') : onDone(false))}>Close</button>
         <h1>{saved ? 'Edit fit' : draft.future ? 'New future fit' : 'New fit'}</h1>
         <button className="strong" disabled={empty} onClick={() => setAsking('name')}>Save</button>
       </header>
 
       <div className="stage">
-        {idea?.photoUrl && photo === 'behind' && <img className="behind" src={idea.photoUrl} alt="" />}
         <Flat pieces={draft.pieces} items={items} types={types} frontOff={frontOff} hints onTapFront={() => setFrontOff(true)} />
         {front && (
           <button className="quiet" onClick={() => setFrontOff(!frontOff)}>
             {frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}
           </button>
         )}
-        {idea?.photoUrl && photo === 'small' && <button className="corner" aria-label={`Look at ${idea.name}`} onClick={() => setPhoto('full')}><img src={idea.photoUrl} alt="" /></button>}
-        {idea?.photoUrl && photo === 'full' && <img className="full" src={idea.photoUrl} alt={idea.name} onClick={() => setPhoto('small')} />}
-        {idea?.photoUrl && photo !== 'small' && (
-          <div className="views">
-            {photo === 'full' && <button className="quiet" onClick={() => setPhoto('behind')}>Put behind my fit</button>}
-            <button className="quiet" onClick={() => setPhoto('small')}>Make small</button>
-          </div>
-        )}
+        {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
       </div>
 
       <div className="panel">
@@ -154,7 +145,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         <Sheet title="Leave without saving?" onClose={() => setAsking(undefined)}>
           <p>{saved ? 'Your changes to this fit will be lost.' : 'This fit will be lost.'}</p>
           <div className="btns">
-            <button className="quiet" onClick={onDone}>Leave</button>
+            <button className="quiet" onClick={() => onDone(false)}>Leave</button>
             <button className="main" onClick={() => setAsking(undefined)}>Keep editing</button>
           </div>
         </Sheet>
@@ -180,7 +171,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           onSave={async (name) => {
             const { idea: _idea, ...fit } = draft
             await data.saveOutfit({ ...fit, name })
-            onDone()
+            onDone(true)
           }}
         >
           <div className="big tall"><Flat pieces={draft.pieces} items={items} types={types} /></div>
