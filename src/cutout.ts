@@ -1,20 +1,33 @@
-import { removeBackground as remove } from '@imgly/background-removal'
+import type { Answer } from './cutout.worker'
 
-/** Set only by tests, which serve the model themselves. */
-const publicPath = import.meta.env.VITE_CUTOUT_PATH as string | undefined
+let worker: Worker | undefined
+let nextId = 0
+const waiting = new Map<number, { ok: (mask: Uint8ClampedArray) => void; fail: (e: Error) => void; onProgress: (share: number) => void }>()
 
-/** Downloads the model the first time (about 40 MB), then works from the browser's cache. */
-export function removeBackground(photo: Blob, onProgress: (share: number) => void): Promise<Blob> {
-  const files = new Map<string, [number, number]>()
-  return remove(photo, {
-    ...(publicPath && { publicPath }),
-    model: 'isnet_quint8',
-    output: { format: 'image/png' },
-    progress: (key, current, total) => {
-      if (!key.startsWith('fetch')) return
-      files.set(key, [current, total])
-      const [got, all] = [...files.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0])
-      onProgress(all ? got / all : 0)
-    },
+function helper() {
+  if (worker) return worker
+  worker = new Worker(new URL('./cutout.worker.ts', import.meta.url), { type: 'module' })
+  worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+    if ('share' in data) return waiting.forEach((w) => w.onProgress(data.share))
+    const job = waiting.get(data.id)
+    waiting.delete(data.id)
+    if ('error' in data) job?.fail(new Error(data.error))
+    else job?.ok(data.mask)
+  }
+  worker.onerror = (e) => {
+    waiting.forEach((w) => w.fail(new Error(e.message || 'The background remover stopped')))
+    waiting.clear()
+    worker?.terminate()
+    worker = undefined
+  }
+  return worker
+}
+
+/** How likely each pixel is part of the clothes, from 0 to 255. Takes and returns a picture of SIDE by SIDE. */
+export function findClothes(pixels: Uint8ClampedArray, onProgress: (share: number) => void): Promise<Uint8ClampedArray> {
+  return new Promise((ok, fail) => {
+    const id = nextId++
+    waiting.set(id, { ok, fail, onProgress })
+    helper().postMessage({ id, pixels })
   })
 }

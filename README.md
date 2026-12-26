@@ -31,4 +31,4 @@ Every push to `main` is tested and then put online with GitHub Pages.
 
 ## License
 
-AGPL-3.0, because the background remover ([@imgly/background-removal](https://github.com/imgly/background-removal-js)) uses it.
+AGPL-3.0. The background remover, `src/assets/u2netp.onnx`, is the small version of [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache-2.0).

@@ -51,37 +51,44 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const latest = useRef(0)
+  const work = useRef<Promise<Blob | undefined>>(Promise.resolve(undefined))
 
   const photo = picked && (picked.use === 'cut' ? picked.cut : picked.original)
   const url = useBlobUrl(photo) ?? start.photoUrl
   const type = findType(types, kind)
 
-  async function pick(e: ChangeEvent<HTMLInputElement>) {
+  function pick(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (file) work.current = prepare(file)
+  }
+
+  /** Runs beside the form, which stays usable. Gives the photo to save. */
+  async function prepare(file: File): Promise<Blob | undefined> {
     const turn = ++latest.current
+    const now = (job: () => void) => turn === latest.current && job()
     setProblem('')
     setPicked(undefined)
     setCutting('Getting the photo ready…')
+    let result: Blob | undefined
     try {
-      const original = await shrink(file)
-      if (turn !== latest.current) return
-      setPicked({ original, use: 'original' })
-      setCutting('Cutting out the background…')
+      const original = (result = await shrink(file))
+      now(() => setPicked({ original, use: 'original' }))
+      now(() => setCutting('Cutting out the background. You can fill in the rest meanwhile.'))
       try {
-        const cut = await cutOut(file, (share) => {
-          if (turn === latest.current) setCutting(share < 1 ? `Getting the background remover, first time only: ${Math.round(share * 100)}%` : 'Cutting out the background…')
-        })
-        if (turn === latest.current) setPicked({ original, cut, use: 'cut' })
+        const cut = (result = await cutOut(file, original, (share) =>
+          now(() => setCutting(share < 1 ? `Getting the background remover, first time only: ${Math.round(share * 100)}%. You can fill in the rest meanwhile.` : 'Cutting out the background…')),
+        ))
+        now(() => setPicked({ original, cut, use: 'cut' }))
       } catch (err) {
         console.error(err)
-        if (turn === latest.current) setProblem('The background could not be removed, so the photo stays as it is. You can still save it.')
+        now(() => setProblem('The background could not be removed, so the photo stays as it is. You can still save it.'))
       }
     } catch {
-      if (turn === latest.current) setProblem('That picture could not be opened. Try a JPG or PNG.')
+      now(() => setProblem('That picture could not be opened. Try a JPG or PNG.'))
     }
-    if (turn === latest.current) setCutting('')
+    now(() => setCutting(''))
+    return result
   }
 
   const setAmount = (amount: number) => setToBuy((b) => b && { ...b, amount, got: Math.min(b.got, amount) })
@@ -113,6 +120,7 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
     setBusy(true)
     setProblem('')
     try {
+      const ready = cutting ? await work.current : photo
       await onSave(
         {
           ...start,
@@ -121,7 +129,7 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           details: cleanDetails(details, items.filter((i) => i.id !== start.id)),
           to_buy: toBuy && { ...toBuy, note: toBuy.note.trim() },
         },
-        photo,
+        ready,
       )
     } catch (err) {
       setProblem(messageOf(err))
@@ -248,7 +256,7 @@ export function EditSheet({ title, submit, start, items, types, onClose, onAddTy
           ) : (
             <button type="button" className="quiet" onClick={onClose}>Cancel</button>
           )}
-          <button className="main" disabled={busy || !!cutting || !!newType}>{busy ? 'Saving…' : submit}</button>
+          <button className="main" disabled={busy || !!newType}>{busy ? (cutting ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
     </Sheet>

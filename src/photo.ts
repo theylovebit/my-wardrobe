@@ -1,3 +1,5 @@
+import { findClothes } from './cutout'
+
 const MAX_SOURCE = 1400
 const MAX_WEBP = 900
 // Safari cannot write WebP and falls back to PNG, which is much larger, so PNGs are kept smaller.
@@ -67,26 +69,57 @@ async function isCutOut(file: Blob): Promise<boolean> {
   return clear > 64 * 64 * 0.05
 }
 
-async function trim(cut: Blob): Promise<Blob> {
-  const img = await readImage(cut)
-  const full = canvasOf(img.naturalWidth, img.naturalHeight)
-  full.ctx.drawImage(img, 0, 0)
-  const { width, height } = full.canvas
-  const box = visibleBox(full.ctx.getImageData(0, 0, width, height).data, width, height)
+async function toCanvas(file: Blob) {
+  const img = await readImage(file)
+  const k = Math.min(1, MAX_SOURCE / Math.max(img.naturalWidth, img.naturalHeight))
+  const { canvas, ctx } = canvasOf(img.naturalWidth * k, img.naturalHeight * k)
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
+async function trim(full: HTMLCanvasElement): Promise<Blob> {
+  const { width, height } = full
+  const box = visibleBox(full.getContext('2d')!.getImageData(0, 0, width, height).data, width, height)
   if (!box) throw new Error('No clothes were found in the picture')
   const draw = (max: number) => {
     const k = Math.min(1, max / Math.max(box.width, box.height))
     const out = canvasOf(box.width * k, box.height * k)
-    out.ctx.drawImage(full.canvas, box.left, box.top, box.width, box.height, 0, 0, out.canvas.width, out.canvas.height)
+    out.ctx.drawImage(full, box.left, box.top, box.width, box.height, 0, 0, out.canvas.width, out.canvas.height)
     return out.canvas
   }
   const webp = await toBlob(draw(MAX_WEBP), 'image/webp', 0.85)
   return webp.type === 'image/webp' ? webp : toBlob(draw(MAX_PNG), 'image/png')
 }
 
-/** Cuts the background away. It all happens on this device, and the photo is not sent anywhere. */
-export async function cutOut(file: Blob, onProgress: (share: number) => void): Promise<Blob> {
-  if (await isCutOut(file)) return trim(file)
-  const { removeBackground } = await import('./cutout')
-  return trim(await removeBackground(await shrink(file), onProgress))
+const SIDE = 320
+
+/** Removes what the model finds unlikely, and keeps soft edges only where it is in doubt. */
+export const certainty = (v: number) => Math.min(255, Math.max(0, ((v - 50) / 90) * 255))
+
+async function removeBackground(photo: Blob, onProgress: (share: number) => void): Promise<HTMLCanvasElement> {
+  const img = await readImage(photo)
+  const small = canvasOf(SIDE, SIDE)
+  small.ctx.drawImage(img, 0, 0, SIDE, SIDE)
+  const pixels = small.ctx.getImageData(0, 0, SIDE, SIDE)
+  const mask = await findClothes(pixels.data, onProgress)
+
+  for (let i = 0; i < mask.length; i++) pixels.data[i * 4 + 3] = mask[i]!
+  small.ctx.putImageData(pixels, 0, 0)
+  const full = canvasOf(img.naturalWidth, img.naturalHeight)
+  const { width, height } = full.canvas
+  full.ctx.imageSmoothingQuality = 'high'
+  full.ctx.drawImage(small.canvas, 0, 0, width, height)
+  const soft = full.ctx.getImageData(0, 0, width, height).data
+  full.ctx.clearRect(0, 0, width, height)
+  full.ctx.drawImage(img, 0, 0)
+  const out = full.ctx.getImageData(0, 0, width, height)
+  for (let i = 3; i < soft.length; i += 4) out.data[i] = certainty(soft[i]!)
+  full.ctx.putImageData(out, 0, 0)
+  return full.canvas
+}
+
+/** Cuts the background away. It all happens on this device, and the photo is not sent anywhere. `small` is the photo after `shrink`. */
+export async function cutOut(file: Blob, small: Blob, onProgress: (share: number) => void): Promise<Blob> {
+  if (await isCutOut(file)) return trim(await toCanvas(file))
+  return trim(await removeBackground(small, onProgress))
 }

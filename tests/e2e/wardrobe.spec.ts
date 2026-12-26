@@ -224,3 +224,42 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   await save('Really remove?')
   await expect(page.getByText('Nothing to buy')).toBeVisible()
 })
+
+test('the background is removed while the form stays usable', async ({ page }) => {
+  // A dark jumper shape on a light, slightly uneven floor.
+  const photo = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 900
+    c.height = 1200
+    const x = c.getContext('2d')!
+    const floor = x.createLinearGradient(0, 0, 900, 1200)
+    floor.addColorStop(0, '#e6ddd0')
+    floor.addColorStop(1, '#cfc4b4')
+    x.fillStyle = floor
+    x.fillRect(0, 0, 900, 1200)
+    x.fillStyle = '#27457a'
+    x.fill(new Path2D('M330 300Q450 370 570 300L690 350 800 640 690 690 640 560V920H260V560L210 690 100 640 210 350Z'))
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1]!
+  })
+  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'jumper.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })
+  await page.getByLabel('Name', { exact: true }).fill('Blue jumper')
+  await page.getByRole('button', { name: 'Add to wardrobe' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 12_000 })
+
+  const img = card(page, 'Blue jumper').locator('img')
+  await expect(img).toBeVisible()
+  const [ratio, corner, middle] = await img.evaluate((i: HTMLImageElement) => {
+    const c = document.createElement('canvas')
+    c.width = i.naturalWidth
+    c.height = i.naturalHeight
+    const x = c.getContext('2d')!
+    x.drawImage(i, 0, 0)
+    const alpha = (a: number, b: number) => x.getImageData(c.width * a, c.height * b, 1, 1).data[3]!
+    return [c.width / c.height, alpha(0.02, 0.95), alpha(0.5, 0.5)]
+  })
+  expect(ratio).toBeGreaterThan(0.95)
+  expect(ratio).toBeLessThan(1.3)
+  expect(corner).toBe(0)
+  expect(middle).toBe(255)
+})

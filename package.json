@@ -14,7 +14,6 @@
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/outfit": "^6.0.0",
-    "@imgly/background-removal": "^1.7.0",
     "@supabase/supabase-js": "^2.121.0",
     "onnxruntime-web": "^1.21.0",
     "react": "^19.3.1",
