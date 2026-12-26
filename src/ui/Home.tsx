@@ -11,7 +11,9 @@ import { useWardrobe } from './data'
 import { Friends, useCircle } from './Friends'
 import { Future, type FutureTab } from './Future'
 import { Ideas } from './Ideas'
+import { NewsPage } from './NewsPage'
 import { Outfits, type OutfitsTab } from './Outfits'
+import { PersonPage } from './Person'
 import { Avatar, Profile } from './Profile'
 import { PostPage } from './Posts'
 import { type Update, UpdateButton, Version } from './useUpdate'
@@ -19,13 +21,18 @@ import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post'
-const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'friends', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'person' | 'news' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post'
+/** Whose profile the address asks for. */
+const personNow = () => location.hash.match(/^#person=(.+)$/)?.[1]
+const openPerson = (id: string) => {
+  location.hash = `person=${id}`
+}
+const viewNow = (): View => personNow() ? 'person' : (['wardrobe', 'outfits', 'ideas', 'friends', 'news', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', person: 'Friends', news: 'Notifications', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -62,6 +69,7 @@ function useOnline(back: () => Promise<unknown>) {
 export function Home({ store, social, update, account }: { store: Store; social: Social; update: Update; account?: { email?: string; signOut: () => void } }) {
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
+  const [personId, setPersonId] = useState(personNow)
   const [look, switchLook] = useLook()
   const [outfitsTab, setOutfitsTab] = useState<OutfitsTab>('fits')
   /** A piece that was tapped on the first page, to be opened in the wardrobe. */
@@ -85,6 +93,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
     const follow = () => {
       const next = viewNow()
       setView(next)
+      setPersonId(personNow())
       if (next !== 'wardrobe') setPiece(undefined)
       scrollTo(0, 0)
     }
@@ -156,9 +165,15 @@ export function Home({ store, social, update, account }: { store: Store; social:
     </button>
   )
   const friendsButton = (
-    <button className="friends" aria-current={view === 'friends' ? 'page' : undefined} onClick={() => go('friends')}>
-      <span className="bell"><Icon name="people" />{friends.waiting && <i role="img" aria-label="Someone wants to follow you" />}</span>
+    <button className="friends" aria-current={view === 'friends' || view === 'person' ? 'page' : undefined} onClick={() => go('friends')}>
+      <Icon name="people" />
       Friends
+    </button>
+  )
+  const newsButton = (
+    <button className="tonews" aria-label={friends.unread ? 'Notifications, something new' : 'Notifications'} aria-current={view === 'news' ? 'page' : undefined} onClick={() => go('news')}>
+      <span className="bell"><Icon name="bell" />{friends.unread && <i />}</span>
+      <span className="full">Notifications</span>
     </button>
   )
   const accountButton = (
@@ -182,6 +197,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
         {tab('future', 'star', 'Future pieces', 'Future')}
         {tab('buy', 'bag', 'To buy')}
         {friendsButton}
+        {newsButton}
         {accountButton}
       </nav>
       <main>
@@ -189,6 +205,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
           {todayButton}
           {ideasButton}
           {friendsButton}
+          {newsButton}
           {accountButton}
         </div>
         {/* Photos that wait to be added live only in this page, so a reload would lose them. */}
@@ -224,13 +241,17 @@ export function Home({ store, social, update, account }: { store: Store; social:
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'friends' ? (
-          <Friends data={data} social={social} friends={friends} />
+          <Friends data={data} social={social} friends={friends} onPerson={openPerson} />
+        ) : view === 'person' && personId ? (
+          <PersonPage key={personId} id={personId} social={social} friends={friends} onBack={() => (history.length > 1 ? history.back() : go('friends'))} onGone={() => go('friends')} />
+        ) : view === 'news' ? (
+          <NewsPage data={data} social={social} friends={friends} onPerson={openPerson} onFriends={() => go('friends')} />
         ) : view === 'future' ? (
           <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (
           <ToBuy data={data} />
         ) : view === 'profile' ? (
-          <Profile data={data} social={social} onFollowChange={() => void friends.reload()} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
+          <Profile data={data} social={social} onPerson={openPerson} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
         ) : view === 'photos' && data.items ? (
           <BatchPage batch={batch} data={data} onDone={() => go('wardrobe')} />
         ) : (

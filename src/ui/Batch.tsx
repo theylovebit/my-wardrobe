@@ -123,7 +123,7 @@ function OnePhoto({ row, batch, data }: { row: Row; batch: Batch; data: Wardrobe
       }
     >
       {others.length > 0 && (
-        <div className="same">
+        <div className="others">
           <button type="button" className="link" aria-expanded={same} onClick={() => setSame(!same)}>Are other photos “{type.name}” too?</button>
           {same && (
             <div className="box">

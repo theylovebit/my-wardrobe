@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon, messageOf } from './bits'
 import { useBack } from './useBack'
 
@@ -23,6 +23,18 @@ export function Menu({ actions, describedBy }: { actions: Action[]; describedBy?
       <button ref={button} type="button" className="icon bare dots" aria-label="More options" aria-describedby={describedBy} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="dots" />
       </button>
+      {open && <List button={button.current!} actions={actions} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** A button that says how things are, and opens what can be done about it. */
+export function MenuButton({ actions, children }: { actions: Action[]; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button ref={button} type="button" className="quiet with" aria-expanded={open} onClick={() => setOpen(!open)}>{children}<Icon name="down" /></button>
       {open && <List button={button.current!} actions={actions} onClose={() => setOpen(false)} />}
     </>
   )

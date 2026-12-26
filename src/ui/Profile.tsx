@@ -8,7 +8,8 @@ import { squarePhoto } from '../photo'
 import { MEASURES, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
-import { LikedBy, SavedPosts } from './Friends'
+import { LikedBy } from './Friends'
+import { SavedPosts } from './Person'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Measurements } from './Measurements'
@@ -20,8 +21,7 @@ import { SizeGuide } from './SizeGuide'
 interface Props {
   data: WardrobeData
   social: Social
-  /** Runs when the person followed or blocked someone here. */
-  onFollowChange: () => void
+  onPerson: (id: string) => void
   onEditFit: (o: Outfit) => void
   look: string
   onSwitchLook: () => void
@@ -32,7 +32,7 @@ export function Avatar({ url }: { url?: string }) {
   return <span className="avatar">{url ? <img src={url} alt="" /> : <Icon name="person" />}</span>
 }
 
-export function Profile({ data, social, onFollowChange, onEditFit, look, onSwitchLook, account }: Props) {
+export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook, account }: Props) {
   const { profile, settings, types } = data
   const items = data.items ?? []
   const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
@@ -50,7 +50,7 @@ export function Profile({ data, social, onFollowChange, onEditFit, look, onSwitc
   const close = () => setOpen(undefined)
 
   return (
-    <div className="page">
+    <div className="page profile">
       <header className="person">
         <Avatar url={profile.photoUrl} />
         <div className="who">
@@ -86,7 +86,7 @@ export function Profile({ data, social, onFollowChange, onEditFit, look, onSwitc
           )
         )
       ) : tab === 'saved' ? (
-        <SavedPosts social={social} onFollowChange={onFollowChange} />
+        <SavedPosts social={social} onPerson={onPerson} />
       ) : tab === 'body' ? (
         <section className="body">
           <p className="soft">{stats.length ? 'Only you can see these.' : 'Save your sizes and measurements here, so you have them with you in a shop. Only you can see them.'}</p>

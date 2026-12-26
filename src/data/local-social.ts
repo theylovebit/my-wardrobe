@@ -1,5 +1,5 @@
 import type { Post } from '../post'
-import { type FriendPost, type Invite, NO_CIRCLE, type Shown, type Social, type Someone, type Tie } from './social'
+import { type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie } from './social'
 
 type Friend = Someone & { about: string; posts: Omit<Post, 'photo'>[] }
 interface World {
@@ -12,8 +12,10 @@ interface World {
   saves: string[]
   invites: Invite[]
   shown: Shown
+  news: (Omit<News, 'who' | 'fresh'> & { by: string })[]
+  seenNews: string
 }
-const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], invites: [], shown: { saved: false, favorites: false } }
+const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], invites: [], shown: { saved: false, favorites: false }, news: [], seenNews: '' }
 
 /** Friends that exist only in this browser, for development and tests. The real rules are in the database. */
 export class LocalSocial implements Social {
@@ -50,6 +52,11 @@ export class LocalSocial implements Social {
       blocked: w.blocked.map(who),
     }
   }
+  async news() {
+    const w = this.world
+    return w.news.flatMap(({ by, ...n }) => this.visible(w).filter((p) => p.id === by).map((who) => ({ ...n, who, fresh: n.at > w.seenNews }))).sort((a, b) => b.at.localeCompare(a.at))
+  }
+  sawNews = (until: string) => this.change(() => ({ seenNews: until }))
   async feed(before?: string) {
     const w = this.world
     return before ? [] : this.posts(w.people.filter((p) => w.ties[p.id] === 'following'))

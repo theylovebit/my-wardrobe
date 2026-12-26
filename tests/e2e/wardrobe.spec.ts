@@ -1359,7 +1359,8 @@ test('post an arranged fit, see the profile as others do, and make it public', a
     return n / (c.width * c.height)
   })
   expect(red).toBeGreaterThan(0.05)
-  await dialog.getByRole('button', { name: 'T-shirt' }).click()
+  await dialog.getByRole('button', { name: 'T-shirt', exact: true }).click()
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'T-shirt' })).toHaveText('T-shirtRed, Nike')
   await expect(dialog.getByRole('status')).toHaveText('T-shirtColorRedBrandNike')
   const stored = await page.evaluate(() => localStorage.getItem('posts'))
   expect(stored).not.toContain('Secret')
@@ -1398,52 +1399,64 @@ const friend = (id: string, open: boolean, day: string) => ({
 
 test('follow friends, answer a request, like, save and block', async ({ page }) => {
   await page.goto('/')
-  await page.evaluate((w) => localStorage.setItem('friends', JSON.stringify(w)), { people: [friend('alex', true, '2026-12-20'), friend('robin', false, '2026-12-21'), friend('kim', true, '2026-12-22')], followers: { kim: false } })
+  await page.evaluate((w) => localStorage.setItem('friends', JSON.stringify(w)), { people: [friend('alex', true, '2026-12-20'), friend('robin', false, '2026-12-21'), friend('kim', true, '2026-12-22')], followers: { kim: false, alex: true } })
   await page.goto('/#friends')
   await reload(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog').last()
   const human = (name: string) => page.locator('.human', { hasText: name })
+  const bell = (name: string) => button(name).filter({ visible: true })
   await button('Choose a username').click()
   await page.getByRole('textbox', { name: 'Username' }).fill('sam')
   await button('Save').click()
 
-  // A request shows as a dot everywhere until it is answered.
-  await expect(page.getByLabel('Someone wants to follow you').filter({ visible: true })).toHaveCount(1)
+  // A request keeps the mark until it is answered.
+  await bell('Notifications, something new').click()
+  await expect(page.getByRole('heading', { name: 'Follow requests' })).toBeVisible()
   await button('Accept kim').click()
-  await expect(page.getByLabel('Someone wants to follow you')).toHaveCount(0)
+  await expect(bell('Notifications')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Follow requests' })).toHaveCount(0)
+  await button('Friends').filter({ visible: true }).click()
 
   const search = page.getByLabel('Find people')
   await search.fill('nobody')
   await expect(page.getByText('Nobody here is called “nobody”.')).toBeVisible()
   await search.fill('alex')
+  await expect(human('@alex')).toContainText('follows you')
   await human('@alex').getByRole('button').click()
-  await expect(dialog.locator('.card', { hasText: 'alex fit' })).toBeVisible()
-  await button('Follow').click()
-  await expect(button('Following. Unfollow')).toBeVisible()
-  await button('Close').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.card', { hasText: 'alex fit' })).toBeVisible()
+  await expect(page.getByText('Follows you', { exact: true })).toBeVisible()
+  await button('Follow back').click()
+  await expect(button('Following')).toBeVisible()
+  // It is a page with its own address.
+  await reload(page)
+  await expect(button('Following')).toBeVisible()
+  await button('Back').click()
 
   // A private profile shows nothing before the request is accepted.
   await search.fill('robin')
   await human('@robin').getByRole('button').click()
-  await expect(dialog.getByText('This profile is private.')).toBeVisible()
-  await expect(dialog.getByText('All about robin')).toHaveCount(0)
+  await expect(page.getByText('This profile is private.')).toBeVisible()
+  await expect(page.getByText('All about robin')).toHaveCount(0)
   await button('Ask to follow').click()
-  await expect(button('Asked. Take back')).toBeVisible()
-  await button('Close').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await search.fill('')
+  await button('Asked').click()
+  await expect(button('Take back the request')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await button('Back').click()
 
-  await expect(page.locator('.card')).toHaveCount(1)
-  await card(page, 'alex fit').getByRole('button').first().click()
-  await button('Like').click()
+  const post = page.getByRole('article')
+  await expect(post).toHaveCount(1)
+  await post.getByRole('button', { name: 'Like' }).click()
+  await post.getByRole('button', { name: 'Open alex fit' }).click()
   await expect(button('Liked')).toHaveAttribute('aria-pressed', 'true')
-  await button('Save').click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(button('Saved').last()).toHaveAttribute('aria-pressed', 'true')
   await button('Close').click()
   await button('People').click()
   await expect(human('@robin')).toContainText('asked')
+  // Someone who follows back is there once.
+  await expect(human('@alex')).toHaveCount(1)
+  await expect(human('@alex')).toContainText('follows you too')
   await menu(human('@kim'), 'Remove follower')
   await button('Remove').click()
   await expect(human('@kim')).toHaveCount(0)
@@ -1452,14 +1465,54 @@ test('follow friends, answer a request, like, save and block', async ({ page }) 
   await button('Saved').click()
   await card(page, 'alex fit').getByRole('button').first().click()
   await dialog.getByRole('button', { name: 'Alex @alex' }).click()
-  await menu(dialog, 'Block')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('All about alex')).toBeVisible()
+  await page.getByRole('button', { name: 'More options' }).click()
   await button('Block').click()
-  await expect(page.locator('.card')).toHaveCount(0)
-  await button('Friends').click()
+  await button('Block').click()
+  await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible()
   await button('People').click()
   await expect(human('@alex')).toHaveCount(1)
   await button('Unblock').click()
   await expect(human('@alex')).toHaveCount(0)
+})
+
+test('notifications are marked until they are seen', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(
+    (w) => localStorage.setItem('friends', JSON.stringify(w)),
+    {
+      people: [friend('alex', true, '2026-12-20'), friend('robin', false, '2026-12-21')],
+      seenNews: '2026-12-20T12:00:00Z',
+      news: [
+        { id: '1', kind: 'follower', by: 'alex', at: '2026-12-20T10:00:00Z' },
+        { id: '2', kind: 'accepted', by: 'robin', at: '2026-12-21T10:00:00Z' },
+        { id: '3', kind: 'like', by: 'alex', at: '2026-12-22T10:00:00Z', postId: 'gone' },
+      ],
+    },
+  )
+  await page.goto('/#friends')
+  await reload(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Choose a username').click()
+  await page.getByRole('textbox', { name: 'Username' }).fill('sam')
+  await button('Save').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await button('Notifications, something new').filter({ visible: true }).click()
+  await expect(page.locator('.news.fresh')).toHaveText([/Alex liked your post/, /Robin accepted your request/])
+  await expect(page.locator('.news:not(.fresh)')).toHaveText([/Alex follows you/])
+  await expect(button('Notifications').filter({ visible: true })).toBeVisible()
+  await reload(page)
+  await expect(page.locator('.news')).toHaveCount(3)
+  await expect(page.locator('.news.fresh')).toHaveCount(0)
+  await page.getByRole('button', { name: /Robin accepted/ }).click()
+  await expect(page.getByRole('heading', { name: 'Robin' })).toBeVisible()
+  for (const width of [360, 390, 900]) {
+    await page.setViewportSize({ width, height: 600 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await expect(button('Profile').filter({ visible: true })).toBeInViewport({ ratio: 1 })
 })
 
 test('keep the invite list', async ({ page }) => {

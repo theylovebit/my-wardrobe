@@ -1,8 +1,9 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { layOut, type Outfit, STAGE } from '../outfit'
-import type { Post } from '../post'
+import type { Post, PostPiece } from '../post'
 import { type Plan, planScan, type Rect, shownPart } from '../scan'
 import type { ClothingType, Item } from '../wardrobe'
+import { tint } from './Cards'
 import { Flat, place } from './Flat'
 
 interface ScannerProps {
@@ -14,13 +15,15 @@ interface ScannerProps {
   facts: [string, string][]
   /** Something that changes whenever the pieces lie differently. */
   layout: unknown
+  /** The color of the tile that was opened. */
+  tint: string
   onLeave: () => void
   /** The fit, with a button for every piece. */
   children: ReactNode
 }
 
 /** Shows what a piece is in a panel beside it, like a scanner in a game. */
-function Scanner({ index, aligns, name, tag, facts, layout, onLeave, children }: ScannerProps) {
+function Scanner({ index, aligns, name, tag, facts, layout, tint, onLeave, children }: ScannerProps) {
   const stage = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [plan, setPlan] = useState<Plan>()
@@ -48,6 +51,7 @@ function Scanner({ index, aligns, name, tag, facts, layout, onLeave, children }:
     <div
       ref={stage}
       className="big tall scan"
+      style={{ background: tint }}
       onPointerLeave={(e) => e.pointerType === 'mouse' && onLeave()}
       onClick={(e) => !(e.target as Element).closest('button') && onLeave()}
     >
@@ -96,6 +100,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
       tag={outfit.future && spot && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Not owned yet'}</span>}
       facts={facts}
       layout={outfit}
+      tint={tint(outfit.id)}
       onLeave={() => onShow(undefined)}
     >
       <Flat pieces={outfit.pieces} layout={outfit.layout} items={items} types={types} frontOff={frontOff} shownId={shownId} onShow={onShow} />
@@ -103,19 +108,25 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
   )
 }
 
+interface PostProps {
+  post: Post
+  /** Which piece is shown, or -1. */
+  shown: number
+  onShow: (index: number) => void
+}
 /** The picture of a post, with the little that it tells about each piece. */
-export function ScanPost({ post }: { post: Post }) {
-  const [shown, setShown] = useState(-1)
+export function ScanPost({ post, shown, onShow }: PostProps) {
   const piece = post.pieces[shown]
-  const facts = [['Color', piece?.color], ['Brand', piece?.brand]].filter((f): f is [string, string] => !!f[1])
   return (
-    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={facts} layout={post} onLeave={() => setShown(-1)}>
+    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={factsOf(piece)} layout={post} tint={tint(post.id)} onLeave={() => onShow(-1)}>
       <div className="flat" role="group" aria-label={`Fit: ${post.name}`} style={{ aspectRatio: `${STAGE.width} / ${STAGE.height}` }}>
         <img className="whole" src={post.photoUrl} alt="" />
         {post.pieces.map((p, i) => (
-          <button key={i} type="button" className="piece" style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => setShown(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && setShown(i)} />
+          <button key={i} type="button" className="piece" style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => onShow(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && onShow(i)} />
         ))}
       </div>
     </Scanner>
   )
 }
+
+export const factsOf = (piece?: PostPiece) => [['Color', piece?.color], ['Brand', piece?.brand]].filter((f): f is [string, string] => !!f[1])

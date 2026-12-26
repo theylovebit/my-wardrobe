@@ -161,3 +161,17 @@ test('someone’s saved posts do not open the way to a third person’s private 
   expect(await count(ASKED, `saves where user_id = '${ANA}'`)).toBe(1)
   expect(await count(ASKED, `posts where id = '${other}'`)).toBe(0)
 })
+
+test('when a follow was asked for and answered is set by the database', async () => {
+  const [LEO, MIA] = [REMOVED, STRANGER]
+  const tie = async () => (await as(LEO, `select accepted, answered_at, created_at > now() as later from follows where follower = '${LEO}' and followed = '${MIA}'`)).rows[0]
+  await as(LEO, `insert into follows (followed, created_at, answered_at) values ('${MIA}', '2099-01-01', '2099-01-01')`)
+  expect(await tie()).toEqual({ accepted: false, answered_at: null, later: false })
+  await expect(as(LEO, `update follows set answered_at = now()`)).rejects.toThrow(/permission denied/)
+  await as(MIA, `update follows set accepted = true where follower = '${LEO}'`)
+  expect((await tie())?.answered_at).toBeInstanceOf(Date)
+  await expect(as(LEO, `insert into likes (post_id, created_at) values ('${POST}', '2099-01-01')`)).rejects.toThrow(/permission denied/)
+  // How far someone has read is nobody else's business.
+  await as(MIA, `insert into profiles (user_id, seen_news) values ('${MIA}', now()) on conflict (user_id) do update set seen_news = excluded.seen_news`)
+  expect(await count(LEO, `profiles where user_id = '${MIA}'`)).toBe(0)
+})

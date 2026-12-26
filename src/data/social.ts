@@ -37,6 +37,17 @@ export interface Circle {
   followers: Link[]
   blocked: Someone[]
 }
+/** Something that happened between people. */
+export interface News {
+  id: string
+  kind: 'follower' | 'accepted' | 'like'
+  who: Someone
+  at: string
+  /** Not seen before. */
+  fresh: boolean
+  /** The person's own post that was liked. */
+  postId?: string
+}
 export const NO_CIRCLE: Circle = { following: [], followers: [], blocked: [] }
 export interface Shown {
   saved: boolean
@@ -52,6 +63,10 @@ export interface Social {
   find(text: string): Promise<Someone[]>
   open(id: string): Promise<PersonPage>
   circle(): Promise<Circle>
+  /** New followers, accepted requests and likes, newest first. Requests are in the circle. */
+  news(): Promise<News[]>
+  /** Everything up to this time has been seen. */
+  sawNews(until: string): Promise<void>
   /** Posts of the people one follows, newest first. `before` gives the ones older than that. */
   feed(before?: string): Promise<FriendPost[]>
   /** Posts that the person saved. */
@@ -178,6 +193,26 @@ export class SupabaseSocial implements Social {
     }
     return { following: await links(following), followers: await links(followers), blocked: (blocked as Someone[]).map((b) => ({ ...b, open: false })) }
   }
+
+  async news(): Promise<News[]> {
+    const [seen, followers, accepted, likes] = await Promise.all([
+      ask(this.db.from('profiles').select('seen_news').eq('user_id', this.me)),
+      ask(this.db.from('follows').select(`at:created_at, answered_at, who:people!follows_follower_fkey (${PERSON})`).eq('followed', this.me).eq('accepted', true).order('created_at', { ascending: false }).limit(50)),
+      ask(this.db.from('follows').select(`at:answered_at, who:people!follows_followed_fkey (${PERSON})`).eq('follower', this.me).eq('accepted', true).not('answered_at', 'is', null).order('answered_at', { ascending: false }).limit(50)),
+      ask(this.db.from('likes').select(`at:created_at, postId:post_id, who:people!likes_user_id_fkey (${PERSON}), post:posts!inner (user_id)`).eq('post.user_id', this.me).neq('user_id', this.me).order('created_at', { ascending: false }).limit(50)),
+    ])
+    const until = Date.parse((seen[0]?.seen_news as string | null) ?? '') || 0
+    const as = (kind: News['kind'], rows: unknown[]) =>
+      (rows as (Pick<News, 'who' | 'at' | 'postId'> & { answered_at?: string | null })[])
+        // Blocked people are hidden, so their rows come without a name.
+        .filter((r) => r.who)
+        // Someone who was let in is no news to the person who did that.
+        .map(({ who, at, postId, answered_at }): News => ({ id: [kind, who.id, postId].join(' '), kind, who, at, postId, fresh: Date.parse(at) > until && !(kind === 'follower' && answered_at) }))
+    const all = [...as('follower', followers), ...as('accepted', accepted), ...as('like', likes)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    const people = await this.show(all.map((n) => n.who))
+    return all.map((n, i) => ({ ...n, who: people[i]! }))
+  }
+  sawNews = (until: string) => askOnce(this.db.from('profiles').upsert({ user_id: this.me, seen_news: until }))
 
   async feed(before?: string) {
     const following = await ask(this.db.from('follows').select('followed').eq('follower', this.me).eq('accepted', true))

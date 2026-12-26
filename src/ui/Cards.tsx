@@ -7,7 +7,9 @@ import { type Action, Menu } from './Menu'
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
 const TINTS = 6
-export const tint = (id: string) => `var(--t${hue(id) % TINTS})`
+/** The color that each tile got last, so that whatever it opens has the same one. */
+const given = new Map<string, string>()
+export const tint = (id: string) => given.get(id) ?? `var(--t${hue(id) % TINTS})`
 
 /** A color for each tile, so that it differs from the five before it. The oldest gets its color first, so a new one changes nothing. */
 export function tintsFor(ids: string[]): string[] {
@@ -17,7 +19,9 @@ export function tintsFor(ids: string[]): string[] {
     while (used.slice(-TINTS + 1).includes(n)) n = (n + 1) % TINTS
     used.push(n)
   }
-  return used.reverse().map((n) => `var(--t${n})`)
+  const tints = used.reverse().map((n) => `var(--t${n})`)
+  ids.forEach((id, i) => given.set(id, tints[i]!))
+  return tints
 }
 
 interface CardProps {

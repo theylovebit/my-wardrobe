@@ -8,7 +8,7 @@ import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { Avatar, EditProfile } from './Profile'
-import { ScanPost } from './Scan'
+import { factsOf, ScanPost } from './Scan'
 
 export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Action => ({
   name: 'Delete post',
@@ -33,14 +33,30 @@ export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note
 }
 
 export function PostSheet({ post, actions, onClose, children }: { post: Post; actions?: Action[]; onClose: () => void; children?: ReactNode }) {
+  const [shown, setShown] = useState(-1)
   return (
     <Sheet title={post.name} onClose={onClose} action={actions && <Menu actions={actions} />}>
       <div className="split">
-        <ScanPost post={post} />
+        <ScanPost post={post} shown={shown} onShow={setShown} />
         <div className="stack">
           {children}
           {post.caption && <p className="about">{post.caption}</p>}
-          <p className="soft small">{new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Tap a piece to see what it is.</p>
+          {post.pieces.length > 0 && (
+            <section className="inpost" aria-label="In this fit">
+              <h3>In this fit</h3>
+              <ul onPointerLeave={(e) => e.pointerType === 'mouse' && setShown(-1)}>
+                {post.pieces.map((p, i) => (
+                  <li key={i}>
+                    <button type="button" aria-pressed={i === shown} onClick={() => setShown(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && setShown(i)}>
+                      <strong>{p.type}</strong>
+                      <span className="soft small">{factsOf(p).map((f) => f[1]).join(', ')}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <p className="soft small">Posted on {new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
       </div>
     </Sheet>
@@ -48,7 +64,7 @@ export function PostSheet({ post, actions, onClose, children }: { post: Post; ac
 }
 
 /** Someone's profile as other people see it. Without posts, it is private to whoever is looking. */
-export function PersonView({ person, posts, onOpen, children }: { person: Pick<Someone, 'username' | 'name' | 'photoUrl'> & { about: string }; posts?: Post[]; onOpen: (id: string) => void; children?: ReactNode }) {
+export function PersonView({ person, followsYou, posts, onOpen, children }: { person: Pick<Someone, 'username' | 'name' | 'photoUrl' | 'open'> & { about: string }; followsYou?: boolean; posts?: Post[]; onOpen: (id: string) => void; children?: ReactNode }) {
   return (
     <>
       <div className="person">
@@ -56,6 +72,10 @@ export function PersonView({ person, posts, onOpen, children }: { person: Pick<S
         <div>
           <h2>{person.name || person.username}</h2>
           <p className="soft">@{person.username}</p>
+          <div className="wrap badges">
+            <span className="tag"><Icon name={person.open ? 'globe' : 'lock'} />{person.open ? 'Public' : 'Private'}</span>
+            {followsYou && <span className="tag">Follows you</span>}
+          </div>
         </div>
         {posts && person.about && <p className="about">{person.about}</p>}
         {children}
@@ -87,7 +107,7 @@ export function AsOthers({ data, onClose }: { data: WardrobeData; onClose: () =>
         <button aria-pressed={who === 'other'} onClick={() => setWho('other')}>Everyone else</button>
         <button aria-pressed={who === 'follower'} onClick={() => setWho('follower')}>A follower</button>
       </div>
-      <PersonView person={{ ...data.profile, username: data.profile.username ?? '' }} posts={sees ? data.posts : undefined} onOpen={setOpenId} />
+      <PersonView person={{ ...data.profile, username: data.profile.username ?? '', open: !!data.profile.open }} posts={sees ? data.posts : undefined} onOpen={setOpenId} />
       <p className="soft small">Your wardrobe, measurements, lists and calendar are never shown to anyone.</p>
       {post && <PostSheet post={post} onClose={() => setOpenId(undefined)} />}
     </Sheet>
