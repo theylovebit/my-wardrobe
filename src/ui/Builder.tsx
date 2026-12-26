@@ -2,11 +2,14 @@ import { type FormEvent, useState } from 'react'
 import { shuffled } from '../shuffle'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { blankItem, findType, type Item } from '../wardrobe'
+import { fitNames } from '../names'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
+import { NameIdeas } from './NameIdeas'
 import { PinnedPhoto } from './PinnedPhoto'
+import { picturesOf, useColors } from './useColors'
 
 interface Props {
   data: WardrobeData
@@ -167,6 +170,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
       {asking === 'name' && (
         <NameSheet
           first={draft.name}
+          data={data}
+          fit={draft}
           onClose={() => setAsking(undefined)}
           onSave={async (name) => {
             const { idea: _idea, ...fit } = draft
@@ -181,10 +186,12 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   )
 }
 
-function NameSheet({ first, onClose, onSave, children }: { first: string; onClose: () => void; onSave: (name: string) => Promise<void>; children: React.ReactNode }) {
+function NameSheet({ first, data, fit, onClose, onSave, children }: { first: string; data: WardrobeData; fit: Outfit; onClose: () => void; onSave: (name: string) => Promise<void>; children: React.ReactNode }) {
   const [name, setName] = useState(first)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const pieces = data.items!.filter((i) => fit.pieces.includes(i.id))
+  const names = fitNames(pieces, data.types, useColors(picturesOf(pieces)), data.outfits.filter((o) => o.id !== fit.id).map((o) => o.name))
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -204,6 +211,7 @@ function NameSheet({ first, onClose, onSave, children }: { first: string; onClos
           Name
           <input maxLength={120} placeholder="For example, Friday dinner" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <NameIdeas names={names} value={name} onPick={setName} />
         {children}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">

@@ -2,8 +2,11 @@ import { useCallback, useRef, useState } from 'react'
 import type { NewPhoto } from '../data/store'
 import { cutOut, shrink } from '../photo'
 import { blankItem, type ClothingType, findType, PARTS, partOf } from '../wardrobe'
+import { pieceNames } from '../names'
 import { Icon, messageOf } from './bits'
 import type { WardrobeData } from './data'
+import { NameIdeas } from './NameIdeas'
+import { useColors } from './useColors'
 import { useBlobUrl } from './usePhoto'
 
 interface Row {
@@ -73,6 +76,11 @@ function Thumb({ row }: { row: Row }) {
   return <span className="pic" aria-busy={row.status !== 'done' && row.status !== 'failed'}>{url && <img src={url} alt="" />}</span>
 }
 
+function RowNames({ row, data, onPick }: { row: Row; data: WardrobeData; onPick: (name: string) => void }) {
+  const { photo: colors = [] } = useColors({ photo: useBlobUrl(row.photo?.picture) })
+  return <NameIdeas names={pieceNames({ kind: row.kind, details: {} }, data.types, colors, (data.items ?? []).map((i) => i.name)).slice(0, 2)} value={row.name} onPick={onPick} />
+}
+
 const STATUS = { waiting: 'Waiting…', cutting: 'Cutting out the background…', done: '', failed: '' }
 
 export function BatchPage({ batch, data, onDone }: { batch: Batch; data: WardrobeData; onDone: () => void }) {
@@ -138,6 +146,7 @@ export function BatchPage({ batch, data, onDone }: { batch: Batch; data: Wardrob
                 <div>
                   <TypeSelect label="What is it?" first="What is it?" value={r.kind} types={data.types} onChange={(kind) => change(r.id, { kind })} />
                   <input aria-label="Name" maxLength={120} placeholder={r.kind ? findType(data.types, r.kind).name : 'Name, if you like'} value={r.name} onChange={(e) => change(r.id, { name: e.target.value })} />
+                  <RowNames row={r} data={data} onPick={(name) => change(r.id, { name })} />
                   {(STATUS[r.status] || r.note) && <p className="soft small">{r.note ?? STATUS[r.status]}</p>}
                 </div>
                 <button className="icon bare" aria-label="Remove this photo" disabled={saving > 0} onClick={() => remove(r.id)}><Icon name="close" /></button>

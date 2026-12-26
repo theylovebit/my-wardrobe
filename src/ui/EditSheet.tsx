@@ -3,11 +3,14 @@ import type { NewPhoto } from '../data/store'
 import { sizeRows, usesCut } from '../sizes'
 import { MOST, readPrice } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
+import { pieceNames } from '../names'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 import type { WardrobeData } from './data'
+import { NameIdeas } from './NameIdeas'
 import { SizeGuide } from './SizeGuide'
 import { Tags } from './Tags'
 import { TouchUp } from './TouchUp'
+import { useColors } from './useColors'
 import { usePhoto } from './usePhoto'
 
 interface Props {
@@ -44,6 +47,8 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   const touchUp = touching && photo.useCut && photo.step
   const [guide, setGuide] = useState(false)
   const type = findType(types, kind)
+  const { photo: colors = [] } = useColors({ photo: photo.url })
+  const names = pieceNames({ kind, details }, types, colors, items.filter((i) => i.id !== start.id).map((i) => i.name))
   const sizes = kind ? sizeRows(type, settings) : []
 
   function chooseKind(id: string) {
@@ -204,6 +209,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           Name
           <input maxLength={120} placeholder="For example, grey hoodie" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <NameIdeas names={names} value={name} onPick={setName} />
 
         {toBuy && (
           <>

@@ -3,15 +3,16 @@ import { expect, type Page, test } from '@playwright/test'
 const card = (page: Page, name: string) => page.locator('.card', { hasText: name })
 
 /** A red square on a see-through ground, like a cut-out shop picture. */
-const cutOutPicture = (page: Page) =>
-  page.evaluate(() => {
+const cutOutPicture = (page: Page, sleeves = false) =>
+  page.evaluate((sleeves) => {
     const c = document.createElement('canvas')
     c.width = c.height = 200
     const ctx = c.getContext('2d')!
     ctx.fillStyle = '#d8412f'
     ctx.fillRect(50, 50, 100, 60)
+    if (sleeves) ctx.fillRect(20, 50, 160, 25)
     return c.toDataURL('image/png').split(',')[1]!
-  })
+  }, sleeves)
 
 const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets' }
 async function choose(page: Page, type: string) {
@@ -1035,4 +1036,37 @@ test('sheets slide away, and nothing moves for people who asked for less motion'
   expect(await moving()).toBe(0)
   await button('Close').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('names are suggested from the photo and the details, and only used when tapped', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const names = page.getByRole('group', { name: 'Name suggestions' })
+  await button('Add piece').click()
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'tee.png', mimeType: 'image/png', buffer: Buffer.from(await cutOutPicture(page, true), 'base64') })
+  await button('Tops').click()
+  await button('T-shirt').click()
+  await expect(names.getByRole('button')).toHaveCount(1)
+  const plain = (await names.getByRole('button').textContent())!
+  expect(plain).toMatch(/^[A-Z][a-z]+ t-shirt$/)
+  await button('+ Brand').click()
+  await page.getByRole('textbox', { name: 'Brand' }).fill('Nike')
+  await expect(names.getByRole('button')).toHaveText([plain.replace('t-shirt', 'Nike t-shirt'), plain, 'Nike t-shirt'])
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('')
+
+  // They make way for a name of your own.
+  await page.getByLabel('Name', { exact: true }).fill('Lucky shirt')
+  await expect(names).toHaveCount(0)
+  await page.getByLabel('Name', { exact: true }).fill('')
+  await names.getByRole('button', { name: 'Nike t-shirt', exact: true }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Nike t-shirt')
+  await button('Add to wardrobe').click()
+  await expect(card(page, 'Nike t-shirt')).toBeVisible()
+
+  await add(page, 'Blue jeans', 'Pants')
+  await button('New fit').click()
+  await button('Shuffle').click()
+  await button('Save').click()
+  await names.getByRole('button', { name: 'Nike t-shirt and blue jeans' }).click()
+  await button('Save fit').click()
+  await expect(card(page, 'Nike t-shirt and blue jeans')).toBeVisible()
 })
