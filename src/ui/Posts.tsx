@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import type { Profile as Person } from '../data/store'
+import type { Someone } from '../data/social'
 import type { Outfit } from '../outfit'
 import { pictureOfFit, type Post, type PostPiece } from '../post'
 import { Arrange } from './Arrange'
@@ -19,12 +19,12 @@ export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Acti
   },
 })
 
-export function PostGrid({ posts, actions, onOpen }: { posts: Post[]; actions?: (p: Post) => Action[]; onOpen: (id: string) => void }) {
+export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note?: (p: Post) => string; actions?: (p: Post) => Action[]; onOpen: (id: string) => void }) {
   const tints = tintsFor(posts.map((p) => p.id))
   return (
     <div className="grid rows">
       {posts.map((p, n) => (
-        <Card key={p.id} name={p.name} actions={actions?.(p)} onOpen={() => onOpen(p.id)}>
+        <Card key={p.id} name={p.name} note={note?.(p)} actions={actions?.(p)} onOpen={() => onOpen(p.id)}>
           <span className="pic fit posted" style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
         </Card>
       ))}
@@ -32,12 +32,13 @@ export function PostGrid({ posts, actions, onOpen }: { posts: Post[]; actions?: 
   )
 }
 
-export function PostSheet({ post, actions, onClose }: { post: Post; actions?: Action[]; onClose: () => void }) {
+export function PostSheet({ post, actions, onClose, children }: { post: Post; actions?: Action[]; onClose: () => void; children?: ReactNode }) {
   return (
     <Sheet title={post.name} onClose={onClose} action={actions && <Menu actions={actions} />}>
       <div className="split">
         <ScanPost post={post} />
         <div className="stack">
+          {children}
           {post.caption && <p className="about">{post.caption}</p>}
           <p className="soft small">{new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Tap a piece to see what it is.</p>
         </div>
@@ -47,7 +48,7 @@ export function PostSheet({ post, actions, onClose }: { post: Post; actions?: Ac
 }
 
 /** Someone's profile as other people see it. Without posts, it is private to whoever is looking. */
-export function PersonView({ person, posts, onOpen, children }: { person: Person; posts?: Post[]; onOpen: (id: string) => void; children?: ReactNode }) {
+export function PersonView({ person, posts, onOpen, children }: { person: Pick<Someone, 'username' | 'name' | 'photoUrl'> & { about: string }; posts?: Post[]; onOpen: (id: string) => void; children?: ReactNode }) {
   return (
     <>
       <div className="person">
@@ -56,8 +57,8 @@ export function PersonView({ person, posts, onOpen, children }: { person: Person
           <h2>{person.name || person.username}</h2>
           <p className="soft">@{person.username}</p>
         </div>
-        {children}
         {posts && person.about && <p className="about">{person.about}</p>}
+        {children}
       </div>
       {!posts ? (
         <div className="center closed">
@@ -86,7 +87,7 @@ export function AsOthers({ data, onClose }: { data: WardrobeData; onClose: () =>
         <button aria-pressed={who === 'other'} onClick={() => setWho('other')}>Everyone else</button>
         <button aria-pressed={who === 'follower'} onClick={() => setWho('follower')}>A follower</button>
       </div>
-      <PersonView person={data.profile} posts={sees ? data.posts : undefined} onOpen={setOpenId} />
+      <PersonView person={{ ...data.profile, username: data.profile.username ?? '' }} posts={sees ? data.posts : undefined} onOpen={setOpenId} />
       <p className="soft small">Your wardrobe, measurements, lists and calendar are never shown to anyone.</p>
       {post && <PostSheet post={post} onClose={() => setOpenId(undefined)} />}
     </Sheet>
@@ -161,7 +162,7 @@ function SharePost({ data, fit, onClose, onDone }: { data: WardrobeData; fit: Ou
     setBusy(true)
     setProblem('')
     try {
-      await data.addPost({ id: crypto.randomUUID(), name: name.trim() || 'New fit', caption: caption.trim(), pieces: made!.pieces, created_at: new Date().toISOString() }, made!.picture)
+      await data.addPost({ id: crypto.randomUUID(), name: name.trim() || 'New fit', caption: caption.trim(), pieces: made!.pieces, outfit_id: fit.id, created_at: new Date().toISOString() }, made!.picture)
       onDone()
     } catch (err) {
       setProblem(messageOf(err))

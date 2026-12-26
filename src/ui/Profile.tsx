@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
+import type { Social } from '../data/social'
 import type { PhotoChange, Profile as Person } from '../data/store'
 import type { Outfit } from '../outfit'
 import { toUsername, USERNAME } from '../post'
@@ -6,6 +7,7 @@ import { squarePhoto } from '../photo'
 import { MEASURES, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
+import { LikedBy, SavedPosts } from './Friends'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Measurements } from './Measurements'
@@ -16,6 +18,9 @@ import { SizeGuide } from './SizeGuide'
 
 interface Props {
   data: WardrobeData
+  social: Social
+  /** Runs when the person followed or blocked someone here. */
+  onFollowChange: () => void
   onEditFit: (o: Outfit) => void
   look: string
   onSwitchLook: () => void
@@ -26,13 +31,13 @@ export function Avatar({ url }: { url?: string }) {
   return <span className="avatar">{url ? <img src={url} alt="" /> : <Icon name="person" />}</span>
 }
 
-export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props) {
+export function Profile({ data, social, onFollowChange, onEditFit, look, onSwitchLook, account }: Props) {
   const { profile, settings, types } = data
   const items = data.items ?? []
   const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
   const [fitId, setFitId] = useState<string>()
   const [postId, setPostId] = useState<string>()
-  const [picked, setTab] = useState<'posts' | 'fits' | 'favorites' | 'body'>()
+  const [picked, setTab] = useState<'posts' | 'fits' | 'favorites' | 'saved' | 'body'>()
   const tab = picked ?? (data.posts.length ? 'posts' : 'fits')
   const post = data.posts.find((p) => p.id === postId)
   const mine = data.outfits.filter((o) => !o.future)
@@ -65,6 +70,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
         <Chip on={tab === 'posts'} onClick={() => setTab('posts')}>Posts</Chip>
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites</Chip>
+        {profile.username && <Chip on={tab === 'saved'} onClick={() => setTab('saved')}>Saved</Chip>}
         <Chip on={tab === 'body'} onClick={() => setTab('body')}>Measurements</Chip>
       </div>
       {tab === 'posts' ? (
@@ -78,6 +84,8 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
             </div>
           )
         )
+      ) : tab === 'saved' ? (
+        <SavedPosts social={social} onFollowChange={onFollowChange} />
       ) : tab === 'body' ? (
         <section className="body">
           <p className="soft">{stats.length ? 'Only you can see these.' : 'Save your sizes and measurements here, so you have them with you in a shop. Only you can see them.'}</p>
@@ -98,10 +106,10 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
       )}
 
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
-      {post && <PostSheet post={post} actions={[deletePost(post, data, () => setPostId(undefined))]} onClose={() => setPostId(undefined)} />}
+      {post && <PostSheet post={post} actions={[deletePost(post, data, () => setPostId(undefined))]} onClose={() => setPostId(undefined)}><LikedBy postId={post.id} social={social} /></PostSheet>}
       {open === 'others' && <AsOthers data={data} onClose={close} />}
       {open === 'edit' && <EditProfile profile={profile} onSave={data.saveProfile} onClose={close} />}
-      {open === 'settings' && <SettingsSheet settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
+      {open === 'settings' && <SettingsSheet social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}
       {open === 'guide' && <SizeGuide settings={settings} onClose={close} />}
     </div>

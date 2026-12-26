@@ -2,7 +2,7 @@
 
 A personal wardrobe and outfit planner. It runs in the browser on phones and computers, and can be added to the home screen.
 
-**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe. Plan fits for days in a calendar, and try future fits with pieces you don't own yet. A profile keeps a picture, favorites and body measurements.
+**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe. Plan fits for days in a calendar, and try future fits with pieces you don't own yet. A profile keeps a picture, favorites and body measurements. Invited friends can sign in with Google, post fits, follow each other, and like and save posts.
 
 **Next:** a calendar with a fit for each day.
 

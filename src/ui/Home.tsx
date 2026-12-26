@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Social } from '../data/social'
 import type { Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { applyColors } from '../theme'
@@ -7,6 +8,7 @@ import { Icon } from './bits'
 import { BatchPage, useBatch } from './Batch'
 import { Builder } from './Builder'
 import { useWardrobe } from './data'
+import { Friends, useCircle } from './Friends'
 import { Future, type FutureTab } from './Future'
 import { Ideas } from './Ideas'
 import { Outfits, type OutfitsTab } from './Outfits'
@@ -16,13 +18,13 @@ import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post'
-const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post'
+const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'friends', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -56,7 +58,7 @@ function useOnline(back: () => Promise<unknown>) {
   return online
 }
 
-export function Home({ store, account }: { store: Store; account?: { email?: string; signOut: () => void } }) {
+export function Home({ store, social, account }: { store: Store; social: Social; account?: { email?: string; signOut: () => void } }) {
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [look, switchLook] = useLook()
@@ -73,6 +75,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const theme = data.items && (data.settings.theme ?? 'berry')
   useEffect(() => applyColors({ theme }), [theme])
   const batch = useBatch()
+  const friends = useCircle(social, !!data.profile.username)
   useEffect(() => {
     document.title = `${TITLES[view]} · My Wardrobe`
   }, [view])
@@ -151,6 +154,12 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       Ideas
     </button>
   )
+  const friendsButton = (
+    <button className="friends" aria-current={view === 'friends' ? 'page' : undefined} onClick={() => go('friends')}>
+      <span className="bell"><Icon name="people" />{friends.waiting && <i role="img" aria-label="Someone wants to follow you" />}</span>
+      Friends
+    </button>
+  )
   const accountButton = (
     <button className="account" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}>
       <Avatar url={data.profile.photoUrl} />
@@ -171,12 +180,14 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         </button>
         {tab('future', 'star', 'Future pieces', 'Future')}
         {tab('buy', 'bag', 'To buy')}
+        {friendsButton}
         {accountButton}
       </nav>
       <main>
         <div className="topbar">
           {todayButton}
           {ideasButton}
+          {friendsButton}
           {accountButton}
         </div>
         {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
@@ -204,12 +215,14 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           <Outfits data={data} tab={outfitsTab} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
+        ) : view === 'friends' ? (
+          <Friends data={data} social={social} friends={friends} />
         ) : view === 'future' ? (
           <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (
           <ToBuy data={data} />
         ) : view === 'profile' ? (
-          <Profile data={data} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
+          <Profile data={data} social={social} onFollowChange={() => void friends.reload()} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
         ) : view === 'photos' && data.items ? (
           <BatchPage batch={batch} data={data} onDone={() => go('wardrobe')} />
         ) : (

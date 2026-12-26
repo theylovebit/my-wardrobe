@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import type { Social } from '../data/social'
 import type { PhotoChange, Profile } from '../data/store'
 import { CUTS, REGIONS, type Settings } from '../sizes'
 import { THEMES } from '../theme'
-import { Chip, Icon, messageOf, Sheet } from './bits'
+import { Legal, Chip, Icon, messageOf, Sheet } from './bits'
+import { DeleteAccount, ShownSwitches } from './Friends'
 import { NewPassword } from './NewPassword'
 
 interface Props {
+  social: Social
   settings: Settings
   onSave: (s: Settings) => Promise<void>
   profile: Profile
@@ -16,7 +19,7 @@ interface Props {
   onClose: () => void
 }
 
-export function SettingsSheet({ settings, onSave, profile, onSaveProfile, look, onSwitchLook, account, onClose }: Props) {
+export function SettingsSheet({ social, settings, onSave, profile, onSaveProfile, look, onSwitchLook, account, onClose }: Props) {
   const [problem, setProblem] = useState('')
   const [password, setPassword] = useState<'closed' | 'open' | 'saved'>('closed')
   const save = (s: Settings) => {
@@ -38,6 +41,7 @@ export function SettingsSheet({ settings, onSave, profile, onSaveProfile, look, 
               ))}
             </div>
             <p className="soft small">{profile.open ? 'Everyone signed in to the app can see your posts and your description.' : 'Only followers you accept can see your posts and your description. Everyone signed in can find your name and picture.'} Your wardrobe, measurements and lists are never shown.</p>
+            <div className="later"><ShownSwitches social={social} /></div>
           </>
         ) : (
           <p className="soft small">Only you. To post fits and be found by friends, choose a username with the pencil on your profile.</p>
@@ -86,6 +90,8 @@ export function SettingsSheet({ settings, onSave, profile, onSaveProfile, look, 
             </div>
           )}
           {password === 'saved' && <p role="status">Your new password is saved.</p>}
+          <Legal />
+          <DeleteAccount social={social} onDone={account.signOut} />
         </section>
       )}
     </Sheet>

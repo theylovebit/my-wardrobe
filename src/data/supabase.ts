@@ -14,7 +14,21 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 const arrival = new URLSearchParams(location.hash.slice(1))
 /** The person came from the link in a "forgot password" email. */
 export const cameToReset = arrival.get('type') === 'recovery'
-export const linkFailed = arrival.has('error_code')
+// Google sends people back with the reason in the address, before or after the #.
+const refusal = arrival.get('error_description') ?? new URLSearchParams(location.search).get('error_description') ?? ''
+export const notInvited = /invite list|saving new user/i.test(refusal)
+export const linkFailed = arrival.has('error_code') && !notInvited
+if (notInvited) history.replaceState(null, '', location.pathname)
+
+/** Whether friends can sign in with Google, which is switched on in Supabase. */
+export async function googleIsOn(): Promise<boolean> {
+  if (!url || !key) return true
+  try {
+    return !!(await (await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })).json()).external?.google
+  } catch {
+    return false
+  }
+}
 
 // The name that Supabase would choose itself.
 const storageKey = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : ''

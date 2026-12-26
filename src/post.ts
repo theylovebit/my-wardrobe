@@ -21,6 +21,8 @@ export interface Post {
   photoUrl?: string
   pieces: PostPiece[]
   created_at: string
+  /** The fit it was made from. Only known while posting. */
+  outfit_id?: string
 }
 
 export const USERNAME = /^[a-z0-9_.]{3,20}$/

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LocalStore } from '../data/local'
+import { LocalSocial } from '../data/local-social'
+import { SupabaseSocial } from '../data/social'
 import { clearShelves } from '../data/shelf'
 import { cameToReset, storedUser, supabase, SupabaseStore } from '../data/supabase'
 import { Home } from './Home'
@@ -7,6 +9,7 @@ import { NewPassword } from './NewPassword'
 import { SignIn } from './SignIn'
 
 const local = supabase ? null : new LocalStore()
+const localSocial = new LocalSocial()
 
 export function App() {
   // Undefined until it is known. Someone who signed in before gets in at once, also without a connection.
@@ -28,6 +31,8 @@ export function App() {
   const userId = user?.id
   const store = useMemo(() => (supabase && userId ? new SupabaseStore(supabase, userId) : local), [userId])
 
+  const social = useMemo(() => (supabase && userId ? new SupabaseSocial(supabase, userId) : localSocial), [userId])
+
   if (user && resetting && known)
     return (
       <main className="signin">
@@ -36,6 +41,6 @@ export function App() {
         <NewPassword onDone={() => setResetting(false)} />
       </main>
     )
-  if (store && !resetting) return <Home key={userId ?? 'local'} store={store} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} />
+  if (store && !resetting) return <Home key={userId ?? 'local'} store={store} social={social} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} />
   return known ? <SignIn /> : <p className="center soft">Opening your wardrobe…</p>
 }

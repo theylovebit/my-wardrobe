@@ -1344,3 +1344,95 @@ test('post an arranged fit, see the profile as others do, and make it public', a
   await button('My fits').click()
   await expect(card(page, 'Sunday')).toBeVisible()
 })
+
+const DOT = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect x="60" y="40" width="180" height="300" fill="teal"/></svg>')}`
+const friend = (id: string, open: boolean, day: string) => ({
+  id, username: id, name: id[0]!.toUpperCase() + id.slice(1), open, about: `All about ${id}`,
+  posts: [{ id: `${id}-1`, name: `${id} fit`, caption: '', pieces: [], created_at: `${day}T10:00:00Z`, photoUrl: DOT }],
+})
+
+test('follow friends, answer a request, like, save and block', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate((w) => localStorage.setItem('friends', JSON.stringify(w)), { people: [friend('alex', true, '2026-12-20'), friend('robin', false, '2026-12-21'), friend('kim', true, '2026-12-22')], followers: { kim: false } })
+  await page.goto('/#friends')
+  await page.reload()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog').last()
+  const human = (name: string) => page.locator('.human', { hasText: name })
+  await button('Choose a username').click()
+  await page.getByRole('textbox', { name: 'Username' }).fill('sam')
+  await button('Save').click()
+
+  // A request shows as a dot everywhere until it is answered.
+  await expect(page.getByLabel('Someone wants to follow you').filter({ visible: true })).toHaveCount(1)
+  await button('Accept kim').click()
+  await expect(page.getByLabel('Someone wants to follow you')).toHaveCount(0)
+
+  const search = page.getByLabel('Find people')
+  await search.fill('nobody')
+  await expect(page.getByText('Nobody here is called “nobody”.')).toBeVisible()
+  await search.fill('alex')
+  await human('@alex').getByRole('button').click()
+  await expect(dialog.locator('.card', { hasText: 'alex fit' })).toBeVisible()
+  await button('Follow').click()
+  await expect(button('Following. Unfollow')).toBeVisible()
+  await button('Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // A private profile shows nothing before the request is accepted.
+  await search.fill('robin')
+  await human('@robin').getByRole('button').click()
+  await expect(dialog.getByText('This profile is private.')).toBeVisible()
+  await expect(dialog.getByText('All about robin')).toHaveCount(0)
+  await button('Ask to follow').click()
+  await expect(button('Asked. Take back')).toBeVisible()
+  await button('Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await search.fill('')
+
+  await expect(page.locator('.card')).toHaveCount(1)
+  await card(page, 'alex fit').getByRole('button').first().click()
+  await button('Like').click()
+  await expect(button('Liked')).toHaveAttribute('aria-pressed', 'true')
+  await button('Save').click()
+  await expect(button('Saved').last()).toHaveAttribute('aria-pressed', 'true')
+  await button('Close').click()
+  await button('People').click()
+  await expect(human('@robin')).toContainText('asked')
+  await menu(human('@kim'), 'Remove follower')
+  await button('Remove').click()
+  await expect(human('@kim')).toHaveCount(0)
+
+  await button('Profile').click()
+  await button('Saved').click()
+  await card(page, 'alex fit').getByRole('button').first().click()
+  await dialog.getByRole('button', { name: 'Alex @alex' }).click()
+  await menu(dialog, 'Block')
+  await button('Block').click()
+  await expect(page.locator('.card')).toHaveCount(0)
+  await button('Friends').click()
+  await button('People').click()
+  await expect(human('@alex')).toHaveCount(1)
+  await button('Unblock').click()
+  await expect(human('@alex')).toHaveCount(0)
+})
+
+test('keep the invite list', async ({ page }) => {
+  await page.goto('/#friends')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Invite friends').click()
+  await page.getByLabel('Google email of your friend').fill('Friend@Example.com')
+  await button('Add to list').click()
+  const row = page.locator('.human', { hasText: 'friend@example.com' })
+  await expect(row).toContainText('Not joined yet')
+  await menu(row, 'Take off the list')
+  await button('Take off').click()
+  await expect(row).toHaveCount(0)
+})
+
+test('read the privacy and terms pages without signing in', async ({ page }) => {
+  for (const [file, title] of [['privacy', 'Privacy'], ['terms', 'Terms']]) {
+    await page.goto(`${file}.html`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!)
+  }
+})

@@ -41,6 +41,12 @@ test('a private profile shows its card to everyone, and the rest only to accepte
   expect(await sees(BLOCKED)).toEqual([0, 0, 0, 0, 0])
 })
 
+test('only whoever blocked someone finds them in the list of blocked people', async () => {
+  const names = async (who: string) => (await as(who, 'select username from blocked_people()')).rows
+  expect(await names(ANA)).toEqual([{ username: 'blocked' }])
+  expect(await names(BLOCKED)).toEqual([])
+})
+
 test('a public profile shows its posts to everyone but blocked people', async () => {
   await setPublic(true)
   for (const user of [FOLLOWER, STRANGER, REMOVED]) expect(await sees(user)).toEqual([1, 1, 1, 1, 1])
@@ -106,4 +112,52 @@ test('without a login there is nothing to see', async () => {
   for (const t of ['people', 'bios', 'posts', 'follows', 'blocks']) await expect(as(null, `select * from ${t}`)).rejects.toThrow(/permission denied/)
   await expect(as(null, `select save_profile('x', '', null, 'someone', null, true)`)).rejects.toThrow(/permission denied/)
   expect((await as(null, 'select * from storage.objects')).rows).toHaveLength(0)
+})
+
+test('likes are seen by the author only, and only for posts one can see', async () => {
+  const like = (user: string, table = 'likes') => as(user, `insert into ${table} (post_id) values ('${POST}')`)
+  for (const table of ['likes', 'saves']) {
+    await like(FOLLOWER, table)
+    for (const user of [STRANGER, BLOCKED]) await expect(like(user, table)).rejects.toThrow(/row-level security/)
+    await expect(as(FOLLOWER, `insert into ${table} (user_id, post_id) values ('${ASKED}', '${POST}')`)).rejects.toThrow(/row-level security/)
+  }
+  await like(ASKED)
+  expect(await count(ANA, 'likes')).toBe(2)
+  expect(await count(FOLLOWER, 'likes')).toBe(1)
+  expect(await count(STRANGER, 'likes')).toBe(0)
+  expect((await as(ANA, `delete from likes where user_id = '${ASKED}'`)).affectedRows).toBe(0)
+  // Who saved a post is nobody's business, not even the author's.
+  expect(await count(ANA, 'saves')).toBe(0)
+})
+
+test('saved posts and favorites show to followers only, and only when switched on', async () => {
+  const fit = id(8)
+  await as(ANA, `select save_outfit('${fit}', 'Weekend', false, '{}')`)
+  await as(ANA, `update outfits set favorite = true where id = '${fit}'`)
+  await as(ANA, `update posts set outfit_id = '${fit}' where id = '${POST}'`)
+  await as(ANA, `insert into saves (post_id) values ('${POST}')`)
+  const shown = async (user: string) => [await count(user, `saves where user_id = '${ANA}'`), await count(user, `favorite_posts('${ANA}')`)]
+  expect(await shown(ANA)).toEqual([1, 1])
+  expect(await shown(FOLLOWER)).toEqual([0, 0])
+  await as(ANA, 'update people set show_saved = true, show_favorites = true')
+  expect(await shown(FOLLOWER)).toEqual([1, 1])
+  await setPublic(true)
+  for (const user of [REMOVED, BLOCKED]) expect(await shown(user)).toEqual([0, 0])
+  await setPublic(false)
+  await expect(as(FOLLOWER, `update posts set outfit_id = '${fit}' where user_id = '${FOLLOWER}'; insert into posts (name, photo, outfit_id) values ('x', '${FOLLOWER}/a.webp', '${fit}')`)).rejects.toThrow()
+  await as(ANA, `delete from outfits where id = '${fit}'`)
+  expect(await count(ANA, 'posts')).toBe(1)
+})
+
+test('someone’s saved posts do not open the way to a third person’s private posts', async () => {
+  const other = id(7)
+  await as(FOLLOWER, `insert into posts (id, name, photo) values ('${other}', 'Private', '${FOLLOWER}/p.webp')`)
+  await follow(ANA, FOLLOWER)
+  await as(FOLLOWER, 'update follows set accepted = true')
+  await as(ANA, `insert into saves (post_id) values ('${other}')`)
+  expect(await count(ANA, `saves where post_id = '${other}'`)).toBe(1)
+  // Asked follows Ana but not the author of what she saved.
+  expect(await count(ASKED, `follows where followed = '${ANA}' and accepted`)).toBe(1)
+  expect(await count(ASKED, `saves where user_id = '${ANA}'`)).toBe(1)
+  expect(await count(ASKED, `posts where id = '${other}'`)).toBe(0)
 })

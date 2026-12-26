@@ -23,6 +23,8 @@ const ICONS = {
   right: 'M20 4V9H15M19.4 9A8 8 0 1 0 20 13.5',
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
   pencil: 'M4 20L5 15.5 16.5 4 20 7.5 8.5 19ZM13.5 7L17 10.5',
+  people: 'M9 5a3.4 3.4 0 1 0 0 6.8A3.4 3.4 0 0 0 9 5M2.5 19.5Q3 14.5 9 14.5T15.5 19.5M15.5 5.4a3.4 3.4 0 0 1 0 6M18 14.9Q21.2 15.8 21.5 19.5',
+  mark: 'M6.5 4H17.5V20.5L12 16 6.5 20.5Z',
   lock: 'M6 11H18V20.5H6ZM8.5 11V8A3.5 3.5 0 0 1 15.5 8V11',
   globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12H20.5M12 3.5Q7.5 8 7.5 12T12 20.5Q16.5 16 16.5 12T12 3.5',
   close: 'M6 6L18 18M18 6L6 18',
@@ -67,6 +69,11 @@ interface SheetProps {
   onClose: () => void
   children: ReactNode
 }
+/** The pages that say how data is handled. They can be read without signing in. */
+export const Legal = () => (
+  <p className="soft small"><a href={`${import.meta.env.BASE_URL}privacy.html`}>Privacy</a> and <a href={`${import.meta.env.BASE_URL}terms.html`}>terms</a></p>
+)
+
 export function Sheet({ title, action, full, guard, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const leaving = useRef(false)
