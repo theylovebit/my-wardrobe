@@ -1,5 +1,6 @@
 import type { Outfit } from '../outfit'
 import { cleanCut, WHOLE } from '../photo'
+import { postOf } from '../post'
 import type { Item } from '../wardrobe'
 import type { WardrobeData } from './data'
 import type { Action } from './Menu'
@@ -11,7 +12,7 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
   { name: 'Arrange', run: () => onEdit({ ...o, arranging: true }) },
   { name: 'Edit', run: () => onEdit(o) },
   // Future pieces are only for the person themselves.
-  ...(o.future || !o.pieces.length ? [] : [{ name: 'Post', run: () => onEdit({ ...o, posting: true }) }]),
+  ...(o.future || !o.pieces.length ? [] : [{ name: postOf(data.posts, o.id) ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
   {
     name: 'Copy',
     run: async () => {

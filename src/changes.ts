@@ -1,6 +1,18 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 43,
+    date: '2026-12-26',
+    name: 'One post per fit, and sizes to tap',
+    changes: [
+      'A fit has one post now. When you change a posted fit or clean up one of its pieces, the post shows it too, and its likes and saves stay.',
+      '“Post again” brings that same post back to the top.',
+      'Your usual sizes are picked from a list instead of typed. Hat, belt and ring sizes are new.',
+      'When you add a piece, you see your usual size with the one before and the one after.',
+      'Measurements that can’t be right, such as −80, now say so next to the field.',
+    ],
+  },
+  {
     version: 42,
     date: '2026-12-26',
     name: 'Second pieces that match',

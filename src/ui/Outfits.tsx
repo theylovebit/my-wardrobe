@@ -9,6 +9,7 @@ import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
 import { fitActions } from './actions'
 import { FitGrid } from './Cards'
+import { postOf } from '../post'
 import type { WardrobeData } from './data'
 import { Menu } from './Menu'
 import { ScanFit } from './Scan'
@@ -102,7 +103,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
         {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
-        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />Post</button>}
+        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />{postOf(data.posts, outfit.id) ? 'Post again' : 'Post'}</button>}
         <button className="main" onClick={() => onEdit(outfit)}><Icon name="pencil" />Edit</button>
       </div>
       </div>

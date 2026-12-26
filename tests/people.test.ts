@@ -126,6 +126,11 @@ test('likes are seen by the author only, and only for posts one can see', async 
   expect(await count(FOLLOWER, 'likes')).toBe(1)
   expect(await count(STRANGER, 'likes')).toBe(0)
   expect((await as(ANA, `delete from likes where user_id = '${ASKED}'`)).affectedRows).toBe(0)
+  // Posting a fit again changes the same post: it gets the newest time, and its likes stay. Nobody else can do that.
+  const change = `update posts set caption = 'Again', created_at = 'now' where id = '${POST}' returning created_at > now() - interval '1 minute' as fresh`
+  expect((await as(FOLLOWER, change)).rows).toEqual([])
+  expect((await as(ANA, change)).rows).toEqual([{ fresh: true }])
+  expect(await count(ANA, 'likes')).toBe(2)
   // Who saved a post is nobody's business, not even the author's.
   expect(await count(ANA, 'saves')).toBe(0)
 })

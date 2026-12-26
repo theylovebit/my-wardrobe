@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
-import type { Post } from '../post'
+import { looksOther, newestFirst, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -74,9 +74,42 @@ export function useWardrobe(store: Store) {
     if (photo && !fits.some((o) => o.background?.photo === photo)) await store.dropPhoto(photo).catch(() => {})
   }
 
+  const types = useMemo(() => allTypes(custom, settings.cut === 'women'), [custom, settings.cut])
+  /** The newest version of everything a post is made from, for pictures that wait for each other. */
+  const now = useRef({ items: items ?? [], outfits, posts, types })
+  now.current = { items: items ?? [], outfits, posts, types }
+  const queue = useRef(Promise.resolve())
+  /** Fits whose post could not be updated, so that saving again tries once more. */
+  const behind = useRef(new Set<string>())
+  const putPost = (post: Post) => {
+    now.current.posts = newestFirst(upsert(now.current.posts, post))
+    setPosts(now.current.posts)
+  }
+
+  /** Makes the pictures of these posted fits again, one after the other. A post keeps a name of its own, but follows the fit if both had the same old name. */
+  async function refreshPosts(fits: string[], oldName?: string) {
+    for (const id of fits.filter((f) => postOf(now.current.posts, f))) {
+      behind.current.add(id)
+      const work = queue.current.then(async () => {
+        const { items, outfits, posts, types } = now.current
+        const fit = outfits.find((o) => o.id === id)
+        const post = postOf(posts, id)
+        if (fit && post && items.some((i) => fit.pieces.includes(i.id))) {
+          const { picture, pieces } = await pictureOfFit(fit, items, types, (path) => store.openPhoto(path))
+          putPost(await store.updatePost({ ...post, name: post.name === oldName ? fit.name : post.name, pieces }, picture, false))
+        }
+        behind.current.delete(id)
+      })
+      queue.current = work.catch(() => {})
+      await work.catch((e) => {
+        throw new Error(`Your change is saved, but the post of this fit still shows the old one. Save again to retry. ${messageOf(e)}`)
+      })
+    }
+  }
+
   return {
     items,
-    types: useMemo(() => allTypes(custom, settings.cut === 'women'), [custom, settings.cut]),
+    types,
     outfits,
     settings,
     plans,
@@ -90,7 +123,10 @@ export function useWardrobe(store: Store) {
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
     async saveItem(item: Item, photo?: NewPhoto) {
       const saved = await store.saveItem(item, photo)
+      const other = looksOther(now.current.items.find((i) => i.id === saved.id), saved)
+      now.current.items = upsert(now.current.items, saved)
       setItems((all = []) => upsert(all, saved))
+      await refreshPosts(now.current.outfits.filter((o) => o.pieces.includes(saved.id) && (other || behind.current.has(o.id))).map((o) => o.id))
       return saved
     },
     async removeItem(item: Item) {
@@ -124,9 +160,18 @@ export function useWardrobe(store: Store) {
       await store.removeIdea(idea)
       setIdeas((all) => all.filter((i) => i.id !== idea.id))
     },
-    async addPost(post: Omit<Post, 'photo'>, picture: Blob) {
-      const saved = await store.addPost(post, picture)
-      setPosts((all) => [saved, ...all])
+    /** Posts a fit, or brings its post up to date and back to the top. How it was arranged for that stays with the fit, because later changes to the fit show on the post. */
+    async postFit(fit: Outfit, words: { name: string; caption: string }, made: { picture: Blob; pieces: PostPiece[] }) {
+      const old = now.current.outfits.find((o) => o.id === fit.id)
+      if (old && JSON.stringify(old.layout ?? null) !== JSON.stringify(fit.layout ?? null)) {
+        const arranged = { ...old, layout: fit.layout ?? null }
+        await store.saveOutfit(arranged)
+        now.current.outfits = upsert(now.current.outfits, arranged)
+        setOutfits((all) => upsert(all, arranged))
+      }
+      const post = postOf(now.current.posts, fit.id)
+      if (post) putPost(await store.updatePost({ ...post, ...words, pieces: made.pieces }, made.picture, true))
+      else putPost(await store.addPost({ id: crypto.randomUUID(), ...words, pieces: made.pieces, outfit_id: fit.id, created_at: new Date().toISOString() }, made.picture))
     },
     async removePost(post: Post) {
       await store.removePost(post)
@@ -138,10 +183,13 @@ export function useWardrobe(store: Store) {
     },
     async saveOutfit(outfit: Outfit) {
       await store.saveOutfit(outfit)
-      const old = outfits.find((o) => o.id === outfit.id)?.background?.photo
-      const next = upsert(outfits, outfit)
+      const old = now.current.outfits.find((o) => o.id === outfit.id)
+      const next = upsert(now.current.outfits, outfit)
+      now.current.outfits = next
       setOutfits((all) => upsert(all, outfit))
-      await dropUnused(old, next)
+      await dropUnused(old?.background?.photo, next)
+      const look = (o?: Outfit) => o && JSON.stringify([o.name, o.pieces, o.layout ?? null, o.background && { ...o.background, photoUrl: undefined }])
+      if (look(old) !== look(outfit) || behind.current.has(outfit.id)) await refreshPosts([outfit.id], old?.name)
     },
     async removeOutfit(id: string) {
       await store.removeOutfit(id)

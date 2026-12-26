@@ -6,6 +6,7 @@ import { withoutLink } from '../background'
 import { blankItem, findType, type Item, type Slot } from '../wardrobe'
 import { byLayering, hasMatch, partnerOf } from '../layering'
 import { fitNames } from '../names'
+import { postOf } from '../post'
 import { Arrange } from './Arrange'
 import { backOf } from './Cards'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
@@ -294,6 +295,7 @@ function NameSheet({ first, data, fit, onClose, onSave, children }: { first: str
         </label>
         <NameIdeas names={names} value={name} onPick={setName} />
         {children}
+        {postOf(data.posts, fit.id) && <p className="soft small">This fit is posted, so the post changes too.</p>}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">
           <button type="button" className="quiet" onClick={onClose}>Keep editing</button>

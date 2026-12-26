@@ -1,7 +1,7 @@
 import { type Plans, withoutOutfit } from '../calendar'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
-import type { Post } from '../post'
+import { newestFirst, type Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -92,6 +92,13 @@ export class LocalStore implements Store {
   async addPost(post: Omit<Post, 'photo'>, picture: Blob) {
     const row: Post = { ...post, photo: await this.keep(picture) }
     localStorage.setItem('posts', JSON.stringify([row, ...this.posts]))
+    return this.withPicture(row)
+  }
+
+  async updatePost({ photoUrl: _url, ...post }: Post, picture: Blob, toTop: boolean) {
+    const row: Post = { ...post, photo: await this.keep(picture), ...(toTop && { created_at: new Date().toISOString() }) }
+    localStorage.setItem('posts', JSON.stringify(newestFirst(this.posts.map((p) => (p.id === post.id ? row : p)))))
+    await this.discard([post.photo])
     return this.withPicture(row)
   }
 

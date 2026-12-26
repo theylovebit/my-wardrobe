@@ -163,6 +163,7 @@ const TELLS: Partial<Record<ClothingType['slot'], { usual: string; girth: Girth 
   bottom: { usual: 'usualBottom', girth: 'waist' },
   shoes: { usual: 'usualShoe', girth: 'waist' },
 }
+const usualFor = (type: ClothingType) => ({ ring: 'usualRing', belt: 'usualBelt' })[type.id] ?? (type.slot === 'head' ? 'usualHat' : TELLS[type.slot]?.usual)
 
 /** The sizes that a measured body most likely needs. Between two sizes, it gives both. */
 function measured(type: ClothingType, { region, cut: own, body = {} }: Settings): string[] {
@@ -199,23 +200,71 @@ function measured(type: ClothingType, { region, cut: own, body = {} }: Settings)
   return out
 }
 
+/** Rows that hold one scale, such as whole and half shoe sizes, or all waists. */
+interface Scale {
+  title: string
+  options: Option[]
+  half?: 'W' | 'L'
+  extra: boolean
+}
+const numberIn = (o: Option) => Number.parseFloat(o.value.replace(/^\D+/, ''))
+function scalesOf(rows: SizeRow[], type: ClothingType): Scale[] {
+  const scales = new Map<string, Scale>()
+  for (const r of rows) {
+    const key = r.half ?? (type.slot === 'shoes' ? 'shoes' : r.title)
+    const s = scales.get(key)
+    scales.set(key, { title: s?.title ?? r.title, half: r.half, extra: (s?.extra ?? true) && !!r.extra, options: [...(s?.options ?? []), ...r.options] })
+  }
+  for (const [key, s] of scales) if (s.half || key === 'shoes') s.options.sort((a, b) => numberIn(a) - numberIn(b))
+  return [...scales.values()]
+}
+
+/** These sizes with the one before and the one after, because brands differ. Shoes come in halves, so there it is a whole size each way. */
+function withNeighbors({ options }: Scale, values: string[], type: ClothingType): Option[] {
+  const line = options.filter((o) => o.value !== 'One size')
+  const at = values.map((v) => line.findIndex((o) => o.value === v)).filter((n) => n >= 0)
+  if (type.slot === 'shoes') return line.filter((o) => at.some((n) => Math.abs(numberIn(o) - numberIn(line[n]!)) <= 1))
+  return at.length ? line.filter((_, k) => at.some((n) => Math.abs(k - n) <= 1)) : options.filter((o) => values.includes(o.value))
+}
+
+/** A shoe or dress size like "EU 43" in the numbers of the region that is chosen now. */
+function inRegion(size: string, type: ClothingType, { region, cut }: Settings): string {
+  const [, from, number] = /^(EU|UK|US) (\S+)$/.exec(size) ?? []
+  const chart = type.slot === 'shoes' ? SHOE_ROWS[cut ?? 'men'] : type.slot === 'full' ? DRESS_ROWS : []
+  const row = from && from !== region && chart.find((r) => r[from as Region] === number)
+  return row ? `${region} ${row[region]}` : size
+}
+
+/** What someone usually wears, written like the tags of this type. */
+function wornSizes(text: string | undefined, type: ClothingType, settings: Settings): string[] {
+  const { region } = settings
+  const usual = inRegion(tidySize(text ?? ''), type, settings)
+  return halves(usual).length ? halves(usual) : usual ? [usual, `${region} ${usual}`] : []
+}
+
 /** The sizes to choose from, with the ones that likely fit this person first and all others behind "Other". */
 export function sizesFor(type: ClothingType, settings: Settings): SizeRow[] {
   const rows = sizeRows(type, settings)
-  const usual = tidySize(settings.body?.[TELLS[type.slot]?.usual ?? ''] ?? '')
-  const worn = halves(usual).length ? halves(usual) : usual ? [usual, `${settings.region} ${usual}`] : []
-  const pick = (values: string[]) => rows.map((r) => r.options.filter((o) => values.includes(o.value)))
-  let fits = pick(worn)
-  const known = fits.some((o) => o.length)
+  const scales = scalesOf(rows, type)
+  const worn = wornSizes(settings.body?.[usualFor(type) ?? ''], type, settings)
+  const guess = measured(type, settings)
+  const pick = (s: Scale, values: string[]) => s.options.filter((o) => values.includes(o.value))
+  const usual = scales.map((s) => (pick(s, worn).length ? withNeighbors(s, worn, type) : []))
+  const known = usual.some((o) => o.length)
   // Someone who knows their letter still needs the inches on a pair of jeans.
-  if (!known || !fits.some((o, n) => o.length && !rows[n]!.extra)) fits = pick([...worn, ...measured(type, settings)])
-  const hits = rows.flatMap((r, n) => (fits[n]!.length ? [{ row: r, options: fits[n]! }] : []))
+  const enough = known && usual.some((o, n) => o.length && !scales[n]!.extra)
+  const hits = scales.flatMap((scale, n) => {
+    const likely = pick(scale, guess)
+    // Between two sizes, both are there already.
+    const options = usual[n]!.length || enough ? usual[n]! : likely.length === 1 ? withNeighbors(scale, guess, type) : likely
+    return options.length ? [{ scale, options }] : []
+  })
   if (!hits.length) return rows
-  const main = hits.some((h) => !h.row.extra) ? hits.filter((h) => !h.row.extra || h.options.some((o) => worn.includes(o.value))) : hits
+  const main = hits.some((h) => !h.scale.extra) ? hits.filter((h) => !h.scale.extra || h.options.some((o) => worn.includes(o.value))) : hits
   return [
-    ...main.map((h, n): SizeRow => ({ title: h.row.half ? (h.row.half === 'W' ? 'Your waist' : 'Your length') : n ? h.row.title : known ? 'The size you usually wear' : 'Likely your size', options: h.options, half: h.row.half })),
+    ...main.map((h, n): SizeRow => ({ title: h.scale.half ? (h.scale.half === 'W' ? 'Your waist' : 'Your length') : n ? h.scale.title : known ? 'Your usual size, and the ones next to it' : 'Likely your size', options: h.options, half: h.scale.half })),
     // Half of a size, such as W32, still needs the other half.
-    ...rows.map((r) => ({ ...r, options: r.options.filter((o) => !main.some((h) => h.options.includes(o))), extra: r.extra || !(r.half && main.some((h) => h.row.half) && !main.some((h) => h.row.half === r.half)) })),
+    ...rows.map((r) => ({ ...r, options: r.options.filter((o) => !main.some((h) => h.options.includes(o))), extra: r.extra || !(r.half && main.some((h) => h.scale.half) && !main.some((h) => h.scale.half === r.half)) })),
   ]
 }
 
@@ -274,22 +323,34 @@ export function letterFor(cut: Cut, girth: Girth, cm: number): string | undefine
   return LETTERS[i]
 }
 
-export const MEASURES: { id: string; name: string; how: string }[] = [
-  { id: 'height', name: 'Height', how: 'Without shoes, standing against a wall' },
-  { id: 'chest', name: 'Chest', how: 'Around the fullest part' },
-  { id: 'waist', name: 'Waist', how: 'Around the narrowest part' },
-  { id: 'hips', name: 'Hips', how: 'Around the fullest part' },
-  { id: 'arm', name: 'Arm length', how: 'From the shoulder to the wrist' },
-  { id: 'leg', name: 'Inside leg', how: 'From the crotch to the ankle' },
-  { id: 'neck', name: 'Neck', how: 'Around the neck, for shirt collars' },
-  { id: 'foot', name: 'Foot length', how: 'From the heel to the longest toe' },
+/** What can be measured, in cm, with the smallest and largest number that a body can have. */
+export const MEASURES: { id: string; name: string; how: string; from: number; to: number }[] = [
+  { id: 'height', name: 'Height', how: 'Without shoes, standing against a wall', from: 50, to: 260 },
+  { id: 'chest', name: 'Chest', how: 'Around the fullest part', from: 40, to: 220 },
+  { id: 'waist', name: 'Waist', how: 'Around the narrowest part', from: 35, to: 220 },
+  { id: 'hips', name: 'Hips', how: 'Around the fullest part', from: 40, to: 220 },
+  { id: 'arm', name: 'Arm length', how: 'From the shoulder to the wrist', from: 20, to: 100 },
+  { id: 'leg', name: 'Inside leg', how: 'From the crotch to the ankle', from: 20, to: 120 },
+  { id: 'neck', name: 'Neck', how: 'Around the neck, for shirt collars', from: 20, to: 70 },
+  { id: 'foot', name: 'Foot length', how: 'From the heel to the longest toe', from: 10, to: 40 },
 ]
-export const USUAL: { id: string; name: string; example: string }[] = [
-  { id: 'usualTop', name: 'Tops and jackets', example: 'M' },
-  { id: 'usualDress', name: 'Dresses', example: 'EU 38' },
-  { id: 'usualBottom', name: 'Bottoms', example: 'W32 L32' },
-  { id: 'usualShoe', name: 'Shoes', example: 'EU 43' },
+
+/** The sizes a person usually wears. Each is picked from the sizes of a typical piece. */
+export const USUAL: { id: string; name: string; type: ClothingType; more?: boolean }[] = [
+  { id: 'usualTop', name: 'Tops and jackets', type: { id: 'pullover', name: '', slot: 'base' } },
+  { id: 'usualDress', name: 'Dresses', type: { id: 'dress', name: '', slot: 'full' } },
+  { id: 'usualBottom', name: 'Bottoms', type: { id: 'pants', name: '', slot: 'bottom' } },
+  { id: 'usualShoe', name: 'Shoes', type: { id: 'sneakers', name: '', slot: 'shoes' } },
+  { id: 'usualHat', name: 'Hats', type: { id: 'cap', name: '', slot: 'head' }, more: true },
+  { id: 'usualBelt', name: 'Belts', type: { id: 'belt', name: '', slot: 'accessories' }, more: true },
+  { id: 'usualRing', name: 'Rings', type: { id: 'ring', name: '', slot: 'accessories' }, more: true },
 ]
+/** A usual size as one of the tags to pick from. Sizes used to be typed, and what is not on any tag gives nothing. */
+export function usualSize(text: string | undefined, type: ClothingType, settings: Settings): string {
+  const rows = sizeRows(type, settings)
+  const size = inRegion(tidySize(text ?? ''), type, settings)
+  return [size, `${settings.region} ${size}`].find((v) => size && covers(rows, v)) ?? ''
+}
 
 /** Reads "84,5" and "84.5 cm" as 84.5. Gives nothing for what cannot be a length in cm. */
 export function readCm(text: string): number | undefined {

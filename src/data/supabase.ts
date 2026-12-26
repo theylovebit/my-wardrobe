@@ -49,7 +49,7 @@ const BUCKET = 'clothes'
 const SHARED = 'shared'
 const LINK_SECONDS = 60 * 60 * 24
 const COLUMNS = 'id, name, kind, owned, details, photo, source, to_buy, favorite, bought'
-const POST = 'id, name, caption, photo, pieces, created_at'
+const POST = 'id, name, caption, photo, pieces, created_at, outfit_id'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {
@@ -229,6 +229,19 @@ export class SupabaseStore implements Store {
       await this.discard([photo], SHARED)
       throw error
     }
+    return (await this.withLinks([data as Post], SHARED))[0]!
+  }
+
+  async updatePost({ id, name, caption, pieces, photo: before }: Post, picture: Blob, toTop: boolean) {
+    const photo = await this.upload(picture, SHARED)
+    await this.shelf.keepPhoto(photo, picture)
+    // The database fills in its own time for "now".
+    const { data, error } = await this.db.from('posts').update({ name, caption, pieces, photo, ...(toTop && { created_at: 'now' }) }).eq('id', id).select(POST).single()
+    if (error) {
+      await this.discard([photo], SHARED)
+      throw error
+    }
+    await this.discard([before], SHARED)
     return (await this.withLinks([data as Post], SHARED))[0]!
   }
 

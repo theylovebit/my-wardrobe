@@ -372,6 +372,8 @@ table { width: 100%; border-collapse: collapse; text-align: center; }
 th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .mine { background: var(--tile); font-weight: 600; }
 .measure { grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: 12px; font-size: 16px; }
+.measure .problem { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+.measure [aria-invalid='true'] { border-color: var(--go); }
 .measure small { display: block; font-weight: 400; font-size: 13px; }
 
 .calendar { display: grid; gap: 22px; margin-top: 16px; }

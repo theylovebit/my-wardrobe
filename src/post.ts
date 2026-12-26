@@ -12,7 +12,7 @@ export interface PostPiece extends Omit<Arranged, 'id'> {
   color?: string
   brand?: string
 }
-/** A fit as it was when it was posted. It has its own picture, so later changes to the fit do not show. */
+/** A fit that others can see. There is one for each fit, and its picture is made again when the fit changes. */
 export interface Post {
   id: string
   name: string
@@ -22,9 +22,16 @@ export interface Post {
   photoUrl?: string
   pieces: PostPiece[]
   created_at: string
-  /** The fit it was made from. Only known while posting. */
+  /** The fit it was made from. Only its owner gets to know this, and it is empty once the fit is deleted. */
   outfit_id?: string
 }
+
+export const newestFirst = (posts: Post[]) => [...posts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+/** The post of a fit. Some fits have older ones too, from when each press on Post made a new one. */
+export const postOf = (posts: Post[], outfitId: string) => newestFirst(posts).find((p) => p.outfit_id === outfitId)
+
+/** Whether others would see a difference between two versions of a piece. */
+export const looksOther = (a: Item | undefined, b: Item) => !a || a.photo !== b.photo || a.kind !== b.kind || a.details.Color !== b.details.Color || a.details.Brand !== b.details.Brand
 
 /** Whether the picture has its own background. Only these are JPEGs, because the others are see-through. */
 export const hasBackground = (post: Post) => post.photo.endsWith('.jpg')
