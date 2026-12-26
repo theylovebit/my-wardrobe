@@ -1,13 +1,13 @@
-import { type FormEvent, type MouseEvent, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import type { NewPhoto } from '../data/store'
 import { sizeRows, usesCut } from '../sizes'
 import { MOST } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
-import { Brush } from './Brush'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { SizeGuide } from './SizeGuide'
 import { Tags } from './Tags'
+import { TouchUp } from './TouchUp'
 import { usePhoto } from './usePhoto'
 
 interface Props {
@@ -39,10 +39,8 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   const [busy, setBusy] = useState(false)
 
   const photo = usePhoto(start, data.openPhoto)
-  const [tool, setTool] = useState<'patch' | 'back' | 'rub'>()
-  const [size, setSize] = useState(8)
-  const erasing = tool === 'patch' && photo.canErase
-  const brush = tool && tool !== 'patch' && photo.canBrush && photo.original && photo.cut ? { original: photo.original, cut: photo.cut, mode: tool } : undefined
+  const [touching, setTouching] = useState(false)
+  const touchUp = touching && photo.useCut && photo.step
   const [guide, setGuide] = useState(false)
   const type = findType(types, kind)
   const sizes = kind ? sizeRows(type, settings) : []
@@ -59,17 +57,6 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
     setPart(p)
     setKind('')
     setNewType(undefined)
-  }
-
-  /** Finds the tapped point in the picture, which is centered in its box. */
-  function erase(e: MouseEvent<HTMLElement>) {
-    const img = e.currentTarget.querySelector('img')
-    if (!erasing || !img) return
-    const box = img.getBoundingClientRect()
-    const k = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight)
-    const x = 0.5 + (e.clientX - box.left - box.width / 2) / (img.naturalWidth * k)
-    const y = 0.5 + (e.clientY - box.top - box.height / 2) / (img.naturalHeight * k)
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) photo.erase(x, y)
   }
 
   const setAmount = (amount: number) => setToBuy((b) => b && { ...b, amount, got: Math.min(b.got, amount) })
@@ -132,35 +119,24 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   return (
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={save}>
-        <div className={brush ? 'big brushing' : erasing ? 'big erasing' : 'big'} aria-busy={!!photo.status} onClick={erase}>
-          {brush ? <Brush {...brush} size={size / 100} onStroke={photo.brushed} /> : photo.url || kind ? <Picture url={photo.url} type={type} color={details.Color} /> : <p className="soft">Add a photo, or choose what it is first</p>}
-        </div>
+        {touchUp ? (
+          <TouchUp base={touchUp.base} cut={touchUp} busy={!!photo.status} turned={photo.degrees} onTurn={photo.turnTo} onUndo={photo.canUndo ? photo.undo : undefined} onStroke={photo.brushed} onPatch={photo.erase} />
+        ) : (
+          <div className="big" aria-busy={!!photo.status}>
+            {photo.url || kind ? <Picture url={photo.url} type={type} color={details.Color} /> : <p className="soft">Add a photo, or choose what it is first</p>}
+          </div>
+        )}
+        {touchUp && !photo.keptOriginal && <p className="soft small">The original of this photo wasn’t kept, so only what you rub out now can come back. Choose the photo again to bring back more.</p>}
         {photo.status && <p className="soft small" role="status">{photo.status}</p>}
-        {erasing && <p className="soft small">Tap a leftover patch of background to erase it.</p>}
         {photo.problem && <p className="problem" role="alert">{photo.problem}</p>}
-        {(photo.hasBoth || photo.canErase || photo.canUndo) && (
+        {(photo.hasBoth || photo.canTouchUp || photo.canUndo) && (
           <div className="wrap">
             {photo.hasBoth && <Chip on={photo.useCut} onClick={() => photo.setUseCut(true)}>Cut out</Chip>}
             {photo.hasBoth && <Chip on={!photo.useCut} onClick={() => photo.setUseCut(false)}>Original photo</Chip>}
-            {photo.canErase && <Chip on={erasing} onClick={() => setTool(erasing ? undefined : 'patch')}>Erase leftovers</Chip>}
-            {photo.canBrush && <Chip on={!!brush} onClick={() => { setTool(brush ? undefined : 'back'); photo.startBrush() }}>Brush</Chip>}
-            {photo.canUndo && <Chip onClick={photo.undo}>Undo</Chip>}
+            {photo.canTouchUp && <Chip on={!!touchUp} onClick={() => { setTouching(!touchUp); if (!touchUp) photo.startTouchUp() }}>Touch up</Chip>}
+            {photo.canUndo && !touchUp && <Chip onClick={photo.undo}>Undo</Chip>}
           </div>
         )}
-        {brush && (
-          <div className="box">
-            <div className="switch" role="group" aria-label="What the brush does">
-              <button type="button" aria-pressed={tool === 'back'} onClick={() => setTool('back')}>Bring back</button>
-              <button type="button" aria-pressed={tool === 'rub'} onClick={() => setTool('rub')}>Rub out</button>
-            </div>
-            <label>
-              Brush size
-              <input type="range" min={2} max={20} value={size} onChange={(e) => setSize(Number(e.target.value))} />
-            </label>
-            <p className="soft small">{tool === 'back' ? 'Paint over the faint parts that belong to your piece.' : 'Paint over what doesn’t belong to your piece.'}</p>
-          </div>
-        )}
-        {tool === 'patch' && !photo.canBrush && !photo.status && <p className="soft small">To bring lost parts back, choose the photo again. The original of this one wasn’t kept.</p>}
         <label className="file">
           {photo.url ? 'Choose another photo' : 'Take or upload a photo'}
           <input

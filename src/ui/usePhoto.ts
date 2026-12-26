@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NewPhoto } from '../data/store'
-import { type Cut, cutOut, eraseAt, shrink, WHOLE } from '../photo'
+import { type Cut, cutOut, eraseAt, shrink, turn, WHOLE } from '../photo'
 import type { Item } from '../wardrobe'
 
 export function useBlobUrl(blob?: Blob) {
@@ -14,18 +14,27 @@ export function useBlobUrl(blob?: Blob) {
   return url
 }
 
+/** The cut out picture after one step of touching it up. */
+interface Step extends Cut {
+  /** The whole photo it lies in, turned the same way. */
+  base: Blob
+  /** Where that photo is stored already, if it is. */
+  path?: string
+  /** Set if this step turned the picture, together with the step that it started from. */
+  turned?: { degrees: number; from: Step }
+}
 interface State {
   /** The photo as taken. */
   original?: Blob
-  /** Where the original is stored already, if it is. */
-  path?: string
-  /** The cut out picture after each step, so that every step can be undone. */
-  cuts: Cut[]
+  /** Every step can be undone. */
+  steps: Step[]
   useCut: boolean
+  /** How far the picture should be turned. Following it takes a moment. */
+  degrees: number
   status: string
   problem: string
 }
-const EMPTY: State = { cuts: [], useCut: true, status: '', problem: '' }
+const EMPTY: State = { steps: [], useCut: true, degrees: 0, status: '', problem: '' }
 
 /** The photo in the form: picking one, cutting it out, and touching it up. All of it runs beside the form, which stays usable. */
 export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
@@ -35,19 +44,23 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
   const change = (part: Partial<State>) => setState((now.current = { ...now.current, ...part }))
   const latest = useRef(0)
   const work = useRef<Promise<unknown>>(Promise.resolve())
-  /** Whether the first cut is the saved picture itself. */
+  /** Whether the first step is the saved picture itself. */
   const fromSaved = useRef(false)
+  const turning = useRef(false)
 
-  const { original, cuts, useCut, status, problem } = state
-  const cut = cuts.at(-1)
-  const url = useBlobUrl(useCut && cut ? cut.picture : original)
-  const isSaved = !original && !cut && !!saved.photoUrl
+  const { original, steps, useCut, status, problem } = state
+  const step = steps.at(-1)
+  // Without the original, a saved picture is all there is.
+  const hasOriginal = !!original
+  const url = useBlobUrl(useCut && step ? step.picture : hasOriginal ? (step?.base ?? original) : undefined)
+  const isSaved = !original && !step && !!saved.photoUrl
+  const add = (next: Step) => change({ problem: '', steps: [...now.current.steps, next], degrees: next.turned?.degrees ?? 0 })
 
   async function prepare(file: File) {
     const turn = ++latest.current
     const mine = (part: Partial<State>) => turn === latest.current && change(part)
     fromSaved.current = false
-    change({ ...EMPTY, original: undefined, path: undefined, status: 'Getting the photo ready…' })
+    change({ ...EMPTY, original: undefined, status: 'Getting the photo ready…' })
     try {
       const small = await shrink(file)
       mine({ original: small, status: 'Cutting out the background. You can fill in the rest meanwhile.' })
@@ -55,7 +68,7 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
         const first = await cutOut(file, small, (share) =>
           mine({ status: share < 1 ? `Getting the background remover, first time only: ${Math.round(share * 100)}%. You can fill in the rest meanwhile.` : 'Cutting out the background…' }),
         )
-        mine({ cuts: [first] })
+        mine({ steps: [{ ...first, base: small }] })
       } catch (err) {
         console.error(err)
         mine({ problem: 'The background could not be removed, so the photo stays as it is. You can still save it.' })
@@ -71,61 +84,99 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
     const { photo: path, ...box } = saved.source ?? { photo: undefined, ...WHOLE }
     const [picture, whole] = await Promise.all([fetch(saved.photoUrl!).then((r) => r.blob()), path ? open(path) : undefined])
     fromSaved.current = true
-    change({ original: whole, path, cuts: [{ picture, box }] })
+    change({ original: whole, steps: [{ picture, box, base: whole ?? picture, path }] })
   }
 
-  async function touchUp(name: string, failed: string, job: () => Promise<void>) {
+  /** Runs one job after the other. */
+  function queue(name: string, failed: string, job: () => Promise<void>) {
     change({ problem: '', status: name })
-    try {
-      if (isSaved) await openSaved()
-      await job()
-    } catch {
-      change({ problem: failed })
-    }
-    change({ status: '' })
+    work.current = work.current
+      .then(job)
+      .catch((e) => {
+        console.error(e)
+        change({ problem: failed })
+      })
+      .then(() => change({ status: '' }))
   }
 
   return {
     url: url ?? saved.photoUrl,
-    original,
-    cut,
+    step,
     status,
     problem,
-    hasBoth: !!(original && cut),
+    hasBoth: !!(original && step),
     useCut,
     setUseCut: (on: boolean) => change({ useCut: on }),
-    /** Leftovers can be erased from a cut out photo, also from one that was saved before. */
-    canErase: !status && (isSaved || (!!cut && useCut)),
-    /** The brush needs the photo as it was taken. */
-    canBrush: !status && (isSaved ? !!saved.source : !!(original && cut && useCut)),
-    canUndo: cuts.length > 1,
+    canTouchUp: !status.startsWith('Cutting') && !status.startsWith('Getting') && (isSaved || !!(original || step)),
+    /** Whether lost parts can come back from the photo as it was taken. */
+    keptOriginal: isSaved ? !!saved.source : hasOriginal,
+    canUndo: steps.length > 1,
     pick: (file: File) => void (work.current = prepare(file)),
-    undo: () => change({ cuts: cuts.slice(0, -1) }),
-    /** Gets everything the brush needs. */
-    startBrush: () => isSaved && (work.current = touchUp('Getting the original photo…', 'The original photo could not be opened. Try again.', async () => {})),
+    undo() {
+      const rest = now.current.steps.slice(0, -1)
+      change({ steps: rest, degrees: rest.at(-1)?.turned?.degrees ?? 0 })
+    },
+    /** Gets everything that touching up needs. */
+    startTouchUp() {
+      change({ useCut: true })
+      if (isSaved) queue('Getting the photo…', 'The photo could not be opened. Try again.', openSaved)
+      // The background could not be removed, so it is there to be rubbed out.
+      else if (!step && original) change({ steps: [{ picture: original, box: WHOLE, base: original }] })
+    },
     /** Adds what the brush made. */
     brushed(made: Promise<Cut>) {
       work.current = Promise.all([made, work.current]).then(
-        ([next]) => change({ problem: '', cuts: [...now.current.cuts, next] }),
-        () => change({ problem: 'Nothing would be left of the picture.', cuts: [...now.current.cuts.slice(0, -1), { ...now.current.cuts.at(-1)! }] }),
+        ([next]) => {
+          const { base, path } = now.current.steps.at(-1)!
+          add({ ...next, base, path })
+        },
+        // A new copy of the last step makes the picture draw itself again.
+        () => change({ problem: 'Nothing would be left of the picture.', steps: [...now.current.steps.slice(0, -1), { ...now.current.steps.at(-1)! }] }),
       )
     },
     /** x and y run from 0 to 1 across the picture. */
     erase(x: number, y: number) {
-      work.current = touchUp('Erasing…', 'That could not be erased. Try again.', async () => {
-        const next = await eraseAt(now.current.cuts.at(-1)!, x, y)
-        if (next) change({ cuts: [...now.current.cuts, next] })
+      queue('Erasing…', 'That could not be erased. Try again.', async () => {
+        const { base, path, ...cut } = now.current.steps.at(-1)!
+        const next = await eraseAt(cut, x, y)
+        if (next) add({ ...next, base, path })
+      })
+    },
+    degrees: state.degrees,
+    turnTo(degrees: number) {
+      change({ degrees })
+      // While it is still turning, only the newest angle counts.
+      if (turning.current) return
+      turning.current = true
+      queue('Turning…', 'That could not be turned. Try again.', async () => {
+        try {
+          for (;;) {
+            const wanted = now.current.degrees
+            const all = now.current.steps
+            const last = all.at(-1)!
+            // Turning on always starts from the picture before, so that it stays sharp and one undo takes it all back.
+            const from = last.turned?.from ?? last
+            const before = last.turned ? all.slice(0, -1) : all
+            if (wanted === (last.turned?.degrees ?? 0)) return
+            if (wanted % 360 === 0) change({ steps: before, degrees: 0 })
+            else {
+              const { base, cut } = await turn(from.base, from, wanted)
+              change({ steps: [...before, { ...cut, base, turned: { degrees: wanted, from } }] })
+            }
+          }
+        } finally {
+          turning.current = false
+        }
       })
     },
     /** What to save, or undefined if the picture stays as it is. Waits for work that is still going on. */
     async ready(): Promise<NewPhoto | undefined> {
       await work.current
       const s = now.current
-      const last = s.useCut ? s.cuts.at(-1) : undefined
-      if (!last) return s.original && { picture: s.original }
-      if (fromSaved.current && s.cuts.length === 1) return undefined
-      const from = s.path ?? s.original
-      return { picture: last.picture, source: from ? { photo: from, box: last.box } : undefined }
+      const last = s.useCut ? s.steps.at(-1) : undefined
+      if (!last) return s.original && { picture: s.steps.at(-1)?.base ?? s.original }
+      if (fromSaved.current && s.steps.length === 1) return undefined
+      return { picture: last.picture, source: s.original ? { photo: last.path ?? last.base, box: last.box } : undefined }
     },
   }
 }

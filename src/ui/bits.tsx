@@ -14,6 +14,8 @@ const ICONS = {
   star: 'M12 3L14 10 21 12 14 14 12 21 10 14 3 12 10 10Z',
   bag: 'M5 8H19L20 21H4ZM8.5 8Q8.5 3 12 3T15.5 8',
   check: 'M5 12.5L10 17.5 19 7',
+  left: 'M4 4V9H9M4.6 9A8 8 0 1 1 4 13.5',
+  right: 'M20 4V9H15M19.4 9A8 8 0 1 0 20 13.5',
   close: 'M6 6L18 18M18 6L6 18',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */

@@ -154,6 +154,38 @@ export async function cutOut(file: Blob, small: Blob, onProgress: (share: number
   return trim(await removeBackground(small, onProgress))
 }
 
+/** Turns a photo and the picture that was cut out of it, clockwise and in degrees. */
+export async function turn(base: Blob, cut: Cut, degrees: number): Promise<{ base: Blob; cut: Cut }> {
+  const [photo, picture] = await Promise.all([readImage(base), readImage(cut.picture)])
+  const { naturalWidth: w, naturalHeight: h } = photo
+  const angle = (degrees * Math.PI) / 180
+  const [sin, cos] = [Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))]
+  const wide = w * cos + h * sin
+  const tall = w * sin + h * cos
+  const k = Math.min(1, MAX_SOURCE / Math.max(wide, tall))
+  const sheet = () => canvasOf(wide * k, tall * k)
+  const aim = ({ canvas, ctx }: ReturnType<typeof canvasOf>) => {
+    ctx.imageSmoothingQuality = 'high'
+    ctx.translate(canvas.width / 2, canvas.height / 2)
+    ctx.rotate(angle)
+    ctx.scale(k, k)
+    ctx.translate(-w / 2, -h / 2)
+  }
+  const whole = sheet()
+  const isPhoto = base.type === 'image/jpeg'
+  if (isPhoto) {
+    whole.ctx.fillStyle = '#fff'
+    whole.ctx.fillRect(0, 0, whole.canvas.width, whole.canvas.height)
+  }
+  aim(whole)
+  whole.ctx.drawImage(photo, 0, 0)
+  const layer = sheet()
+  aim(layer)
+  const { box } = cut
+  layer.ctx.drawImage(picture, box.x * w, box.y * h, box.w * w, box.h * h)
+  return { base: await toBlob(whole.canvas, isPhoto ? 'image/jpeg' : 'image/png', 0.9), cut: await trim(layer.canvas) }
+}
+
 /** Marks the patch of similar color around a point. */
 export function patchAt(pixels: Uint8ClampedArray, width: number, height: number, x: number, y: number): Uint8Array {
   const patch = new Uint8Array(width * height)

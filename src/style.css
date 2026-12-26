@@ -92,8 +92,15 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .file input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 3px solid var(--go); }
 .file.plain { border-color: transparent; min-height: 40px; text-decoration: underline; margin-top: -8px; }
-.brushing { height: min(52dvh, 440px); padding: 8px; display: grid; place-items: center; background: var(--bg); border: 1.5px solid var(--line); }
-.brush { max-width: 100%; max-height: min(calc(52dvh - 16px), 424px); touch-action: none; cursor: crosshair; }
+.touchup { display: grid; gap: 12px; }
+.window { height: min(52dvh, 440px); display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: crosshair; background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; }
+.window.moving { cursor: grab; }
+.window canvas { max-width: 100%; max-height: min(52dvh, 440px); }
+.toolbar { display: flex; align-items: center; gap: 8px; }
+.toolbar output { min-width: 5ch; text-align: center; font-weight: 600; }
+.toolbar .quiet { margin-left: auto; }
+.toolbar label { flex: 1; }
+.touchup .switch button { padding: 0 6px; }
 input[type='range'] { padding: 0; border: 0; height: 36px; accent-color: var(--go); }
 .stack { display: grid; gap: 14px; }
 .same { margin: 14px 0 4px; }
@@ -104,7 +111,6 @@ input[type='range'] { padding: 0; border: 0; height: 36px; accent-color: var(--g
 .batch .pic[aria-busy='true'] img { opacity: 0.55; }
 .batch .icon { width: 40px; }
 .narrow > .stick { bottom: calc(76px + env(safe-area-inset-bottom)); }
-.erasing { cursor: crosshair; background: conic-gradient(var(--tile) 25%, var(--field) 0 50%, var(--tile) 0 75%, var(--field) 0) 0 0 / 22px 22px; }
 .big > p { height: 100%; display: grid; place-items: center; text-align: center; }
 .tags { display: grid; gap: 8px; }
 .tags .head { display: flex; align-items: center; justify-content: space-between; }
