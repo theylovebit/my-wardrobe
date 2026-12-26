@@ -1,10 +1,17 @@
 import type { Plans } from '../calendar'
 import type { Outfit } from '../outfit'
+import type { Frame } from '../photo'
 import type { Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 
 /** A new photo to upload, null to remove the photo, undefined to leave it as it is. */
 export type PhotoChange = Blob | null | undefined
+
+export interface NewPhoto {
+  picture: Blob
+  /** The photo it was cut out of, or where that is stored already. */
+  source?: { photo: Blob | string; box: Frame }
+}
 
 export interface Profile {
   name: string
@@ -26,7 +33,9 @@ export interface Contents {
 
 export interface Store {
   load(): Promise<Contents>
-  saveItem(item: Item, photo: PhotoChange): Promise<Item>
+  /** Without a new photo, the piece keeps the one it has. */
+  saveItem(item: Item, photo?: NewPhoto): Promise<Item>
+  openPhoto(path: string): Promise<Blob>
   /** Also takes the piece out of every outfit. */
   removeItem(item: Item): Promise<void>
   addType(name: string, slot: Slot): Promise<ClothingType>

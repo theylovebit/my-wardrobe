@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CUTS, REGIONS, type Settings } from '../sizes'
 import { Chip, messageOf, Sheet } from './bits'
+import { NewPassword } from './NewPassword'
 
 interface Props {
   settings: Settings
@@ -13,6 +14,7 @@ interface Props {
 
 export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, onClose }: Props) {
   const [problem, setProblem] = useState('')
+  const [password, setPassword] = useState<'closed' | 'open' | 'saved'>('closed')
   const save = (s: Settings) => {
     setProblem('')
     onSave(s).catch((e) => setProblem(messageOf(e)))
@@ -40,9 +42,17 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {account && (
-        <section>
+        <section className="stack">
           <p className="soft">Signed in as {account.email}</p>
-          <button className="quiet" onClick={account.signOut}>Sign out</button>
+          {password === 'open' ? (
+            <div className="box"><NewPassword onDone={() => setPassword('saved')} /></div>
+          ) : (
+            <div className="btns">
+              <button className="quiet" onClick={() => setPassword('open')}>Change password</button>
+              <button className="quiet" onClick={account.signOut}>Sign out</button>
+            </div>
+          )}
+          {password === 'saved' && <p role="status">Your new password is saved.</p>}
         </section>
       )}
     </Sheet>

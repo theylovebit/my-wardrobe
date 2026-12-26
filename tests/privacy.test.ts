@@ -114,3 +114,9 @@ test('the calendar holds one of your own fits per day, and a deleted fit leaves 
   await as(OWNER, `delete from outfits where id = '${other}'`)
   expect((await as(OWNER, 'select * from plans')).rows).toHaveLength(0)
 })
+
+test('the photo behind a picture is stored in full or not at all', async () => {
+  const set = (source: string) => as(OWNER, `update items set source = '${source}' where id = '${TEE}'`)
+  await set('{"photo":"a.jpg","x":0,"y":0.1,"w":1,"h":0.5}')
+  await expect(set('{"photo":"a.jpg"}')).rejects.toThrow(/items_source/)
+})

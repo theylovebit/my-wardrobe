@@ -31,7 +31,7 @@ export function moveOne(i: Wanted, newId: string): { piece: Item; rest?: Wanted 
   const owned = { ...i, owned: true, to_buy: null }
   if (amount === 1) return { piece: owned }
   return {
-    piece: { ...owned, id: newId, photo: null, photoUrl: undefined },
+    piece: { ...owned, id: newId, photo: null, photoUrl: undefined, source: null },
     rest: { ...i, to_buy: { ...i.to_buy, amount: amount - 1, got: Math.max(0, got - 1) } },
   }
 }

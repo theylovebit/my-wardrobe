@@ -1,11 +1,25 @@
 import { findClothes } from './cutout'
 
+/** A part of a picture. The numbers run from 0 to 1 across it. */
+export interface Frame {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
+/** A cut out picture, and where it lies in the photo it was made from. */
+export interface Cut {
+  picture: Blob
+  box: Frame
+}
+
 const MAX_SOURCE = 1400
 const MAX_WEBP = 900
 // Safari cannot write WebP and falls back to PNG, which is much larger, so PNGs are kept smaller.
 const MAX_PNG = 640
 
-function canvasOf(width: number, height: number) {
+export function canvasOf(width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(width))
   canvas.height = Math.max(1, Math.round(height))
@@ -15,7 +29,7 @@ function canvasOf(width: number, height: number) {
 const toBlob = (c: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('Could not save the picture'))), type, quality))
 
-async function readImage(file: Blob): Promise<HTMLImageElement> {
+export async function readImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file)
   try {
     const img = new Image()
@@ -89,7 +103,8 @@ async function toCanvas(file: Blob) {
   return canvas
 }
 
-async function trim(full: HTMLCanvasElement): Promise<Blob> {
+/** Cuts away the empty space around the clothes, and makes the picture small enough to store. */
+export async function trim(full: HTMLCanvasElement): Promise<Cut> {
   const { width, height } = full
   const box = visibleBox(full.getContext('2d')!.getImageData(0, 0, width, height).data, width, height)
   if (!box) throw new Error('No clothes were found in the picture')
@@ -100,7 +115,10 @@ async function trim(full: HTMLCanvasElement): Promise<Blob> {
     return out.canvas
   }
   const webp = await toBlob(draw(MAX_WEBP), 'image/webp', 0.85)
-  return webp.type === 'image/webp' ? webp : toBlob(draw(MAX_PNG), 'image/png')
+  return {
+    picture: webp.type === 'image/webp' ? webp : await toBlob(draw(MAX_PNG), 'image/png'),
+    box: { x: box.left / width, y: box.top / height, w: box.width / width, h: box.height / height },
+  }
 }
 
 const SIDE = 320
@@ -131,7 +149,7 @@ async function removeBackground(photo: Blob, onProgress: (share: number) => void
 }
 
 /** Cuts the background away. It all happens on this device, and the photo is not sent anywhere. `small` is the photo after `shrink`. */
-export async function cutOut(file: Blob, small: Blob, onProgress: (share: number) => void): Promise<Blob> {
+export async function cutOut(file: Blob, small: Blob, onProgress: (share: number) => void): Promise<Cut> {
   if (await isCutOut(file)) return trim(await toCanvas(file))
   return trim(await removeBackground(small, onProgress))
 }
@@ -164,8 +182,8 @@ export function patchAt(pixels: Uint8ClampedArray, width: number, height: number
 }
 
 /** Erases the patch at a point, given from 0 to 1 across the picture. Gives null where there is nothing to erase. */
-export async function eraseAt(photo: Blob, x: number, y: number): Promise<Blob | null> {
-  const canvas = await toCanvas(photo)
+export async function eraseAt({ picture, box }: Cut, x: number, y: number): Promise<Cut | null> {
+  const canvas = await toCanvas(picture)
   const { width, height } = canvas
   const ctx = canvas.getContext('2d')!
   const image = ctx.getImageData(0, 0, width, height)
@@ -174,5 +192,6 @@ export async function eraseAt(photo: Blob, x: number, y: number): Promise<Blob |
   if (!patch.includes(1)) return null
   patch.forEach((on, i) => on && (image.data[i * 4 + 3] = 0))
   ctx.putImageData(image, 0, 0)
-  return trim(canvas)
+  const next = await trim(canvas)
+  return { ...next, box: { x: box.x + next.box.x * box.w, y: box.y + next.box.y * box.h, w: next.box.w * box.w, h: next.box.h * box.h } }
 }

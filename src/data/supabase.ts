@@ -2,15 +2,22 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
-import { NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
+import { type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+// Links from emails end in a note about what happened. It is read here, before it is cleared from the address.
+const arrival = new URLSearchParams(location.hash.slice(1))
+/** The person came from the link in a "forgot password" email. */
+export const cameToReset = arrival.get('type') === 'recovery'
+export const linkFailed = arrival.has('error_code')
+
 export const supabase = url && key ? createClient(url, key) : null
 
 const BUCKET = 'clothes'
 const LINK_SECONDS = 60 * 60 * 24
-const COLUMNS = 'id, name, kind, owned, details, photo, to_buy'
+const COLUMNS = 'id, name, kind, owned, details, photo, source, to_buy'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {
@@ -56,29 +63,53 @@ export class SupabaseStore implements Store {
     return items.map((i) => ({ ...i, photoUrl: (i.photo && links.get(i.photo)) || undefined }))
   }
 
-  async saveItem({ photoUrl: _url, ...item }: Item, photo: PhotoChange) {
-    const old = item.photo
-    const row = { ...item }
-    if (photo) {
-      row.photo = `${this.userId}/${crypto.randomUUID()}.${EXTENSION[photo.type] ?? 'jpg'}`
-      const up = await this.db.storage.from(BUCKET).upload(row.photo, photo, { contentType: photo.type, cacheControl: '31536000' })
-      if (up.error) throw up.error
-    } else if (photo === null) row.photo = null
+  private async upload(photo: Blob): Promise<string> {
+    const path = `${this.userId}/${crypto.randomUUID()}.${EXTENSION[photo.type] ?? 'jpg'}`
+    const { error } = await this.db.storage.from(BUCKET).upload(path, photo, { contentType: photo.type, cacheControl: '31536000' })
+    if (error) throw error
+    return path
+  }
 
-    const { data, error } = await this.db.from('items').upsert(row).select(COLUMNS).single()
-    if (error) {
-      if (photo) await this.db.storage.from(BUCKET).remove([row.photo!])
-      throw error
+  /** Leftover files are harmless, so a failure here is ignored. */
+  private async discard(paths: (string | null | undefined)[]) {
+    const gone = paths.filter((p) => !!p) as string[]
+    if (gone.length) await this.db.storage.from(BUCKET).remove(gone)
+  }
+
+  async openPhoto(path: string) {
+    const { data, error } = await this.db.storage.from(BUCKET).download(path)
+    if (error) throw error
+    return data
+  }
+
+  async saveItem({ photoUrl: _url, ...item }: Item, photo?: NewPhoto) {
+    const row = { ...item }
+    const added: string[] = []
+    const add = async (blob: Blob) => {
+      const path = await this.upload(blob)
+      added.push(path)
+      return path
     }
-    // The piece is safe by now. A leftover old photo is harmless, so a failure here is ignored.
-    if (old && old !== row.photo) await this.db.storage.from(BUCKET).remove([old])
-    return (await this.withLinks([data as Item]))[0]!
+    try {
+      if (photo) {
+        const { source } = photo
+        row.photo = await add(photo.picture)
+        row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await add(source.photo), ...source.box } : null
+      }
+      const { data, error } = await this.db.from('items').upsert(row).select(COLUMNS).single()
+      if (error) throw error
+      if (photo) await this.discard([item.photo, item.source?.photo].filter((p) => p !== row.source?.photo))
+      return (await this.withLinks([data as Item]))[0]!
+    } catch (e) {
+      await this.discard(added)
+      throw e
+    }
   }
 
   async removeItem(item: Item) {
     const { error } = await this.db.from('items').delete().eq('id', item.id)
     if (error) throw error
-    if (item.photo) await this.db.storage.from(BUCKET).remove([item.photo])
+    await this.discard([item.photo, item.source?.photo])
   }
 
   async saveOutfit(o: Outfit) {
@@ -99,17 +130,14 @@ export class SupabaseStore implements Store {
   async saveProfile({ photoUrl: _url, ...profile }: Profile, photo: PhotoChange) {
     const old = profile.photo
     const row = { ...profile }
-    if (photo) {
-      row.photo = `${this.userId}/${crypto.randomUUID()}.${EXTENSION[photo.type] ?? 'jpg'}`
-      const up = await this.db.storage.from(BUCKET).upload(row.photo, photo, { contentType: photo.type, cacheControl: '31536000' })
-      if (up.error) throw up.error
-    } else if (photo === null) row.photo = null
+    if (photo) row.photo = await this.upload(photo)
+    else if (photo === null) row.photo = null
     const { error } = await this.db.from('profiles').upsert({ ...row, user_id: this.userId })
     if (error) {
-      if (photo) await this.db.storage.from(BUCKET).remove([row.photo!])
+      if (photo) await this.discard([row.photo])
       throw error
     }
-    if (old && old !== row.photo) await this.db.storage.from(BUCKET).remove([old])
+    if (old !== row.photo) await this.discard([old])
     return (await this.withLinks([row as Profile]))[0]!
   }
 

@@ -12,9 +12,13 @@ type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: s
 interface Props {
   data: WardrobeData
   onBuild: (item: Item) => void
+  /** How many new photos still need to be added. */
+  waiting: number
+  /** Opens the page for several photos, with these added to it. */
+  onSeveral: (files?: File[]) => void
 }
 
-export function Wardrobe({ data, onBuild }: Props) {
+export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
   const { items, types, outfits } = data
   const [search, setSearch] = useState<Search>({ text: '', part: 'all', filters: {} })
   const [open, setOpen] = useState<Open>(null)
@@ -34,6 +38,11 @@ export function Wardrobe({ data, onBuild }: Props) {
         <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
 
+      {waiting > 0 && (
+        <p className="problem">
+          {waiting === 1 ? 'One new photo is' : `${waiting} new photos are`} waiting. <button className="quiet" onClick={() => onSeveral()}>Continue</button>
+        </p>
+      )}
       {owned.length > 0 && (
         <>
           <div className="find">
@@ -83,6 +92,7 @@ export function Wardrobe({ data, onBuild }: Props) {
           submit={open.item ? 'Save' : 'Add to wardrobe'}
           start={open.start}
           data={data}
+          onSeveral={open.item ? undefined : onSeveral}
           onClose={close}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)

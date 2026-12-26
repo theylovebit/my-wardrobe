@@ -3,6 +3,7 @@ import type { Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import type { Item } from '../wardrobe'
 import { Icon } from './bits'
+import { BatchPage, useBatch } from './Batch'
 import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Future, type FutureTab } from './Future'
@@ -11,8 +12,8 @@ import { Avatar, Profile } from './Profile'
 import { ToBuy } from './ToBuy'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'profile' | 'fit' | 'future-fit'
-const viewNow = (): View => (['outfits', 'future', 'buy', 'profile', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
+const viewNow = (): View => (['outfits', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
 const go = (v: View) => {
   location.hash = v
 }
@@ -63,6 +64,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const [draft, setDraft] = useDraft(false)
   const [futureDraft, setFutureDraft] = useDraft(true)
   const online = useOnline(data.reload)
+  const batch = useBatch()
 
   useEffect(() => {
     const follow = () => {
@@ -143,8 +145,18 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           <ToBuy data={data} />
         ) : view === 'profile' ? (
           <Profile data={data} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
+        ) : view === 'photos' && data.items ? (
+          <BatchPage batch={batch} data={data} onDone={() => go('wardrobe')} />
         ) : (
-          <Wardrobe data={data} onBuild={(item: Item) => build(blank(false, [item.id]))} />
+          <Wardrobe
+            data={data}
+            onBuild={(item: Item) => build(blank(false, [item.id]))}
+            waiting={batch.rows.length}
+            onSeveral={(files) => {
+              if (files) batch.start(files)
+              go('photos')
+            }}
+          />
         )}
       </main>
     </div>

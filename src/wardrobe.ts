@@ -1,3 +1,4 @@
+import type { Frame } from './photo'
 import type { ToBuy } from './tobuy'
 
 /** Where a piece goes on an outfit. */
@@ -21,6 +22,8 @@ export interface Item {
   photo: string | null
   /** A link that can be shown right now. It expires, so it is never stored. */
   photoUrl?: string
+  /** Where the photo it was cut out of is stored, and which part of that it shows. */
+  source?: ({ photo: string } & Frame) | null
   /** Set while the piece is on the to-buy list. */
   to_buy?: ToBuy | null
 }

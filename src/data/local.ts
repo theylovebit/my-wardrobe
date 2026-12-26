@@ -2,7 +2,7 @@ import { type Plans, withoutOutfit } from '../calendar'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
-import { NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
+import { type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
 
 const done = <T>(r: IDBRequest<T>) =>
   new Promise<T>((ok, fail) => {
@@ -71,13 +71,28 @@ export class LocalStore implements Store {
     return blob ? { ...item, photoUrl: URL.createObjectURL(blob) } : item
   }
 
-  async saveItem({ photoUrl: _url, ...item }: Item, photo: PhotoChange) {
+  private async keep(photo: Blob) {
+    const id = crypto.randomUUID()
+    await done((await this.table('photos', 'readwrite')).put(photo, id))
+    return id
+  }
+
+  private async discard(ids: (string | null | undefined)[]) {
+    for (const id of ids) if (id) await done((await this.table('photos', 'readwrite')).delete(id))
+  }
+
+  async openPhoto(id: string): Promise<Blob> {
+    return done((await this.table('photos')).get(id))
+  }
+
+  async saveItem({ photoUrl: _url, ...item }: Item, photo?: NewPhoto) {
     const before: Row | undefined = await done((await this.table('items')).get(item.id))
     const row: Row = { ...item, created: before?.created ?? Date.now() }
-    if (photo !== undefined) {
-      row.photo = photo ? crypto.randomUUID() : null
-      if (photo) await done((await this.table('photos', 'readwrite')).put(photo, row.photo!))
-      if (before?.photo) await done((await this.table('photos', 'readwrite')).delete(before.photo))
+    if (photo) {
+      const { source } = photo
+      row.photo = await this.keep(photo.picture)
+      row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await this.keep(source.photo), ...source.box } : null
+      await this.discard([before?.photo, before?.source?.photo].filter((p) => p !== row.source?.photo))
     }
     await done((await this.table('items', 'readwrite')).put(row))
     return this.show(row)
@@ -85,7 +100,7 @@ export class LocalStore implements Store {
 
   async removeItem(item: Item) {
     await done((await this.table('items', 'readwrite')).delete(item.id))
-    if (item.photo) await done((await this.table('photos', 'readwrite')).delete(item.photo))
+    await this.discard([item.photo, item.source?.photo])
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     for (const o of fits.filter((f) => f.pieces.includes(item.id)))
       await done((await this.table('outfits', 'readwrite')).put({ ...o, pieces: o.pieces.filter((id) => id !== item.id) }))

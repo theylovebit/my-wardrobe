@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
-import { NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
+import { type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
@@ -54,7 +54,8 @@ export function useWardrobe(store: Store) {
     profile,
     problem,
     reload,
-    async saveItem(item: Item, photo: PhotoChange) {
+    openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
+    async saveItem(item: Item, photo?: NewPhoto) {
       const saved = await store.saveItem(item, photo)
       setItems((all = []) => upsert(all, saved))
       return saved
