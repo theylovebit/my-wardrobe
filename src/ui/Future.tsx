@@ -17,7 +17,7 @@ interface Props {
   data: WardrobeData
   tab: FutureTab
   onTab: (tab: FutureTab) => void
-  onNew: (pieces?: string[]) => void
+  onNew: (pieces: string[]) => void
   onEdit: (o: Outfit) => void
 }
 
@@ -58,9 +58,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
     <div className="page">
       <header className="top">
         <h1>Future pieces</h1>
-        {tab === 'fits' ? (
-          <button className="main in-menu" disabled={!data.items} onClick={() => onNew()}>New future fit</button>
-        ) : (
+        {tab === 'pieces' && (
           <button className="main" disabled={!data.items} onClick={() => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false } })}>Add piece</button>
         )}
       </header>

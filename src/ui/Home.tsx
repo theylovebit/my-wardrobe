@@ -7,12 +7,12 @@ import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Future, type FutureTab } from './Future'
 import { Outfits } from './Outfits'
-import { SettingsSheet } from './SettingsSheet'
+import { Avatar, Profile } from './Profile'
 import { ToBuy } from './ToBuy'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'fit' | 'future-fit'
-const viewNow = (): View => (['outfits', 'future', 'buy', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'wardrobe' | 'outfits' | 'future' | 'buy' | 'profile' | 'fit' | 'future-fit'
+const viewNow = (): View => (['outfits', 'future', 'buy', 'profile', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
 const go = (v: View) => {
   location.hash = v
 }
@@ -34,7 +34,6 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const [view, setView] = useState(viewNow)
   const [look, switchLook] = useLook()
   const [futureTab, setFutureTab] = useState<FutureTab>('pieces')
-  const [atAccount, setAtAccount] = useState(false)
   // Kept here so that the phone's back button does not lose an unfinished outfit.
   const [draft, setDraft] = useState(() => blank(false))
   const [futureDraft, setFutureDraft] = useState(() => blank(true))
@@ -80,9 +79,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
     </button>
   )
   const accountButton = (
-    <button className="account" onClick={() => setAtAccount(true)}>
-      <Icon name="person" />
-      Account
+    <button className="account" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}>
+      <Avatar url={data.profile.photoUrl} />
+      Profile
     </button>
   )
   return (
@@ -110,16 +109,17 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           </p>
         )}
         {view === 'outfits' ? (
-          <Outfits data={data} onNew={() => go('fit')} onEdit={build} />
+          <Outfits data={data} onEdit={build} />
         ) : view === 'future' ? (
-          <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => (pieces ? build(blank(true, pieces)) : go('future-fit'))} onEdit={build} />
+          <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (
           <ToBuy data={data} />
+        ) : view === 'profile' ? (
+          <Profile data={data} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
         ) : (
           <Wardrobe data={data} onBuild={(item: Item) => build(blank(false, [item.id]))} />
         )}
       </main>
-      {atAccount && <SettingsSheet settings={data.settings} onSave={data.saveSettings} look={look} onSwitchLook={switchLook} account={account} onClose={() => setAtAccount(false)} />}
     </div>
   )
 }

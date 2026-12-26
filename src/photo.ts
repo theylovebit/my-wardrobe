@@ -57,6 +57,18 @@ export async function shrink(file: Blob): Promise<Blob> {
   return toBlob(canvas, 'image/jpeg', 0.85)
 }
 
+/** The middle of a picture, for a profile. */
+export async function squarePhoto(file: Blob): Promise<Blob> {
+  const img = await readImage(file)
+  const side = Math.min(img.naturalWidth, img.naturalHeight)
+  const { canvas, ctx } = canvasOf(Math.min(512, side), Math.min(512, side))
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height)
+  return toBlob(canvas, 'image/jpeg', 0.88)
+}
+
 /** Shop pictures are sometimes cut out already. */
 async function isCutOut(file: Blob): Promise<boolean> {
   if (!/png|webp/.test(file.type)) return false

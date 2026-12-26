@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { PhotoChange, Store } from '../data/store'
+import { type Plans, withoutOutfit } from '../calendar'
+import { NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
@@ -13,6 +14,8 @@ export function useWardrobe(store: Store) {
   const [custom, setCustom] = useState<ClothingType[]>([])
   const [outfits, setOutfits] = useState<Outfit[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [plans, setPlans] = useState<Plans>({})
+  const [profile, setProfile] = useState<Profile>(NO_PROFILE)
   const [problem, setProblem] = useState('')
 
   const reload = useCallback(async () => {
@@ -22,6 +25,8 @@ export function useWardrobe(store: Store) {
       setCustom(all.types)
       setOutfits(all.outfits)
       setSettings(all.settings)
+      setPlans(all.plans)
+      setProfile(all.profile)
       setProblem('')
     } catch (e) {
       setProblem(messageOf(e))
@@ -45,6 +50,8 @@ export function useWardrobe(store: Store) {
     types: useMemo(() => [...BUILT_IN_TYPES, ...custom], [custom]),
     outfits,
     settings,
+    plans,
+    profile,
     problem,
     reload,
     async saveItem(item: Item, photo: PhotoChange) {
@@ -72,6 +79,13 @@ export function useWardrobe(store: Store) {
         throw e
       }
     },
+    async saveProfile(next: Profile, photo: PhotoChange) {
+      setProfile(await store.saveProfile(next, photo))
+    },
+    async setFavorite(id: string, favorite: boolean) {
+      await store.setFavorite(id, favorite)
+      setOutfits((all) => all.map((o) => (o.id === id ? { ...o, favorite } : o)))
+    },
     async saveOutfit(outfit: Outfit) {
       await store.saveOutfit(outfit)
       setOutfits((all) => upsert(all, outfit))
@@ -79,6 +93,11 @@ export function useWardrobe(store: Store) {
     async removeOutfit(id: string) {
       await store.removeOutfit(id)
       setOutfits((all) => all.filter((o) => o.id !== id))
+      setPlans((all) => withoutOutfit(all, id))
+    },
+    async savePlan(day: string, outfitId: string | null) {
+      await store.savePlan(day, outfitId)
+      setPlans(({ [day]: _before, ...rest }) => (outfitId ? { ...rest, [day]: outfitId } : rest))
     },
   }
 }

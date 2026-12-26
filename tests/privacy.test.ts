@@ -98,3 +98,19 @@ test('saving again replaces the pieces, and a removed piece leaves its outfits',
   await as(OWNER, `delete from items where id = '${hat}'`)
   expect((await as(OWNER, 'select item_id from outfit_items')).rows).toEqual([{ item_id: TEE }])
 })
+
+test('the calendar holds one of your own fits per day, and a deleted fit leaves it', async () => {
+  const other = '00000000-0000-0000-0000-00000000000e'
+  const plan = (id: string) => `insert into plans (day, outfit_id) values ('2026-12-31', '${id}') on conflict (user_id, day) do update set outfit_id = excluded.outfit_id`
+  await as(OWNER, save(other, 'Party', TEE))
+  await as(OWNER, plan(FIT))
+  await as(OWNER, plan(other))
+  expect((await as(OWNER, 'select outfit_id from plans')).rows).toEqual([{ outfit_id: other }])
+  expect((await as(FRIEND, 'select * from plans')).rows).toHaveLength(0)
+  expect((await as(FRIEND, 'delete from plans')).affectedRows).toBe(0)
+  await expect(as(FRIEND, plan(other))).rejects.toThrow(/foreign key/)
+  await expect(as(FRIEND, `insert into plans (user_id, day, outfit_id) values ('${OWNER}', '2027-01-01', '${other}')`)).rejects.toThrow(/row-level security/)
+  await expect(as(null, 'select * from plans')).rejects.toThrow(/permission denied/)
+  await as(OWNER, `delete from outfits where id = '${other}'`)
+  expect((await as(OWNER, 'select * from plans')).rows).toHaveLength(0)
+})

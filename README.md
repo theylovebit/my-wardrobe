@@ -2,7 +2,7 @@
 
 A personal wardrobe and outfit planner. It runs in the browser on phones and computers, and can be added to the home screen.
 
-**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe. Plan future fits with clothes you don't own yet.
+**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter. Build outfits in layers, see them laid out flat, name, save, edit and copy them. Keep a to-buy list, and move what you bought to the wardrobe. Plan fits for days in a calendar, and try future fits with pieces you don't own yet. A profile keeps a picture, favorites and body measurements.
 
 **Next:** a calendar with a fit for each day.
 
@@ -11,6 +11,7 @@ A personal wardrobe and outfit planner. It runs in the browser on phones and com
 - `src/wardrobe.ts`: clothing types, details, search and filters, with no screen or network code.
 - `src/outfit.ts`: what goes into an outfit, and where each piece lies in the preview.
 - `src/tobuy.ts`: the to-buy list.
+- `src/calendar.ts`: which fit is planned for which day.
 - `src/ui/`: the screens, in React.
 - `src/sizes.ts`: size charts by region, what sizes each kind of clothing has, and body measurements.
 - `src/photo.ts`, `src/cutout.ts`, `src/cutout.worker.ts`: shrink photos, cut out the background and erase leftovers, all on the device.

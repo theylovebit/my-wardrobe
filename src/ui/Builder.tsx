@@ -2,7 +2,6 @@ import { type FormEvent, useState } from 'react'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
-import { PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
@@ -20,7 +19,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [step, setStep] = useState(0)
   const [choice, setChoice] = useState(0)
   const [frontOff, setFrontOff] = useState(false)
-  const [asking, setAsking] = useState<'name' | 'leave' | 'add' | 'bring'>()
+  const [picked, setPicked] = useState<'want' | 'own'>()
+  const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
   const saved = outfits.find((o) => o.id === draft.id)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
@@ -33,16 +33,18 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const isTop = slots.includes('base')
   const [mine, other] = second ? [tops[1], tops[0]] : [tops[0], tops[1]]
   const fitting = items.filter((i) => slots.includes(slotOf(i)) && !(isTop && i.id === other?.id))
-  // A future fit starts from pieces that are not owned. Owned ones show up once they are brought in.
-  const options = fitting.filter((i) => (draft.future ? !i.owned || draft.pieces.includes(i.id) : i.owned))
-  const fromWardrobe = draft.future ? fitting.filter((i) => i.owned && !draft.pieces.includes(i.id)) : []
+  const isMine = (id: string) => (isTop ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
+  // A future fit offers pieces that are not owned first, and the wardrobe next to them.
+  const from = !draft.future ? 'own' : (picked ?? (items.some((i) => i.owned && draft.pieces.includes(i.id) && isMine(i.id)) ? 'own' : 'want'))
+  const options = fitting.filter((i) => i.owned === (from === 'own'))
   // For the second piece, a jacket is the likely choice over a shirt, and the other way round.
   if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
-  const isMine = (id: string) => (isTop ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
   const empty = !draft.pieces.length
+  const has = (n: number) => STEPS[n]!.choices.some((c) => items.some((i) => draft.pieces.includes(i.id) && c.slots.includes(slotOf(i))))
   const open = (n: number) => {
     setStep(n)
     setChoice(0)
+    setPicked(undefined)
   }
 
   return (
@@ -65,26 +67,26 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
       <div className="panel">
         <div className="tabs">
           {STEPS.map((s, n) => (
-            <button key={s.name} aria-pressed={n === step} onClick={() => open(n)}>{s.name}</button>
+            <button key={s.name} aria-pressed={n === step} className={has(n) ? 'filled' : undefined} onClick={() => open(n)}>{s.name}</button>
           ))}
         </div>
         {choices.length > 1 && (
           <div className="wrap">
-            {choices.map((c, n) => (!c.second || tops.length > 0) && <Chip key={c.name} on={n === choice} onClick={() => setChoice(n)}>{c.second && !tops[1] ? `+ ${c.name}` : c.name}</Chip>)}
+            {choices.map((c, n) => (!c.second || tops.length > 0) && <Chip key={c.name} on={n === choice} onClick={() => { setChoice(n); setPicked(undefined) }}>{c.second && !tops[1] ? `+ ${c.name}` : c.name}</Chip>)}
           </div>
         )}
-        <div className="row picks" key={`${step} ${choice}`}>
+        {draft.future && (
+          <div className="switch" role="group" aria-label="Choose from">
+            <button aria-pressed={from === 'want'} onClick={() => setPicked('want')}>Not owned yet</button>
+            <button aria-pressed={from === 'own'} onClick={() => setPicked('own')}>My wardrobe</button>
+          </div>
+        )}
+        <div className="row picks" key={`${step} ${choice} ${from}`}>
           <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (tops.length < 2) setChoice(isTop ? 0 : choice) }}>
             <span className="pic">None</span>
             Skip
           </button>
-          {draft.future && (
-            <button className="pick none" onClick={() => setAsking('bring')}>
-              <span className="pic"><Icon name="hanger" /></span>
-              From my wardrobe
-            </button>
-          )}
-          {draft.future && (
+          {from === 'want' && (
             <button className="pick none" onClick={() => setAsking('add')}>
               <span className="pic"><Icon name="plus" /></span>
               New piece
@@ -100,12 +102,14 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
                 if (isTop) setFrontOff(false)
               }}
             >
-              <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
+              <span className="pic">
+                <Picture {...pictureOf(i, findType(types, i.kind))} />
+                {draft.pieces.includes(i.id) && <i className="done"><Icon name="check" /></i>}
+              </span>
               {i.name}
-              {draft.future && i.owned && <span className="soft"> (wardrobe)</span>}
             </button>
           ))}
-          {!options.length && !draft.future && <p className="soft small">Nothing here yet. Add some in your wardrobe.</p>}
+          {!options.length && <p className="soft small">{from === 'own' ? 'Your wardrobe has nothing for this yet.' : 'Add a piece you’re thinking of buying, or switch to your wardrobe.'}</p>}
         </div>
         <div className="btns">
           {step > 0 && <button className="quiet back" onClick={() => open(step - 1)}>Back</button>}
@@ -124,19 +128,6 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             <button className="quiet" onClick={onDone}>Leave</button>
             <button className="main" onClick={() => setAsking(undefined)}>Keep editing</button>
           </div>
-        </Sheet>
-      )}
-      {asking === 'bring' && (
-        <Sheet title="From my wardrobe" onClose={() => setAsking(undefined)}>
-          <PieceGrid
-            shown={fromWardrobe}
-            types={types}
-            onOpen={(id) => {
-              onChange({ ...draft, pieces: togglePiece(draft.pieces, items.find((i) => i.id === id)!, items, types, second) })
-              setAsking(undefined)
-            }}
-          />
-          {!fromWardrobe.length && <p className="soft">Your wardrobe has nothing else for this part of the fit.</p>}
         </Sheet>
       )}
       {asking === 'add' && (

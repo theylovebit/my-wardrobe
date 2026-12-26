@@ -208,7 +208,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
         {(sizes.length > 0 || 'Size' in details) && (
           <div>
             <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
-            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in Account to see the numbers.</p>}
+            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in your profile’s settings to see the numbers.</p>}
             {usesCut(type) && <button type="button" className="link" onClick={() => setGuide(true)}>What do these sizes mean?</button>}
           </div>
         )}

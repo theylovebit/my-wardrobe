@@ -7,6 +7,7 @@ export interface Outfit {
   future: boolean
   /** Ids of the pieces. Where each one goes follows from its type. */
   pieces: string[]
+  favorite?: boolean
 }
 
 interface Choice {

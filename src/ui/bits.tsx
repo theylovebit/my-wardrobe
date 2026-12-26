@@ -4,13 +4,15 @@ import type { ClothingType, Item } from '../wardrobe'
 
 const ICONS = {
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5Q5 15 12 15T19.5 20.5',
+  heart: 'M12 20.5L4 12.5A5 5 0 0 1 12 6.5A5 5 0 0 1 20 12.5Z',
+  gear: 'M4 7H13M17 7H20M4 17H7M11 17H20M15 5A2 2 0 1 0 15 9A2 2 0 1 0 15 5M9 15A2 2 0 1 0 9 19A2 2 0 1 0 9 15',
   hanger: 'M12 8a2 2 0 1 1 2-2c0 1.5-2 1.5-2 3L3 16c-1 1-.5 3 1 3h16c1.5 0 2-2 1-3L12 9',
   shirt: 'M8 3L3 6 1.5 11 5 12V21H19V12L22.5 11 21 6 16 3Q12 7 8 3Z',
   plus: 'M12 5V19M5 12H19',
   minus: 'M5 12H19',
   star: 'M12 3L14 10 21 12 14 14 12 21 10 14 3 12 10 10Z',
-  bag: 'M5 8H19L20 21H4ZM8.500 8Q8.500 3 12 3T15.500 8',
-  check: 'M5 12.5L10 17.500 19 7',
+  bag: 'M5 8H19L20 21H4ZM8.5 8Q8.5 3 12 3T15.5 8',
+  check: 'M5 12.5L10 17.5 19 7',
   close: 'M6 6L18 18M18 6L6 18',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */
@@ -33,7 +35,7 @@ export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onCli
   return <button type="button" className="chip" aria-pressed={on} {...rest} />
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -54,6 +56,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet">
         <header>
           <h2>{title}</h2>
+          {action}
           <button type="button" className="icon" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>
