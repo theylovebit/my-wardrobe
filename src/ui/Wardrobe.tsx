@@ -5,7 +5,7 @@ import { type Sort, sorted } from '../sort'
 import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
 import { SortSelect } from './SortSelect'
-import { Chip } from './bits'
+import { Chip, Drawn } from './bits'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
@@ -16,16 +16,18 @@ type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: s
 interface Props {
   data: WardrobeData
   onBuild: (item: Item) => void
+  /** A piece to open right away. */
+  first?: string
   /** How many new photos still need to be added. */
   waiting: number
   /** Opens the page for several photos, with these added to it. */
   onSeveral: (files?: File[]) => void
 }
 
-export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
+export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
   const { items, types, outfits } = data
   const [search, setSearch] = useState<Search>({ text: '', part: 'all', filters: {} })
-  const [open, setOpen] = useState<Open>(null)
+  const [open, setOpen] = useState<Open>(first ? { sheet: 'item', id: first } : null)
 
   const owned = useMemo(() => (items ?? []).filter((i) => i.owned), [items])
   const worn = useMemo(() => wornPieces(data.wears), [data.wears])
@@ -87,6 +89,7 @@ export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
 
       {items && !owned.length && (
         <div className="center">
+          <Drawn pieces={['jacket', 'tee', 'sneakers']} />
           <h2>Your wardrobe is empty</h2>
           <p className="soft">Start with the things you wear most. A photo on a plain white background works well.</p>
           <button className="main" onClick={add}>Add your first piece</button>

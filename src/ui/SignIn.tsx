@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { linkFailed, supabase } from '../data/supabase'
-import { messageOf } from './bits'
+import { Drawn, messageOf } from './bits'
 
 type Mode = 'in' | 'new' | 'forgot'
 const TEXTS: Record<Mode, { intro: string; submit: string }> = {
@@ -53,6 +53,7 @@ export function SignIn() {
   }
   return (
     <form className="signin" onSubmit={submit}>
+      <Drawn pieces={['pullover', 'jacket', 'sneakers']} />
       <h1>My Wardrobe</h1>
       <p className="soft">{TEXTS[mode].intro}</p>
       <label>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
-import { Chip, Icon, messageOf, Picture, pictureOf } from './bits'
+import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -92,6 +92,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       )}
       {data.items && !(tab === 'fits' ? fits : pieces).length && (
         <div className="center">
+          <Drawn pieces={tab === 'fits' ? ['coat', 'pants', 'sneakers'] : ['bag', 'coat', 'boots']} />
           <h2>{tab === 'fits' ? 'No future fits yet' : 'Nothing here yet'}</h2>
           <p className="soft">{tab === 'fits' ? 'See how pieces you want go together, also with ones from your wardrobe.' : 'Add pieces you’re thinking of buying. They stay out of your wardrobe, and you can use them in future fits.'}</p>
         </div>

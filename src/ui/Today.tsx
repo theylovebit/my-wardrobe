@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { dayKey } from '../calendar'
+import type { Outfit } from '../outfit'
+import { shuffled } from '../shuffle'
+import { Drawn, messageOf } from './bits'
+import { FitGrid, PieceGrid } from './Cards'
+import type { WardrobeData } from './data'
+import { Flat } from './Flat'
+import { OutfitSheet, PlanDay } from './Outfits'
+
+const NEWEST = 6
+
+interface Props {
+  data: WardrobeData
+  onEdit: (o: Outfit) => void
+  /** Opens the builder with these pieces. */
+  onBuild: (pieces: string[]) => void
+  onPiece: (id: string) => void
+  onAdd: () => void
+  onCalendar: () => void
+}
+
+const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
+
+/** The first page: what to wear today, an idea for a fit, and the newest pieces. */
+export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Props) {
+  const { types, outfits, plans, profile } = data
+  const owned = (data.items ?? []).filter((i) => i.owned)
+  const now = new Date()
+  const today = dayKey(now)
+  const fit = outfits.find((o) => o.id === plans[today])
+  const [openId, setOpenId] = useState<string>()
+  const open = outfits.find((o) => o.id === openId)
+  const [idea, setIdea] = useState<string[]>()
+  // The first idea comes as soon as the pieces are there. A piece that is gone since then takes the idea with it.
+  const pieces = idea?.every((id) => owned.some((i) => i.id === id)) ? idea : owned.length > 1 ? shuffled(owned, types) : []
+  if (pieces.length && pieces !== idea) setIdea(pieces)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const worn = !!data.wears[today] && !!fit
+  const favorites = outfits.filter((o) => !o.future && o.favorite)
+
+  async function wear() {
+    setBusy(true)
+    setProblem('')
+    try {
+      await data.saveWorn(today, worn ? null : fit!)
+    } catch (e) {
+      setProblem(messageOf(e))
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="page today">
+      <header className="top">
+        <div>
+          <p className="soft">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1>
+        </div>
+      </header>
+
+      {data.items && !owned.length ? (
+        <div className="center">
+          <Drawn pieces={['jacket', 'tee', 'sneakers']} />
+          <h2>Let’s fill your wardrobe</h2>
+          <p className="soft">Add a few pieces, and this page helps you choose what to wear.</p>
+          <button className="main" onClick={onAdd}>Add your first piece</button>
+        </div>
+      ) : data.items && (
+        <>
+          {problem && <p className="problem" role="alert">{problem}</p>}
+          <div className="duo">
+            <section aria-label="Today’s fit">
+              <h2>Today’s fit</h2>
+              {fit ? (
+                <>
+                  <button className="big tall look-at" aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} items={data.items} types={types} /></button>
+                  <strong>{fit.name}</strong>
+                  <div className="btns">
+                    <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
+                    <button className="quiet" onClick={onCalendar}>Change</button>
+                  </div>
+                </>
+              ) : (
+                <div className="big tall open">
+                  <Drawn pieces={['shirt', 'pants', 'boots']} />
+                  <p className="soft">Nothing planned for today yet.</p>
+                  {outfits.some((o) => !o.future) ? <button className="main" onClick={onCalendar}>Choose a fit</button> : <button className="main" onClick={() => onBuild([])}>Build your first fit</button>}
+                </div>
+              )}
+            </section>
+            {pieces.length > 0 && (
+              <section aria-label="How about this?">
+                <h2>How about this?</h2>
+                <div className="big tall idea-fit" key={pieces.join()}><Flat pieces={pieces} items={data.items} types={types} /></div>
+                <strong>A shuffle from your wardrobe</strong>
+                <div className="btns">
+                  <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
+                  <button className="quiet" onClick={() => setIdea(shuffled(owned, types, [], pieces))}>Another one</button>
+                </div>
+              </section>
+            )}
+          </div>
+          <section aria-label="Your newest pieces">
+            <h2>Your newest pieces</h2>
+            <PieceGrid shown={owned.slice(0, NEWEST)} types={types} inOrder onOpen={onPiece} />
+          </section>
+          {favorites.length > 0 && (
+            <section aria-label="Your favorites">
+              <h2>Your favorites</h2>
+              <FitGrid fits={favorites.slice(0, NEWEST)} items={data.items} types={types} onOpen={setOpenId} />
+            </section>
+          )}
+        </>
+      )}
+      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={() => onEdit(open)}><PlanDay outfit={open} data={data} /></OutfitSheet>}
+    </div>
+  )
+}

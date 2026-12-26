@@ -5,22 +5,24 @@ import { shuffled } from '../shuffle'
 import { type Sort, sorted } from '../sort'
 import { findType } from '../wardrobe'
 import { timesText, wornFits } from '../worn'
-import { Chip, Icon, messageOf, Sheet } from './bits'
+import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { ScanFit } from './Scan'
 import { SortSelect } from './SortSelect'
 
+export type OutfitsTab = 'fits' | 'calendar'
 interface Props {
   data: WardrobeData
+  tab: OutfitsTab
+  onTab: (tab: OutfitsTab) => void
   onEdit: (o: Outfit) => void
   onShuffle: (pieces: string[]) => void
 }
 
-export function Outfits({ data, onEdit, onShuffle }: Props) {
+export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
   const [openId, setOpenId] = useState<string>()
-  const [tab, setTab] = useState<'fits' | 'calendar'>('fits')
   const items = data.items ?? []
   const outfits = data.outfits.filter((o) => !o.future)
   const owned = items.filter((i) => i.owned)
@@ -37,8 +39,8 @@ export function Outfits({ data, onEdit, onShuffle }: Props) {
         <button className="quiet" disabled={!owned.length} onClick={() => onShuffle(shuffled(owned, data.types))}>Shuffle a fit</button>
       </header>
       <div className="row">
-        <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
-        <Chip on={tab === 'calendar'} onClick={() => setTab('calendar')}>Calendar</Chip>
+        <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>My fits</Chip>
+        <Chip on={tab === 'calendar'} onClick={() => onTab('calendar')}>Calendar</Chip>
       </div>
       {tab === 'calendar' ? (
         <Calendar data={data} onOpen={setOpenId} />
@@ -58,8 +60,10 @@ export function Outfits({ data, onEdit, onShuffle }: Props) {
       )}
       {tab === 'fits' && data.items && !outfits.length && (
         <div className="center">
+          <Drawn pieces={['pullover', 'pants', 'boots']} />
           <h2>No fits yet</h2>
           <p className="soft">Put your first one together from the pieces in your wardrobe.</p>
+          <button className="main" disabled={!owned.length} onClick={() => onShuffle([])}>Build your first fit</button>
         </div>
       )}
       {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={() => onEdit(open)}><PlanDay outfit={open} data={data} /></OutfitSheet>}
@@ -124,7 +128,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
 }
 
 /** Marks a fit as worn, picks a day for it, and lists the days it is planned for. */
-function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
+export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
   const today = dayKey(new Date())
   const [day, setDay] = useState<string>()
   const [busy, setBusy] = useState(false)

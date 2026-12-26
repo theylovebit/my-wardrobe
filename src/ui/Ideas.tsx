@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import type { Idea } from '../data/store'
 import { shrink } from '../photo'
 import { splitNote } from '../tobuy'
-import { messageOf, Sheet } from './bits'
+import { Drawn, messageOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { useBlobUrl } from './usePhoto'
 
@@ -35,6 +35,7 @@ export function Ideas({ data, onBuild }: Props) {
       </div>
       {data.items && !data.ideas.length && (
         <div className="center">
+          <Drawn pieces={['coat', 'pullover', 'scarf']} />
           <h2>No ideas yet</h2>
           <p className="soft">Save a photo of a fit you like, from a screenshot or your camera. Then build your own version of it.</p>
           <button className="main" onClick={add}>Add your first idea</button>

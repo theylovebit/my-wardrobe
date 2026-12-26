@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { drawing } from '../drawings'
-import type { ClothingType, Item } from '../wardrobe'
+import { BUILT_IN_TYPES, type ClothingType, findType, type Item } from '../wardrobe'
 import { calm } from '../theme'
 import { useBack } from './useBack'
 
@@ -8,6 +8,7 @@ const ICONS = {
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5Q5 15 12 15T19.5 20.5',
   heart: 'M12 20.5L4 12.5A5 5 0 0 1 12 6.5A5 5 0 0 1 20 12.5Z',
   gear: 'M4 7H13M17 7H20M4 17H7M11 17H20M15 5A2 2 0 1 0 15 9A2 2 0 1 0 15 5M9 15A2 2 0 1 0 9 19A2 2 0 1 0 9 15',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.5V4.5M12 19.5V21.5M2.5 12H4.5M19.5 12H21.5M5.3 5.3L6.7 6.7M17.3 17.3L18.7 18.7M5.3 18.7L6.7 17.3M17.3 6.7L18.7 5.3',
   hanger: 'M12 8a2 2 0 1 1 2-2c0 1.5-2 1.5-2 3L3 16c-1 1-.5 3 1 3h16c1.5 0 2-2 1-3L12 9',
   shirt: 'M8 3L3 6 1.5 11 5 12V21H19V12L22.5 11 21 6 16 3Q12 7 8 3Z',
   plus: 'M12 5V19M5 12H19',
@@ -35,6 +36,16 @@ export function Picture({ url, type, color, align = 'center' }: { url?: string; 
   return <span className="drawn" dangerouslySetInnerHTML={{ __html: drawing(type.id, type.slot, color, align) }} />
 }
 export const pictureOf = (item: Item, type: ClothingType) => ({ url: item.photoUrl, type, color: item.details.Color })
+
+const DRAWN_COLORS = ['Denim', 'Yellow', 'Red']
+/** Three drawn pieces on colored cards, for pages that have nothing to show yet. The middle one lies on top. */
+export function Drawn({ pieces }: { pieces: [string, string, string] }) {
+  return (
+    <div className="fan" aria-hidden="true">
+      {pieces.map((id, n) => <span key={id} dangerouslySetInnerHTML={{ __html: drawing(id, findType(BUILT_IN_TYPES, id).slot, DRAWN_COLORS[n]) }} />)}
+    </div>
+  )
+}
 
 export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onClick: () => void }) {
   return <button type="button" className="chip" aria-pressed={on} {...rest} />

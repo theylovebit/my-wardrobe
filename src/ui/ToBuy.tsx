@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { costLeft, isIdea, isWanted, money, moveOne, piecesLeft, splitNote, tick, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
-import { hue, Icon, messageOf, Picture, pictureOf } from './bits'
+import { Drawn, hue, Icon, messageOf, Picture, pictureOf } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 
@@ -97,6 +97,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
 
       {data.items && !list.length && (
         <div className="center">
+          <Drawn pieces={['boots', 'bag', 'jacket']} />
           <h2>Nothing to buy</h2>
           <p className="soft">Write down what your wardrobe is missing, such as two jackets or black boots.</p>
           <button className="main" onClick={add}>Add the first one</button>

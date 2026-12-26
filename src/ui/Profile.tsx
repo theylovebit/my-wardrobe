@@ -3,7 +3,7 @@ import type { PhotoChange, Profile as Person } from '../data/store'
 import type { Outfit } from '../outfit'
 import { squarePhoto } from '../photo'
 import { MEASURES, USUAL } from '../sizes'
-import { Chip, Icon, messageOf, Sheet } from './bits'
+import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Measurements } from './Measurements'
@@ -67,6 +67,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
       )}
       {tab !== 'body' && data.items && !shown.length && (
         <div className="center">
+          <Drawn pieces={['tee', 'jacket', 'cap']} />
           <p className="soft">{tab === 'fits' ? 'The fits you save show up here.' : 'Open a fit and tap the heart to keep it here.'}</p>
         </div>
       )}

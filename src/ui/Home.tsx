@@ -9,18 +9,19 @@ import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Future, type FutureTab } from './Future'
 import { Ideas } from './Ideas'
-import { Outfits } from './Outfits'
+import { Outfits, type OutfitsTab } from './Outfits'
 import { Avatar, Profile } from './Profile'
 import { ToBuy } from './ToBuy'
+import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
-const viewNow = (): View => (['outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'wardrobe'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
+const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -59,6 +60,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [look, switchLook] = useLook()
+  const [outfitsTab, setOutfitsTab] = useState<OutfitsTab>('fits')
+  /** A piece that was tapped on the first page, to be opened in the wardrobe. */
+  const [piece, setPiece] = useState<string>()
   const [futureTab, setFutureTab] = useState<FutureTab>('pieces')
   // Kept here so that the phone's back button or a refresh does not lose an unfinished outfit.
   const [draft, setDraft] = useDraft(false)
@@ -74,7 +78,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
 
   useEffect(() => {
     const follow = () => {
-      setView(viewNow())
+      const next = viewNow()
+      setView(next)
+      if (next !== 'wardrobe') setPiece(undefined)
       scrollTo(0, 0)
     }
     addEventListener('hashchange', follow)
@@ -100,6 +106,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           const { idea } = future ? futureDraft : draft
           change(blank(future))
           if (future) setFutureTab('fits')
+          else setOutfitsTab('fits')
           go(idea && !saved ? 'ideas' : future ? 'future' : 'outfits')
         }}
       />
@@ -113,7 +120,13 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       <span className="full">{name}</span>
     </button>
   )
-  // The bar at the bottom of a phone is full, so there it is at the top of every page.
+  // The bar at the bottom of a phone is full, so there these are at the top of every page.
+  const todayButton = (
+    <button className="home" aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}>
+      <Icon name="sun" />
+      Today
+    </button>
+  )
   const ideasButton = (
     <button className="ideas" aria-current={view === 'ideas' ? 'page' : undefined} onClick={() => go('ideas')}>
       <Icon name="bulb" />
@@ -130,6 +143,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
     <div className="shell">
       <nav aria-label="Main">
         <b>My Wardrobe</b>
+        {todayButton}
         {tab('wardrobe', 'hanger', 'Wardrobe')}
         {tab('outfits', 'shirt', 'Outfits')}
         {ideasButton}
@@ -143,7 +157,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       </nav>
       <main>
         <div className="topbar">
-          <b>My Wardrobe</b>
+          {todayButton}
           {ideasButton}
           {accountButton}
         </div>
@@ -153,8 +167,23 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
             {data.items ? 'The newest version could not be loaded.' : 'Your wardrobe could not be loaded.'} {data.problem} <button className="quiet" onClick={() => void data.reload()}>Try again</button>
           </p>
         )}
-        {view === 'outfits' ? (
-          <Outfits data={data} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
+        {view === 'today' ? (
+          <Today
+            data={data}
+            onEdit={build}
+            onBuild={(pieces) => build(blank(false, pieces))}
+            onPiece={(id) => {
+              setPiece(id)
+              go('wardrobe')
+            }}
+            onAdd={() => go('wardrobe')}
+            onCalendar={() => {
+              setOutfitsTab('calendar')
+              go('outfits')
+            }}
+          />
+        ) : view === 'outfits' ? (
+          <Outfits data={data} tab={outfitsTab} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'future' ? (
@@ -169,6 +198,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           <Wardrobe
             data={data}
             onBuild={(item: Item) => build(blank(false, [item.id]))}
+            first={piece}
             waiting={batch.rows.length}
             onSeveral={(files) => {
               if (files) batch.start(files)

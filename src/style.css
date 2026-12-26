@@ -178,10 +178,10 @@ nav [aria-current] .ico { fill: var(--field); }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: max(8px, env(safe-area-inset-top)) 8px 0 16px; }
 .topbar b { font: 600 16px/1 'Outfit Variable', sans-serif; color: var(--soft); }
-.topbar b { margin-right: auto; }
+.topbar .home { margin-right: auto; }
 .topbar button { padding: 0 10px; }
-.topbar .ideas[aria-current] { background: var(--tile); }
-.ideas, .account { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.topbar [aria-current] { background: var(--tile); }
+.home, .ideas, .account { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .topbar + .page, .topbar + .problem + .page { padding-top: 10px; }
 
 .avatar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--tile); }
@@ -211,7 +211,7 @@ textarea { font: inherit; font-weight: 400; font-size: 16px; color: inherit; wid
 .heart[aria-pressed='true'] { color: var(--go); border-color: var(--go); }
 .heart[aria-pressed='true'] .ico { fill: currentColor; }
 
-nav .ideas, nav .account, nav .full { display: none; }
+nav .home, nav .ideas, nav .account, nav .full { display: none; }
 
 .link { padding: 0; min-height: 40px; font-size: 14px; text-decoration: underline; color: var(--soft); }
 .answer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
@@ -277,6 +277,22 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .amount { display: flex; align-items: center; gap: 10px; }
 .amount b { font-size: 14px; font-weight: 600; margin-right: auto; }
 .amount output { min-width: 2ch; text-align: center; font-size: 18px; font-weight: 600; }
+
+/* the first page */
+.today section { display: grid; gap: 12px; align-content: start; }
+.today > section { margin-top: 30px; }
+.today .grid { margin-top: 0; }
+.today .top p { margin-bottom: 4px; }
+.duo { display: grid; gap: 30px; margin-top: 22px; }
+.idea-fit { background: var(--t1); animation: show 0.3s ease-out; }
+.look-at { width: 100%; }
+.today .open { height: auto; min-height: 270px; display: grid; place-items: center; align-content: center; gap: 14px; }
+.fan { display: flex; justify-content: center; margin: 4px 0 10px; }
+.fan span { width: 92px; height: 116px; padding: 14px; border-radius: 20px; background: var(--t1); transform: rotate(-9deg) translate(12px, 8px); }
+.fan span:nth-child(2) { position: relative; background: var(--t0); transform: scale(1.12); box-shadow: 0 0 0 4px var(--bg); }
+.fan span:nth-child(3) { background: var(--t3); transform: rotate(9deg) translate(-12px, 8px); }
+.today .open .fan span:nth-child(2) { box-shadow: 0 0 0 4px var(--field); }
+.fan svg { width: 100%; height: 100%; display: block; }
 
 /* outfits */
 .flat { position: relative; aspect-ratio: 430 / 706; height: 100%; max-width: 100%; margin: auto; }
@@ -344,7 +360,7 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .pick[aria-pressed='true'] .pic { border-color: var(--ink); }
 .none .pic { display: grid; place-items: center; color: var(--soft); font-size: 15px; }
 
-.signin { max-width: 380px; margin: auto; padding: 16vh 20px 40px; display: grid; gap: 16px; }
+.signin { max-width: 380px; margin: auto; padding: 8vh 20px 40px; display: grid; gap: 16px; }
 
 @media (min-width: 820px) {
   .calendar { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
@@ -367,7 +383,10 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   nav b { display: block; font: 600 24px/1 'Outfit Variable', sans-serif; padding: 0 12px 18px; order: -2; }
   nav button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 50px; padding: 0 14px; font-size: 16px; }
   nav [aria-current] { background: var(--tile); }
-  nav .ideas, nav .account { display: flex; }
+  nav .home, nav .ideas, nav .account { display: flex; gap: 12px; }
+  .today .open { height: min(54dvh, 480px); }
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
+  .today .rows { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   nav .account { margin-top: auto; }
   .views { justify-content: flex-start; left: 10px; }
   .readout { width: 184px; }
