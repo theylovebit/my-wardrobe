@@ -29,14 +29,40 @@ function useLook() {
 
 const blank = (future: boolean, pieces: string[] = []): Outfit => ({ id: crypto.randomUUID(), name: '', future, pieces })
 
+function useDraft(future: boolean) {
+  const key = future ? 'future-draft' : 'draft'
+  const [draft, setDraft] = useState<Outfit>(() => JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? blank(future))
+  useEffect(() => sessionStorage.setItem(key, JSON.stringify(draft)), [key, draft])
+  return [draft, setDraft] as const
+}
+
+/** Whether there is a connection. Calls `back` once it returns. */
+function useOnline(back: () => Promise<void>) {
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const change = () => {
+      setOnline(navigator.onLine)
+      if (navigator.onLine) void back()
+    }
+    addEventListener('online', change)
+    addEventListener('offline', change)
+    return () => {
+      removeEventListener('online', change)
+      removeEventListener('offline', change)
+    }
+  }, [back])
+  return online
+}
+
 export function Home({ store, account }: { store: Store; account?: { email?: string; signOut: () => void } }) {
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [look, switchLook] = useLook()
   const [futureTab, setFutureTab] = useState<FutureTab>('pieces')
-  // Kept here so that the phone's back button does not lose an unfinished outfit.
-  const [draft, setDraft] = useState(() => blank(false))
-  const [futureDraft, setFutureDraft] = useState(() => blank(true))
+  // Kept here so that the phone's back button or a refresh does not lose an unfinished outfit.
+  const [draft, setDraft] = useDraft(false)
+  const [futureDraft, setFutureDraft] = useDraft(true)
+  const online = useOnline(data.reload)
 
   useEffect(() => {
     const follow = () => {
@@ -103,7 +129,8 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           <b>My Wardrobe</b>
           {accountButton}
         </div>
-        {data.problem && (
+        {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
+        {online && data.problem && (
           <p className="problem" role="alert">
             Your wardrobe could not be loaded. {data.problem} <button className="quiet" onClick={() => void data.reload()}>Try again</button>
           </p>

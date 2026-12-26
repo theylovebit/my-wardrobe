@@ -9,6 +9,7 @@ html {
   --line: light-dark(#e5d6db, #453a41);
   --tile: light-dark(#f3e9ec, #4b4047);
   --field: light-dark(#ecd6de, #6a4a59);
+  --glow: light-dark(#f7e8ed, #7d5e6d);
   --go: light-dark(#c02649, #ff8399);
   --on-go: light-dark(#fff, #2b0d15);
   /* tiles */
@@ -205,7 +206,7 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .flat > * { position: absolute; display: block; }
 button.piece { min-height: 0; padding: 0; border-radius: 8px; }
 button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
-.scan { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--field), var(--ink) 14%), var(--field) 70%); }
+.scan { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 42%, var(--glow), var(--field) 70%); }
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--go); stroke-width: 2; stroke-linejoin: round; }
 .beam .dot { fill: var(--go); stroke: none; }
 .beam circle { transform-box: fill-box; transform-origin: center; animation: aim 0.2s ease-out; }
@@ -234,7 +235,7 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; }
 .bar h1 { font-size: 17px; }
 .strong { font-weight: 600; }
-.stage { position: relative; flex: 1; min-height: 0; padding: 8px; background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--field), var(--ink) 14%), var(--field) 70%); }
+.stage { position: relative; flex: 1; min-height: 0; padding: 8px; background: radial-gradient(circle at 50% 42%, var(--glow), var(--field) 70%); }
 .switch { display: flex; gap: 4px; padding: 4px; background: var(--tile); border-radius: 24px; }
 .switch button { flex: 1; min-height: 40px; font-size: 15px; font-weight: 500; }
 .switch [aria-pressed='true'] { background: var(--bg); font-weight: 600; }

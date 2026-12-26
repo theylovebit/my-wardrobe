@@ -75,7 +75,7 @@ export function Wardrobe({ data, onBuild }: Props) {
           <button className="main" onClick={add}>Add your first piece</button>
         </div>
       )}
-      {owned.length > 0 && !shown.length && <p className="center soft">Nothing matches. Try removing a filter.</p>}
+      {owned.length > 0 && !shown.length && <p className="center soft">{search.text ? `Nothing matches “${search.text}”.` : 'Nothing here yet.'}{count > 0 && ' Try removing a filter.'}</p>}
 
       {open?.sheet === 'edit' && (
         <EditSheet

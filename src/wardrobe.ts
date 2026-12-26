@@ -142,7 +142,7 @@ export function searchItems(items: Item[], types: ClothingType[], s: Search): It
       const own = key === TYPE_FILTER ? i.kind : i.details[key]
       if (values.length && (!own || !values.includes(own))) return false
     }
-    const hay = [i.name, t.name, ...Object.values(i.details)].join(' ').toLowerCase()
+    const hay = [i.name, t.name, PARTS.find((p) => p.id === partOf(t))?.name, ...Object.values(i.details)].join(' ').toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { drawing } from '../drawings'
 import type { ClothingType, Item } from '../wardrobe'
+import { useBack } from './useBack'
 
 const ICONS = {
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5Q5 15 12 15T19.5 20.5',
@@ -37,6 +38,7 @@ export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onCli
 
 export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  useBack(onClose)
   useEffect(() => {
     const dialog = ref.current!
     if (!dialog.open) dialog.showModal()

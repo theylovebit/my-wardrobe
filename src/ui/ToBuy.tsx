@@ -47,7 +47,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
       <header className="top">
         <div>
           <h1>To buy</h1>
-          <p className="soft small">{data.items ? `${left} ${left === 1 ? 'piece' : 'pieces'} to go` : ' '}</p>
+          <p className="soft small">{left > 0 ? `${left} ${left === 1 ? 'piece' : 'pieces'} to go` : ' '}</p>
         </div>
         <button className="main" disabled={!data.items} onClick={add}>Add to list</button>
       </header>
