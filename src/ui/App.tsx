@@ -8,6 +8,7 @@ import { Home } from './Home'
 import { DropArea } from './Pictures'
 import { NewPassword } from './NewPassword'
 import { SignIn } from './SignIn'
+import { useUpdate } from './useUpdate'
 
 const local = supabase ? null : new LocalStore()
 const localSocial = new LocalSocial()
@@ -17,6 +18,8 @@ export function App() {
   const [user, setUser] = useState(() => storedUser() ?? undefined)
   const [known, setKnown] = useState(false)
   const [resetting, setResetting] = useState(cameToReset)
+
+  const update = useUpdate()
 
   useEffect(() => {
     if (!supabase) return
@@ -42,6 +45,6 @@ export function App() {
         <NewPassword onDone={() => setResetting(false)} />
       </main>
     )
-  if (store && !resetting) return <><Home key={userId ?? 'local'} store={store} social={social} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} /><DropArea /></>
-  return known ? <SignIn /> : <p className="center soft">Opening your wardrobe…</p>
+  if (store && !resetting) return <><Home key={userId ?? 'local'} store={store} social={social} update={update} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} /><DropArea /></>
+  return known ? <SignIn update={update} /> : <p className="center soft">Opening your wardrobe…</p>
 }

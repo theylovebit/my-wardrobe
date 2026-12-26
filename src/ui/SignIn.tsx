@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { googleIsOn, linkFailed, notInvited, supabase } from '../data/supabase'
+import { type Update, Version } from './useUpdate'
 import { Legal, Drawn, messageOf } from './bits'
 
 type Mode = 'in' | 'forgot'
@@ -13,7 +14,7 @@ const PROBLEMS: Record<string, string> = {
   over_email_send_rate_limit: 'Too many emails were sent just now. Try again in an hour.',
 }
 
-export function SignIn() {
+export function SignIn({ update }: { update: Update }) {
   const [mode, setMode] = useState<Mode>('in')
   const [busy, setBusy] = useState(false)
   const [google, setGoogle] = useState(false)
@@ -84,6 +85,7 @@ export function SignIn() {
       {mode === 'in' && <button type="button" className="link" onClick={() => change('forgot')}>Forgot your password?</button>}
       {mode === 'forgot' && <button type="button" className="quiet" onClick={() => change('in')}>Back to sign in</button>}
       <Legal />
+      <Version update={update} />
     </form>
   )
 }

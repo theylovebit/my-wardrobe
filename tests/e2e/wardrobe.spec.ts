@@ -1500,8 +1500,25 @@ test('an open app offers to reload when a new version is there', async ({ page }
   await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
   await expect(page.getByText('A new version of the app is ready.')).toBeVisible()
-  await page.getByRole('button', { name: 'Reload' }).click()
+  await page.getByRole('status').getByRole('button', { name: 'Update' }).click()
   await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
+})
+
+test('every page says which version it is', async ({ page }) => {
+  const line = page.locator('.version')
+  await expect(line).toContainText(/^Version (test|\d+), \d+ \w+ \d{4}/)
+  await expect(line).toContainText('Latest version')
+  // A newer one is out.
+  await page.route('**/version.json*', (r) => r.fulfill({ json: { number: 1e9, date: '2099-01-01' } }))
+  await page.reload()
+  await expect(line.getByRole('button', { name: 'Update' })).toBeVisible()
+  await expect(line).not.toContainText('Latest version')
+  // Photos that still wait to be added would be lost, so they come first.
+  await page.locator('input[type=file][multiple]').or(page.getByRole('button', { name: 'Add piece' })).first().click()
+  await page.locator('input[type=file][multiple]').setInputFiles([1, 2].map((n) => ({ name: `${n}.png`, mimeType: 'image/png', buffer: Buffer.from('') })))
+  await expect(page.getByRole('heading', { name: 'New photos' })).toBeVisible()
+  await expect(line).toContainText('Add your new photos first')
+  await expect(page.getByRole('button', { name: 'Update' })).toHaveCount(0)
 })
 
 test('paste and drag pictures in', async ({ page }) => {

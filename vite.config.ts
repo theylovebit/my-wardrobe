@@ -2,11 +2,17 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
+// Every publish gets the next number. The date is the day it was built.
+const version = { number: Number(process.env.GITHUB_RUN_NUMBER ?? 0), date: new Date().toISOString().slice(0, 10) }
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(version) },
   // GitHub Pages serves the app from https://<user>.github.io/my-wardrobe/
   base: '/my-wardrobe/',
   plugins: [
     react(),
+    // The open app compares itself with this file, which is never kept offline.
+    { name: 'version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(version) }) } },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
