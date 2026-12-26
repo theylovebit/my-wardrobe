@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Store } from '../data/store'
 import type { Outfit } from '../outfit'
+import { applyColors } from '../theme'
 import type { Item } from '../wardrobe'
 import { Icon } from './bits'
 import { BatchPage, useBatch } from './Batch'
@@ -20,11 +21,7 @@ const go = (v: View) => {
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
-  useEffect(() => {
-    document.documentElement.dataset.look = look
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', look === 'dark' ? '#181417' : '#fffafa')
-    localStorage.setItem('look', look)
-  }, [look])
+  useEffect(() => applyColors({ look }), [look])
   return [look, () => setLook(look === 'dark' ? 'light' : 'dark')] as const
 }
 
@@ -64,6 +61,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const [draft, setDraft] = useDraft(false)
   const [futureDraft, setFutureDraft] = useDraft(true)
   const online = useOnline(data.reload)
+  // The theme belongs to the person, so it is the same on the phone and the computer.
+  const theme = data.items && (data.settings.theme ?? 'berry')
+  useEffect(() => applyColors({ theme }), [theme])
   const batch = useBatch()
 
   useEffect(() => {

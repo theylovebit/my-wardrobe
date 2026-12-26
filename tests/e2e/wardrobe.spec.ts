@@ -959,3 +959,35 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await button('Delete for good').click()
   await expect(page.getByText('No ideas yet')).toBeVisible()
 })
+
+test('every color theme is readable in dark and light, and the choice is remembered', async ({ page }) => {
+  await page.getByRole('button', { name: 'Profile' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  for (const look of ['Dark', 'Light'])
+    for (const theme of ['Forest', 'Ocean', 'Lavender', 'Honey', 'Mono', 'Berry']) {
+      await page.getByRole('button', { name: look, exact: true }).click()
+      await page.getByRole('button', { name: theme, exact: true }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
+      // The contrast of text on what lies behind it, as the web accessibility rules measure it.
+      const worst = await page.evaluate(() => {
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+        const probe = document.body.appendChild(document.createElement('i'))
+        const light = (name: string) => {
+          probe.style.color = `var(${name})`
+          ctx.fillStyle = getComputedStyle(probe).color
+          ctx.fillRect(0, 0, 1, 1)
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+        }
+        const pairs = [['--ink', '--bg'], ['--soft', '--bg'], ['--ink', '--tile'], ['--ink', '--field'], ['--on-go', '--go'], ['--go', '--bg']]
+        const all = pairs.map(([a, b]) => ({ pair: `${a} on ${b}`, ratio: (Math.max(light(a!), light(b!)) + 0.05) / (Math.min(light(a!), light(b!)) + 0.05) }))
+        probe.remove()
+        return all.sort((a, b) => a.ratio - b.ratio)[0]!
+      })
+      expect(worst.ratio, `${theme} ${look}: ${worst.pair}`).toBeGreaterThan(4.5)
+    }
+  await page.getByRole('button', { name: 'Ocean', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean')
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
+})

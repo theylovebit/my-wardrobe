@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CUTS, REGIONS, type Settings } from '../sizes'
-import { Chip, messageOf, Sheet } from './bits'
+import { THEMES } from '../theme'
+import { Chip, Icon, messageOf, Sheet } from './bits'
 import { NewPassword } from './NewPassword'
 
 interface Props {
@@ -25,6 +26,17 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
         <h3>Look</h3>
         <div className="wrap">
           {['dark', 'light'].map((l) => <Chip key={l} on={look === l} onClick={() => look !== l && onSwitchLook()}>{l === 'dark' ? 'Dark' : 'Light'}</Chip>)}
+        </div>
+      </section>
+      <section>
+        <h3>Colors</h3>
+        <div className="themes">
+          {THEMES.map((t) => (
+            <button key={t.id} type="button" data-theme={t.id} aria-pressed={(settings.theme ?? 'berry') === t.id} onClick={() => save({ ...settings, theme: t.id })}>
+              <span><i /><i /><i />{(settings.theme ?? 'berry') === t.id && <Icon name="check" />}</span>
+              {t.name}
+            </button>
+          ))}
         </div>
       </section>
       <section>

@@ -1,8 +1,10 @@
+import type { Theme } from './theme'
 import type { ClothingType } from './wardrobe'
 
 export type Region = 'EU' | 'UK' | 'US'
 export type Cut = 'men' | 'women'
 export interface Settings {
+  theme?: Theme
   region: Region
   /** Which number charts to use. Unset until the person picks one. */
   cut?: Cut
