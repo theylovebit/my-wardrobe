@@ -24,9 +24,23 @@ const FRIENDS = ['Blue Green', 'Olive Orange', 'Pink Red', 'Pink Purple', 'Blue 
 const BARE_SHOES = ['sandals', 'heels', 'flats', 'clogs']
 const BIG: Slot[] = ['base', 'outer', 'full', 'bottom', 'shoes']
 
+/** Remembers the answer for each piece. */
+function once<T>(ask: (i: Item) => T) {
+  const known = new Map<Item, T>()
+  return (i: Item): T => {
+    if (!known.has(i)) known.set(i, ask(i))
+    return known.get(i)!
+  }
+}
+
 /** Puts pieces together that make sense: it tries many fits that follow the rules, and takes one of the best. */
 export function shuffled(items: Item[], types: ClothingType[], { keep = [], before = [], colors = {}, worn, now = new Date(), random = Math.random }: ShuffleOptions = {}): string[] {
-  const slotOf = (i: Item) => findType(types, i.kind).slot
+  // Every try looks at the same pieces, so what is known about them is worked out once.
+  const slotOf = once((i) => findType(types, i.kind).slot)
+  const seasons = once(seasonsOf)
+  const mood = once(moodOf)
+  const suits = once((i) => fitsSeason(i, season))
+  const colorOf = once((i) => colorOfPiece(i, colors[i.id]))
   const kept = items.filter((i) => keep.includes(i.id))
   const season = seasonNow(now)
   const cold = season === 'Winter' || season === 'Fall'
@@ -87,21 +101,21 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], befo
     const big = fit.filter((i) => BIG.includes(slotOf(i)))
 
     // Weather: nothing for the snow next to something for the beach, and rather what suits this time of year.
-    const warmth = fit.map((i) => (seasonsOf(i).length ? (seasonsOf(i).every((s) => s === 'Summer') ? 1 : seasonsOf(i).every((s) => s === 'Winter') ? -1 : 0) : WARM.includes(i.kind) ? 1 : COLD.includes(i.kind) ? -1 : 0))
+    const warmth = fit.map((i) => (seasons(i).length ? (seasons(i).every((s) => s === 'Summer') ? 1 : seasons(i).every((s) => s === 'Winter') ? -1 : 0) : WARM.includes(i.kind) ? 1 : COLD.includes(i.kind) ? -1 : 0))
     if (warmth.includes(1) && warmth.includes(-1)) points -= 12
-    for (const i of fit) if (!fitsSeason(i, season)) points -= 3
-    const told = fit.map(seasonsOf).filter((s) => s.length)
+    for (const i of fit) if (!suits(i)) points -= 3
+    const told = fit.map(seasons).filter((s) => s.length)
     if (told.some((a) => told.some((b) => !a.some((s) => b.includes(s))))) points -= 8
 
     // Occasion: running tights don't go with a blazer.
-    const moods = fit.map((i) => moodOf(i))
+    const moods = fit.map(mood)
     points -= Math.max(0, Math.max(...moods) - Math.min(...moods) - 2) * 3
     const occasions = fit.map((i) => partsOf(i.details.Occasion ?? '')).filter((o) => o.length)
     if (occasions.length > 1) points += occasions.some((a) => occasions.some((b) => !a.some((o) => b.includes(o)))) ? -4 : 1.5
 
     // Colors: quiet ones with one or two strong ones.
-    const shades = [...new Set(big.flatMap((i) => colorOfPiece(i, colors[i.id]) ?? (i.kind === 'jeans' ? 'Denim' : [])))]
-    const denim = big.some((i) => i.kind === 'jeans' && colorOfPiece(i, colors[i.id]) === 'Blue')
+    const shades = [...new Set(big.flatMap((i) => colorOf(i) ?? (i.kind === 'jeans' ? 'Denim' : [])))]
+    const denim = big.some((i) => i.kind === 'jeans' && colorOf(i) === 'Blue')
     const strong = shades.filter((c) => !QUIET.includes(c) && !(c === 'Blue' && denim))
     if (strong.length === 1) points += 1
     if (strong.length === 2) points += FRIENDS.includes([...strong].sort().join(' ')) ? 1 : -2.5
