@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import type { NewPhoto } from '../data/store'
 import { isJeans, sizeRows, usesCut } from '../sizes'
 import { MOST, readPrice } from '../tobuy'
@@ -7,6 +7,7 @@ import { pieceNames } from '../names'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { NameIdeas } from './NameIdeas'
+import { PhotoField } from './Pictures'
 import { SizeGuide } from './SizeGuide'
 import { Tags } from './Tags'
 import { TouchUpSheet } from './TouchUp'
@@ -21,6 +22,8 @@ interface Props {
   data: WardrobeData
   onClose: () => void
   onSave: (item: Item, photo?: NewPhoto) => Promise<void>
+  /** A picture that was dropped or pasted before the form was open. */
+  firstPhoto?: File
   /** Takes several photos at once instead of this one form. */
   onSeveral?: (files: File[]) => void
   onRemove?: () => Promise<void>
@@ -28,7 +31,7 @@ interface Props {
 
 const slotsOf = (part: Part) => SLOTS.filter((s) => s.part === part)
 
-export function EditSheet({ title, submit, start, data, onClose, onSave, onSeveral, onRemove }: Props) {
+export function EditSheet({ title, submit, start, data, onClose, onSave, firstPhoto, onSeveral, onRemove }: Props) {
   const { items = [], types, settings } = data
   const [name, setName] = useState(start.name)
   const [part, setPart] = useState<Part | undefined>(start.kind ? partOf(findType(types, start.kind)) : undefined)
@@ -44,6 +47,9 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   const [busy, setBusy] = useState(false)
 
   const photo = usePhoto(start, data.openPhoto)
+  useEffect(() => {
+    if (firstPhoto) photo.pick(firstPhoto)
+  }, [firstPhoto])
   const [touching, setTouching] = useState(false)
   const [guide, setGuide] = useState(false)
   const type = findType(types, kind)
@@ -140,18 +146,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
             {photo.canTouchUp && <Chip onClick={() => { photo.startTouchUp(); setTouching(true) }}>Touch up</Chip>}
           </div>
         )}
-        <label className="file">
-          {photo.url ? 'Choose another photo' : 'Take or upload a photo'}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) photo.pick(file)
-            }}
-          />
-        </label>
+        <PhotoField text={photo.url ? 'Choose another photo' : 'Take or upload a photo'} dropText={photo.url ? 'Drop it here to use this photo instead' : onSeveral ? 'Drop one picture, or several at once' : 'Drop the picture here'} onPick={photo.pick} onSeveral={photo.url ? undefined : onSeveral} />
         {onSeveral && !photo.url && (
           <label className="file plain">
             Add several photos at once

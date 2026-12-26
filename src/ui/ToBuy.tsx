@@ -7,8 +7,9 @@ import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
+import { usePictures } from './Pictures'
 
-type Open = { sheet: 'add' | 'edit'; start: Item } | { sheet: 'move'; start: Item; rest?: Wanted }
+type Open = { sheet: 'add' | 'edit'; start: Item; photo?: File } | { sheet: 'move'; start: Item; rest?: Wanted }
 
 const TEXTS = {
   add: { title: 'Add to your list', submit: 'Add to list' },
@@ -28,7 +29,8 @@ export function ToBuy({ data }: { data: WardrobeData }) {
   const list = items.filter(isWanted)
   const bought = history(items)
   const tints = tintsFor(list.map((i) => i.id))
-  const add = () => setOpen({ sheet: 'add', start: { ...blankItem(), owned: false, to_buy: { amount: 1, got: 0, note: '' } } })
+  const add = (photo?: File) => setOpen({ sheet: 'add', start: { ...blankItem(), owned: false, to_buy: { amount: 1, got: 0, note: '' } }, photo })
+  usePictures('Drop it here to put it on your list', ([file]) => add(file), !!data.items)
   // What is wanted most comes first, and everything else is grouped by where it is worn.
   const groups = [
     { name: 'Want most', rows: list.filter((i) => i.favorite) },
@@ -103,7 +105,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
     <div className="page">
       <header className="top">
         <h1>To buy</h1>
-        <button className="main" disabled={!data.items} onClick={add}>Add to list</button>
+        <button className="main" disabled={!data.items} onClick={() => add()}>Add to list</button>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {moved && <p className="problem" role="status">{moved} is in your wardrobe now.</p>}
@@ -123,7 +125,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
           <Drawn pieces={['boots', 'bag', 'jacket']} />
           <h2>Nothing to buy</h2>
           <p className="soft">Write down what your wardrobe is missing, such as two jackets or black boots.</p>
-          <button className="main" onClick={add}>Add the first one</button>
+          <button className="main" onClick={() => add()}>Add the first one</button>
         </div>
       )}
 
@@ -150,6 +152,7 @@ export function ToBuy({ data }: { data: WardrobeData }) {
       {open && (
         <EditSheet
           key={open.start.id}
+          firstPhoto={open.sheet === 'add' ? open.photo : undefined}
           {...TEXTS[open.sheet]}
           start={open.start}
           data={data}

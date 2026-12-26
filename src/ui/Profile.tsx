@@ -3,6 +3,7 @@ import type { Social } from '../data/social'
 import type { PhotoChange, Profile as Person } from '../data/store'
 import type { Outfit } from '../outfit'
 import { toUsername, USERNAME } from '../post'
+import { PhotoField } from './Pictures'
 import { squarePhoto } from '../photo'
 import { MEASURES, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
@@ -174,18 +175,7 @@ export function EditProfile({ profile, title = 'Edit profile', intro, mustName, 
         <div className="face">
           <Avatar url={url} />
           <div>
-            <label className="file">
-              {url ? 'Choose another picture' : 'Choose a picture'}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  if (file) void pick(file)
-                }}
-              />
-            </label>
+            <PhotoField text={url ? 'Choose another picture' : 'Choose a picture'} dropText="Drop your profile picture here" onPick={(file) => void pick(file)} />
             {url && <button type="button" className="link" onClick={() => setPhoto(null)}>Remove picture</button>}
           </div>
         </div>

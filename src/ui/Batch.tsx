@@ -6,6 +6,7 @@ import { pieceNames } from '../names'
 import { Icon, messageOf } from './bits'
 import type { WardrobeData } from './data'
 import { NameIdeas } from './NameIdeas'
+import { usePictures } from './Pictures'
 import { useColors } from './useColors'
 import { useBlobUrl } from './usePhoto'
 
@@ -104,6 +105,8 @@ export function BatchPage({ batch, data, onDone }: { batch: Batch; data: Wardrob
     }
     setSaving(0)
   }
+
+  usePictures('Drop more pictures here', start)
 
   const picker = (text: string) => (
     <label className="file">

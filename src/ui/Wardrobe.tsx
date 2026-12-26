@@ -4,6 +4,7 @@ import { dayKey, dayName } from '../calendar'
 import { type Sort, sorted } from '../sort'
 import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
+import { usePictures } from './Pictures'
 import { SortSelect } from './SortSelect'
 import { Chip, Drawn } from './bits'
 import { deletePiece, pieceActions } from './actions'
@@ -12,7 +13,7 @@ import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
 import { ItemSheet } from './ItemSheet'
 
-type Open = { sheet: 'edit'; item?: Item; start: Item } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
+type Open = { sheet: 'edit'; item?: Item; start: Item; photo?: File } | { sheet: 'item'; id: string } | { sheet: 'filters' } | null
 
 interface Props {
   data: WardrobeData
@@ -41,6 +42,7 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
   const count = filterCount(search.filters)
   const close = () => setOpen(null)
   const add = () => setOpen({ sheet: 'edit', start: blankItem() })
+  usePictures('Drop one picture, or several at once', (files) => (files.length > 1 ? onSeveral(files) : setOpen({ sheet: 'edit', start: blankItem(), photo: files[0] })), !!items)
   const current = open?.sheet === 'item' ? owned.find((i) => i.id === open.id) : undefined
 
   return (
@@ -107,6 +109,7 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           submit={open.item ? 'Save' : 'Add to wardrobe'}
           start={open.start}
           data={data}
+          firstPhoto={open.photo}
           onSeveral={open.item ? undefined : onSeveral}
           onClose={close}
           onSave={async (item, photo) => {

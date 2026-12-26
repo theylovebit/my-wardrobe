@@ -1503,3 +1503,76 @@ test('an open app offers to reload when a new version is there', async ({ page }
   await page.getByRole('button', { name: 'Reload' }).click()
   await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
 })
+
+test('paste and drag pictures in', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const picture = await cutOutPicture(page)
+  /** Sends what a browser sends for a paste or a drag. */
+  const send = (what: 'paste' | 'dragover' | 'drop', { count = 1, html = '', links = '', on = 'body' } = {}) =>
+    page.evaluate(
+      ({ what, count, html, links, on, picture }) => {
+        const data = new DataTransfer()
+        const bytes = Uint8Array.from(atob(picture), (c) => c.charCodeAt(0))
+        for (let i = 0; i < count; i++) data.items.add(new File([bytes], `${i}.png`, { type: 'image/png' }))
+        if (html) data.setData('text/html', html)
+        if (links) data.setData('text/uri-list', links)
+        const event = what === 'paste' ? new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }) : new DragEvent(what, { dataTransfer: data, bubbles: true, cancelable: true })
+        document.querySelector(on)!.dispatchEvent(event)
+        return event.defaultPrevented
+      },
+      { what, count, html, links, on, picture },
+    )
+
+  // Over the wardrobe, a drag shows where it goes, and a picture opens the form.
+  await send('dragover')
+  await expect(page.locator('.droparea')).toContainText('Drop one picture, or several at once')
+  await send('drop')
+  await expect(page.locator('.droparea')).toHaveCount(0)
+  const form = page.getByRole('dialog', { name: 'Add a piece' })
+  await expect(form.locator('.big img')).toBeVisible()
+  const first = await form.locator('.big img').getAttribute('src')
+
+  // Text that is pasted into a field stays text. A picture replaces the one in the form.
+  await choose(page, 'T-shirt')
+  expect(await send('paste', { count: 0, html: '<img src="https://example.com/a.png">', on: 'dialog input:not([type=file])' })).toBe(false)
+  await expect(button('Touch up')).toBeVisible()
+  await send('paste')
+  await expect.poll(() => form.locator('.big img').getAttribute('src')).not.toBe(first)
+  await expect(button('Touch up')).toBeVisible()
+
+  // Nothing is taken while something else covers the form.
+  await button('Touch up').click()
+  await send('dragover')
+  await expect(page.locator('.droparea')).toHaveCount(0)
+  await page.getByRole('dialog', { name: 'Touch up' }).getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog', { name: 'Touch up' })).toHaveCount(0)
+
+  // A website that keeps its pictures to itself.
+  await page.route('https://shop.example/**', (r) => r.abort())
+  await send('drop', { count: 0, html: '<a href="https://shop.example/"><img src="https://shop.example/a.jpg"></a>', links: 'https://shop.example/' })
+  await expect(page.getByRole('alert')).toContainText('Copy image')
+  await button('Close message').click()
+  // And one that shares them.
+  await page.route('https://open.example/**', (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from(picture, 'base64') }))
+  const before = await form.locator('.big img').getAttribute('src')
+  await send('drop', { count: 0, html: '<img src="https://open.example/a.png">' , links: 'https://open.example/a.png' })
+  await expect.poll(() => form.locator('.big img').getAttribute('src')).not.toBe(before)
+  await expect(button('Touch up')).toBeVisible()
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Several go to their own page, and more can be added there.
+  await send('drop', { count: 2 })
+  await expect(page.getByRole('heading', { name: 'New photos' })).toBeVisible()
+  await send('paste')
+  await expect(page.locator('.batch li')).toHaveCount(3)
+
+  for (const [menuName, dialog] of [['To buy', 'Add to your list'], ['Future pieces', 'Add a piece you don’t own'], ['Ideas', 'Add an idea']] as const) {
+    await page.getByRole('navigation').getByRole('button', { name: menuName, exact: true }).or(page.locator('.topbar').getByRole('button', { name: menuName, exact: true })).filter({ visible: true }).first().click()
+    await expect(page.getByRole('heading', { level: 1, name: menuName })).toBeVisible()
+    await send('paste')
+    await expect(page.getByRole('dialog', { name: dialog }).locator('img').first()).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+})

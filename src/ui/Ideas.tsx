@@ -1,5 +1,6 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import type { Idea } from '../data/store'
+import { PhotoField, usePictures } from './Pictures'
 import { shrink } from '../photo'
 import { splitNote } from '../tobuy'
 import { Drawn, messageOf, Sheet } from './bits'
@@ -19,7 +20,12 @@ export function Ideas({ data, onBuild }: Props) {
   const [openId, setOpenId] = useState<string>()
   const [editing, setEditing] = useState<Idea>()
   const open = data.ideas.find((i) => i.id === openId)
-  const add = () => setEditing({ id: crypto.randomUUID(), name: '', note: '', photo: '' })
+  const [dropped, setDropped] = useState<File>()
+  const add = (file?: File) => {
+    setDropped(file)
+    setEditing({ id: crypto.randomUUID(), name: '', note: '', photo: '' })
+  }
+  usePictures('Drop it here to save it as an idea', ([file]) => add(file), !!data.items)
 
   const ideaActions = (i: Idea): Action[] => [
     { name: 'Build it with my pieces', run: () => onBuild(i, false) },
@@ -39,7 +45,7 @@ export function Ideas({ data, onBuild }: Props) {
     <div className="page">
       <header className="top">
         <h1>Ideas</h1>
-        {data.ideas.length > 0 && <button className="main" onClick={add}>Add idea</button>}
+        {data.ideas.length > 0 && <button className="main" onClick={() => add()}>Add idea</button>}
       </header>
       <div className="grid">
         {data.ideas.map((i) => (
@@ -53,7 +59,7 @@ export function Ideas({ data, onBuild }: Props) {
           <Drawn pieces={['coat', 'pullover', 'scarf']} />
           <h2>No ideas yet</h2>
           <p className="soft">Save a photo of a fit you like, from a screenshot or your camera. Then build your own version of it.</p>
-          <button className="main" onClick={add}>Add your first idea</button>
+          <button className="main" onClick={() => add()}>Add your first idea</button>
         </div>
       )}
       {open && !editing && (
@@ -61,6 +67,7 @@ export function Ideas({ data, onBuild }: Props) {
       )}
       {editing && (
         <EditIdea
+          firstPhoto={editing.photo ? undefined : dropped}
           start={editing}
           onClose={() => setEditing(undefined)}
           onSave={async (idea, photo) => {
@@ -90,7 +97,7 @@ function IdeaSheet({ idea, onClose, onEdit, onBuild, actions }: { idea: Idea; on
   )
 }
 
-function EditIdea({ start, onClose, onSave }: { start: Idea; onClose: () => void; onSave: (idea: Idea, photo?: Blob) => Promise<void> }) {
+function EditIdea({ start, firstPhoto, onClose, onSave }: { start: Idea; firstPhoto?: File; onClose: () => void; onSave: (idea: Idea, photo?: Blob) => Promise<void> }) {
   const [name, setName] = useState(start.name)
   const [note, setNote] = useState(start.note)
   const [photo, setPhoto] = useState<Blob>()
@@ -106,6 +113,10 @@ function EditIdea({ start, onClose, onSave }: { start: Idea; onClose: () => void
       setProblem('That picture could not be opened. Try a JPG or PNG.')
     }
   }
+
+  useEffect(() => {
+    if (firstPhoto) void pick(firstPhoto)
+  }, [firstPhoto])
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -123,18 +134,7 @@ function EditIdea({ start, onClose, onSave }: { start: Idea; onClose: () => void
     <Sheet title={start.photo ? 'Edit idea' : 'Add an idea'} onClose={onClose}>
       <form onSubmit={save}>
         {url && <img className="look" src={url} alt="" />}
-        <label className="file">
-          {url ? 'Choose another photo' : 'Take or upload a photo'}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void pick(file)
-            }}
-          />
-        </label>
+        <PhotoField text={url ? 'Choose another photo' : 'Take or upload a photo'} dropText="Drop the photo of the fit here" onPick={(file) => void pick(file)} />
         <label>
           Name
           <input maxLength={120} placeholder="For example, rainy day in grey" value={name} onChange={(e) => setName(e.target.value)} />

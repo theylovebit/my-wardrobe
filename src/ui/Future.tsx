@@ -7,10 +7,11 @@ import { deletePiece, fitActions, pieceActions } from './actions'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
+import { usePictures } from './Pictures'
 import { ItemSheet } from './ItemSheet'
 import { OutfitSheet } from './Outfits'
 
-type Open = { sheet: 'fit' | 'piece'; id: string } | { sheet: 'edit'; start: Item; isNew: boolean }
+type Open = { sheet: 'fit' | 'piece'; id: string } | { sheet: 'edit'; start: Item; isNew: boolean; photo?: File }
 
 export type FutureTab = 'pieces' | 'fits'
 
@@ -36,6 +37,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   const piece = open?.sheet === 'piece' ? pieces.find((i) => i.id === open.id) : undefined
   const missing = fit ? missingFrom(fit, items) : []
   const close = () => setOpen(undefined)
+  const addPiece = (photo?: File) => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false }, photo })
+  usePictures('Drop it here to add a piece you don’t own', ([file]) => addPiece(file), !!data.items && tab === 'pieces')
 
   async function run(done: string, job: () => Promise<void>) {
     setBusy(true)
@@ -67,7 +70,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       <header className="top">
         <h1>Future pieces</h1>
         {tab === 'pieces' && (
-          <button className="main" disabled={!data.items} onClick={() => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false } })}>Add piece</button>
+          <button className="main" disabled={!data.items} onClick={() => addPiece()}>Add piece</button>
         )}
       </header>
       <div className="wrap">
@@ -154,6 +157,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       {open?.sheet === 'edit' && (
         <EditSheet
           title={open.isNew ? 'Add a piece you don’t own' : 'Edit piece'}
+          firstPhoto={open.photo}
           submit={open.isNew ? 'Add piece' : 'Save'}
           start={open.start}
           data={data}

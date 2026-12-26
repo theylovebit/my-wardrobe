@@ -5,6 +5,7 @@ import { SupabaseSocial } from '../data/social'
 import { clearShelves } from '../data/shelf'
 import { cameToReset, storedUser, supabase, SupabaseStore } from '../data/supabase'
 import { Home } from './Home'
+import { DropArea } from './Pictures'
 import { NewPassword } from './NewPassword'
 import { SignIn } from './SignIn'
 
@@ -41,6 +42,6 @@ export function App() {
         <NewPassword onDone={() => setResetting(false)} />
       </main>
     )
-  if (store && !resetting) return <Home key={userId ?? 'local'} store={store} social={social} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} />
+  if (store && !resetting) return <><Home key={userId ?? 'local'} store={store} social={social} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} /><DropArea /></>
   return known ? <SignIn /> : <p className="center soft">Opening your wardrobe…</p>
 }
