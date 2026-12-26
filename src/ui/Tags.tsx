@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SizeRow } from '../sizes'
+import { isOn, type SizeRow, tapSize } from '../sizes'
 import { Chip, Icon } from './bits'
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 
 /** A detail that is picked by tapping. Anything that is not on offer can still be typed. */
 export function Tags({ name, rows, value, onChange, onRemove }: Props) {
-  const offered = rows.some((r) => r.options.some((o) => o.value === value))
+  const offered = rows.some((r) => r.options.some((o) => isOn(value, o.value, r)))
   const [typing, setTyping] = useState(!rows.some((r) => r.options.length))
   return (
     <div className="tags" role="group" aria-label={name}>
@@ -25,7 +25,7 @@ export function Tags({ name, rows, value, onChange, onRemove }: Props) {
           {r.title !== name && <p className="soft small">{r.title}</p>}
           <div className={r.options.length > 14 ? 'row' : 'wrap'}>
             {r.options.map((o) => (
-              <Chip key={o.value} on={o.value === value} onClick={() => { onChange(o.value === value ? '' : o.value); setTyping(false) }}>{o.label}</Chip>
+              <Chip key={o.value} on={isOn(value, o.value, r)} onClick={() => { onChange(tapSize(value, o.value, r)); setTyping(false) }}>{o.label}</Chip>
             ))}
           </div>
         </div>

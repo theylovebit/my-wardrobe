@@ -27,7 +27,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
     const measure = () => {
       if (!stage.current || !panel.current) return setPlan(undefined)
       const at = stage.current.getBoundingClientRect()
-      const boxes = [...stage.current.querySelectorAll<HTMLElement>('button.piece')].map((b, i): Rect => {
+      const boxes = [...stage.current.querySelectorAll<HTMLElement>('button.piece:not(.gone)')].map((b, i): Rect => {
         const r = b.getBoundingClientRect()
         const box = { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height }
         const img = b.querySelector('img')

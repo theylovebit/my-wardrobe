@@ -11,6 +11,9 @@ const TOOLS: { id: Tool; name: string; help: string }[] = [
   { id: 'move', name: 'Move', help: 'Drag the picture around.' },
 ]
 
+/** The same angle between -179 and 180, however often the picture was turned around. */
+const degrees = (n: number) => `${((((n + 179) % 360) + 360) % 360) - 179}°`.replace('-', '−')
+
 interface Props {
   /** The whole photo, which lost parts come back from. */
   base: Blob
@@ -31,6 +34,10 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
   const [tool, setTool] = useState<Tool>('back')
   const [size, setSize] = useState(8)
   const [view, setView] = useState(FIT)
+  /** How strong the rest of the photo shows, in percent. */
+  const [faint, setFaint] = useState(30)
+  /** Shows only the piece, as it will be saved. */
+  const [result, setResult] = useState(false)
   const frame = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const work = useRef<{ photo: HTMLImageElement; layer: ReturnType<typeof canvasOf>; before: ReturnType<typeof canvasOf> }>(undefined)
@@ -46,9 +53,11 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
     const { width, height } = layer.canvas
     const ctx = canvas.current!.getContext('2d')!
     ctx.clearRect(0, 0, width, height)
-    ctx.globalAlpha = 0.28
-    ctx.drawImage(photo, 0, 0, width, height)
-    ctx.globalAlpha = 1
+    if (!result) {
+      ctx.globalAlpha = faint / 100
+      ctx.drawImage(photo, 0, 0, width, height)
+      ctx.globalAlpha = 1
+    }
     ctx.drawImage(layer.canvas, 0, 0)
   }
 
@@ -71,6 +80,10 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
       gone = true
     }
   }, [base, cut])
+
+  useEffect(() => {
+    if (work.current) draw()
+  }, [faint, result])
 
   // The page must not scroll while the wheel enlarges the picture, and React cannot stop that.
   useEffect(() => {
@@ -198,7 +211,7 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
 
   return (
     <div className="touchup">
-      <div ref={frame} className={tool === 'move' ? 'window moving' : 'window'} aria-busy={busy} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div ref={frame} className={['window', tool === 'move' && 'moving', result && 'result'].filter(Boolean).join(' ')} aria-busy={busy} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <canvas ref={canvas} role="img" aria-label="Your piece, to paint on" style={style(view)} />
       </div>
       <div className="toolbar">
@@ -207,6 +220,16 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
         <button type="button" className="icon" aria-label="Zoom in" onClick={() => zoom(1.6)}><Icon name="plus" /></button>
         {onUndo && <button type="button" className="quiet" onClick={onUndo}>Undo</button>}
       </div>
+      <div className="switch" role="group" aria-label="Show">
+        <button type="button" aria-pressed={!result} onClick={() => setResult(false)}>Whole photo</button>
+        <button type="button" aria-pressed={result} onClick={() => setResult(true)}>Finished look</button>
+      </div>
+      {!result && (
+        <label>
+          How strong the removed parts show
+          <input type="range" min={5} max={75} value={faint} onChange={(e) => setFaint(Number(e.target.value))} />
+        </label>
+      )}
       <div className="switch" role="group" aria-label="Tool">
         {TOOLS.map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>{t.name}</button>)}
       </div>
@@ -219,10 +242,17 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
       )}
       <div className="toolbar">
         <button type="button" className="icon" aria-label="Turn left" onClick={() => { setView(FIT); onTurn(turned - 90) }}><Icon name="left" /></button>
-        <label>
-          Straighten
-          <input type="range" min={-45} max={45} value={turned - quarter} onChange={(e) => onTurn(quarter + Number(e.target.value))} />
-        </label>
+        <div className="straighten">
+          <label>
+            Straighten, now at {degrees(turned)}
+            <span className="slide"><input type="range" aria-label="Straighten" aria-valuetext={degrees(turned)} min={-45} max={45} value={turned - quarter} onChange={(e) => onTurn(quarter + Number(e.target.value))} /></span>
+          </label>
+          <div className="marks">
+            <span>{degrees(quarter - 45)}</span>
+            <button type="button" aria-label={`Back to ${degrees(quarter)}`} onClick={() => onTurn(quarter)}>{degrees(quarter)}</button>
+            <span>{degrees(quarter + 45)}</span>
+          </div>
+        </div>
         <button type="button" className="icon" aria-label="Turn right" onClick={() => { setView(FIT); onTurn(turned + 90) }}><Icon name="right" /></button>
       </div>
     </div>

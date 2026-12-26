@@ -53,20 +53,47 @@ const SHOES: Record<Region, Record<Cut | 'any', string[]>> = {
   US: { men: range(6, 16, 0.5), women: range(4, 12, 0.5), any: range(4, 16, 0.5) },
 }
 
+/** Numbers on trousers that aren't sized in inches. In the UK and the US, men's always are. */
+const TROUSERS: Record<Region, Record<Cut | 'any', string[]>> = {
+  EU: { men: range(44, 60, 2), women: range(32, 50, 2), any: range(32, 60, 2) },
+  UK: { men: [], women: range(4, 22, 2), any: range(4, 22, 2) },
+  US: { men: [], women: range(0, 18, 2), any: range(0, 18, 2) },
+}
+
 export interface SizeRow {
   title: string
   options: Option[]
+  /** Set if these are one half of a size, such as the W32 of W32 L34. */
+  half?: 'W' | 'L'
+}
+
+const halves = (value: string): string[] => value.match(/\b[WL]\d+\b/g) ?? []
+export const isOn = (value: string, option: string, row: SizeRow) => (row.half ? halves(value).includes(option) : value === option)
+/** The size after a tap. Waist and length go together, and everything else replaces what was there. */
+export function tapSize(value: string, option: string, row: SizeRow): string {
+  if (isOn(value, option, row)) return row.half ? halves(value).filter((h) => h !== option).join(' ') : ''
+  if (!row.half) return option
+  return [...halves(value).filter((h) => h[0] !== row.half), option].sort().reverse().join(' ')
 }
 
 /** The sizes to choose from, or an empty list for things that rarely have one, such as a bag. */
 export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow[] {
   switch (type.slot) {
     case 'base':
-    case 'outer':
-    case 'bottom': {
+    case 'outer': {
       const letters = LETTERS.map((v, i) => ({ value: v, label: cut ? `${v} (${NUMBERS[cut][region][i]})` : v }))
-      const rows = [{ title: cut ? `Letter, with ${region} number` : 'Letter', options: letters }]
-      return type.slot === 'bottom' ? [...rows, { title: 'Waist in inches, as on jeans', options: range(26, 42, 1).map((w) => ({ value: `W${w}`, label: `W${w}` })) }] : rows
+      return [{ title: cut ? `Letter, with ${region} number` : 'Letter', options: letters }]
+    }
+    case 'bottom': {
+      const inches = (half: 'W' | 'L', from: number, to: number, step = 1) => ({ half, options: plain(range(from, to, step).map((n) => half + n)) }) as const
+      const numbers = TROUSERS[region][cut ?? 'any']
+      return [
+        { title: 'Waist, as on jeans', ...inches('W', 26, 42) },
+        // Shorts have no length on their label.
+        ...(type.id === 'shorts' ? [] : [{ title: 'Length, as on jeans', ...inches('L', 28, 36, 2) }]),
+        ...(numbers.length ? [{ title: `${region} trouser size`, options: marked(region, numbers) }] : []),
+        { title: 'Letter, as on joggers', options: plain(LETTERS) },
+      ]
     }
     case 'shoes':
       return [{ title: `${region} size`, options: marked(region, SHOES[region][cut ?? 'any']) }]

@@ -115,7 +115,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       ) : (
         <div className="btns">
           {children && <div className="wide more">{children}</div>}
-          {front && <button className="quiet" onClick={() => setFrontOff(!frontOff)}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
+          {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
           <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
           <button className="quiet" disabled={busy} onClick={() => run(() => data.saveOutfit({ ...outfit, id: crypto.randomUUID(), name: `${outfit.name} copy`.slice(0, 120), favorite: false }))}>Copy</button>
           <button className="main wide" onClick={onEdit}>Edit</button>

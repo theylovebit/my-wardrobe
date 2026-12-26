@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { shuffled } from '../shuffle'
 import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
-import { blankItem, findType, type Item } from '../wardrobe'
+import { blankItem, findType, type Item, type Slot } from '../wardrobe'
 import { fitNames } from '../names'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
@@ -67,17 +67,24 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     setChoice(0)
     setPicked(undefined)
   }
+  /** Opens the pieces for a part that was tapped on the picture. */
+  function openPart({ slot, id }: { slot: Slot; id?: string }) {
+    const n = STEPS.findIndex((s) => s.choices.some((c) => c.slots.includes(slot)))
+    open(n)
+    if (id && id === tops[1]?.id) setChoice(1)
+    else setChoice(STEPS[n]!.choices.findIndex((c) => c.slots.includes(slot)))
+  }
 
   return (
     <main className="build">
       <header className="bar">
         <button onClick={() => (changed ? setAsking('leave') : onDone(false))}>Close</button>
         <h1>{saved ? 'Edit fit' : draft.future ? 'New future fit' : 'New fit'}</h1>
-        <button className="strong" disabled={empty} onClick={() => setAsking('name')}>Save</button>
+        <span />
       </header>
 
       <div className="stage">
-        <Flat pieces={draft.pieces} items={items} types={types} frontOff={frontOff} hints onTapFront={() => setFrontOff(true)} />
+        <Flat pieces={draft.pieces} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
         {front && (
           <button className="quiet" onClick={() => setFrontOff(!frontOff)}>
             {frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}
@@ -134,13 +141,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           {!options.length && <p className="soft small">{from === 'own' ? 'Your wardrobe has nothing for this yet.' : 'Add a piece you’re thinking of buying, or switch to your wardrobe.'}</p>}
         </div>
         <div className="btns">
-          {step > 0 && <button className="quiet back" onClick={() => open(step - 1)}>Back</button>}
           <button className="quiet back" disabled={!pool.length} onClick={shuffle}>Shuffle</button>
-          {step < STEPS.length - 1 ? (
-            <button className="main" onClick={() => open(step + 1)}>Next: {STEPS[step + 1]!.name.toLowerCase()}</button>
-          ) : (
-            <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
-          )}
+          <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
         </div>
       </div>
 
