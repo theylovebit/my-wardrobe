@@ -12,7 +12,7 @@ A personal wardrobe and outfit planner. It runs in the browser on phones and com
 - `src/outfit.ts`: what goes into an outfit, and where each piece lies in the preview.
 - `src/tobuy.ts`: the to-buy list.
 - `src/ui/`: the screens, in React.
-- `src/sizes.ts`: size charts by region, and what sizes each kind of clothing has.
+- `src/sizes.ts`: size charts by region, what sizes each kind of clothing has, and body measurements.
 - `src/photo.ts`, `src/cutout.ts`, `src/cutout.worker.ts`: shrink photos, cut out the background and erase leftovers, all on the device.
 - `src/data/`: where things are saved. Supabase when it is set up, otherwise this browser only.
 - `supabase/migrations/`: the database. Row level security keeps each person's clothes and photos private.

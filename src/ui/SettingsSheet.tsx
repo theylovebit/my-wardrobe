@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { CUTS, REGIONS, type Settings } from '../sizes'
 import { Chip, messageOf, Sheet } from './bits'
+import { Measurements } from './Measurements'
+import { SizeGuide } from './SizeGuide'
 
 interface Props {
   settings: Settings
@@ -13,12 +15,17 @@ interface Props {
 
 export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, onClose }: Props) {
   const [problem, setProblem] = useState('')
+  const [open, setOpen] = useState<'guide' | 'body'>()
   const save = (s: Settings) => {
     setProblem('')
     onSave(s).catch((e) => setProblem(messageOf(e)))
   }
   return (
     <Sheet title="Account" onClose={onClose}>
+      <div className="btns">
+        <button className="quiet" onClick={() => setOpen('body')}>My measurements</button>
+        <button className="quiet" onClick={() => setOpen('guide')}>Size guide</button>
+      </div>
       <section>
         <h3>Look</h3>
         <div className="wrap">
@@ -45,6 +52,8 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
           <button className="quiet" onClick={account.signOut}>Sign out</button>
         </section>
       )}
+      {open === 'body' && <Measurements settings={settings} onSave={onSave} onClose={() => setOpen(undefined)} />}
+      {open === 'guide' && <SizeGuide settings={settings} onClose={() => setOpen(undefined)} />}
     </Sheet>
   )
 }

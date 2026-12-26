@@ -119,6 +119,21 @@ nav [aria-current] .ico { fill: var(--field); }
 .topbar + .page, .topbar + .problem + .page { padding-top: 10px; }
 nav .account, nav .full { display: none; }
 
+.link { padding: 0; min-height: 40px; font-size: 14px; text-decoration: underline; color: var(--soft); }
+.answer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.answer div { background: var(--tile); border-radius: 18px; padding: 12px 6px; text-align: center; }
+.answer dt { font-size: 14px; color: var(--soft); }
+.answer dd { margin: 2px 0 0; font: 600 22px/1.2 'Outfit Variable', sans-serif; }
+.note-box { background: var(--tile); border-radius: 14px; padding: 10px 14px; }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+summary::after { content: '+'; margin-left: 8px; }
+[open] > summary::after { content: '–'; }
+table { width: 100%; border-collapse: collapse; text-align: center; }
+th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.mine { background: var(--tile); font-weight: 600; }
+.measure { grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: 12px; font-size: 16px; }
+.measure small { display: block; font-weight: 400; font-size: 13px; }
+
 /* to-buy list */
 .narrow { max-width: 720px; }
 .narrow section { margin-top: 26px; }

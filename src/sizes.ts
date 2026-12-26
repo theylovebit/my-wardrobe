@@ -6,6 +6,8 @@ export interface Settings {
   region: Region
   /** Which number charts to use. Unset until the person picks one. */
   cut?: Cut
+  /** Body measurements and usual sizes, by the ids below. Numbers are centimeters. */
+  body?: Record<string, string>
 }
 export const DEFAULT_SETTINGS: Settings = { region: 'EU' }
 export const REGIONS: { id: Region; name: string; adjective: string }[] = [
@@ -24,9 +26,9 @@ export interface Option {
   label: string
 }
 
-const LETTERS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
+export const LETTERS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
 /** Common charts, letter by letter. Brands differ, so these are a guide. Men's: Hugo Boss. Women's: Vinted. */
-const NUMBERS: Record<Cut, Record<Region, string[]>> = {
+export const NUMBERS: Record<Cut, Record<Region, string[]>> = {
   men: {
     EU: ['42', '44', '46', '48', '50', '52', '54', '56'],
     UK: ['32', '34', '36', '38', '40', '42', '44', '46'],
@@ -78,3 +80,64 @@ export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow
 
 /** Whether number charts for men or women change what is shown for this type. */
 export const usesCut = (type: ClothingType) => ['base', 'outer', 'bottom', 'shoes'].includes(type.slot)
+
+/** Shoes, row by row, from Nike's charts. Other brands can be half a size off. */
+const shoes = (rows: string): Record<Region, string>[] =>
+  rows.split(' ').map((row) => {
+    const [EU, UK, US] = row.split('/') as [string, string, string]
+    return { EU, UK, US }
+  })
+export const SHOE_ROWS: Record<Cut, Record<Region, string>[]> = {
+  men: shoes('38/5/5.5 38.5/5.5/6 39/6/6.5 40/6/7 40.5/6.5/7.5 41/7/8 42/7.5/8.5 42.5/8/9 43/8.5/9.5 44/9/10 44.5/9.5/10.5 45/10/11 45.5/10.5/11.5 46/11/12 47/11.5/12.5 47.5/12/13 48/12.5/13.5 48.5/13/14 49/13.5/14.5 49.5/14/15 50/14.5/15.5'),
+  women: shoes('35.5/2.5/5 36/3/5.5 36.5/3.5/6 37.5/4/6.5 38/4.5/7 38.5/5/7.5 39/5.5/8 40/6/8.5 40.5/6.5/9 41/7/9.5 42/7.5/10 42.5/8/10.5 43/8.5/11 44/9/11.5 44.5/9.5/12'),
+}
+
+export type Girth = 'chest' | 'waist' | 'hips'
+/** Where each letter starts and the next one takes over, in cm around the body. From Nike's charts for tops. */
+const BODY: Record<Cut, Record<Girth, number[]>> = {
+  men: {
+    chest: [72, 80, 89, 95, 104, 112, 123, 136, 147],
+    waist: [57, 65, 74, 81, 89, 97, 109, 121, 133],
+    hips: [72, 80, 89, 95, 104, 112, 119, 128, 136],
+  },
+  women: {
+    chest: [70, 75, 83, 90, 97, 104, 113, 123],
+    waist: [54, 60, 66, 74, 80, 88, 98, 108],
+    hips: [78, 84, 90, 98, 104, 112, 119, 127],
+  },
+}
+/** The body a letter is made for, such as "95–104 cm", or nothing where the chart ends. */
+export function bodyRange(cut: Cut, girth: Girth, letter: string): string | undefined {
+  const i = LETTERS.indexOf(letter)
+  const [from, to] = [BODY[cut][girth][i], BODY[cut][girth][i + 1]]
+  return from && to ? `${from}–${to} cm` : undefined
+}
+/** The letter that a measurement falls in. */
+export function letterFor(cut: Cut, girth: Girth, cm: number): string | undefined {
+  const edges = BODY[cut][girth]
+  const i = edges.findIndex((from, n) => cm >= from && cm < (edges[n + 1] ?? -1))
+  return LETTERS[i]
+}
+
+export const MEASURES: { id: string; name: string; how: string }[] = [
+  { id: 'height', name: 'Height', how: 'Without shoes, standing against a wall' },
+  { id: 'chest', name: 'Chest', how: 'Around the fullest part' },
+  { id: 'waist', name: 'Waist', how: 'Around the narrowest part' },
+  { id: 'hips', name: 'Hips', how: 'Around the fullest part' },
+  { id: 'arm', name: 'Arm length', how: 'From the shoulder to the wrist' },
+  { id: 'leg', name: 'Inside leg', how: 'From the crotch to the ankle' },
+  { id: 'neck', name: 'Neck', how: 'Around the neck, for shirt collars' },
+  { id: 'foot', name: 'Foot length', how: 'From the heel to the longest toe' },
+]
+export const USUAL: { id: string; name: string; example: string }[] = [
+  { id: 'usualTop', name: 'Tops and jackets', example: 'M' },
+  { id: 'usualBottom', name: 'Bottoms', example: 'W32 L32' },
+  { id: 'usualShoe', name: 'Shoes', example: 'EU 43' },
+]
+
+/** Reads "84,5" and "84.5 cm" as 84.5. Gives nothing for what cannot be a length in cm. */
+export function readCm(text: string): number | undefined {
+  const m = /^(\d{1,3}(?:[.,]\d+)?)\s*(?:cm)?$/i.exec(text.trim())
+  const n = m ? Math.round(Number(m[1]!.replace(',', '.')) * 10) / 10 : 0
+  return n > 0 && n <= 260 ? n : undefined
+}

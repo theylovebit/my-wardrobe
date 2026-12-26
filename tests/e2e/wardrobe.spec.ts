@@ -470,3 +470,47 @@ test('the phone keyboard never covers the field being typed in', async ({ page }
     await expect(async () => seen(field)).toPass({ timeout: 2000 })
   }
 })
+
+test('measurements are saved and used by the size guide', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const guide = page.getByRole('dialog', { name: 'Size guide' })
+  const account = () => page.getByRole('button', { name: 'Account' }).click()
+  await account()
+  await button('My measurements').click()
+  await page.getByLabel('Shoes', { exact: true }).fill('EU 43')
+  await page.getByLabel('Chest', { exact: true }).fill('wide')
+  await button('Save').click()
+  await expect(page.getByRole('alert')).toContainText('Chest should be a number')
+  await page.getByLabel('Chest', { exact: true }).fill('98,5')
+  await button('Save').click()
+  await expect(page.getByRole('dialog', { name: 'My measurements' })).toHaveCount(0)
+
+  // Changing another setting keeps them, also after a reload.
+  await page.getByRole('dialog').getByRole('button', { name: 'US', exact: true }).click()
+  await page.reload()
+  await account()
+  await button('My measurements').click()
+  await expect(page.getByLabel('Chest', { exact: true })).toHaveValue('98.5')
+  await expect(page.getByLabel('Shoes', { exact: true })).toHaveValue('EU 43')
+  await button('Cancel').click()
+
+  await button('Size guide').click()
+  await expect(guide).toContainText('your chest (98.5 cm) points to M')
+  await expect(guide.getByRole('status')).toHaveText('Europe48UK38US38')
+  await guide.getByRole('button', { name: 'Shoes', exact: true }).click()
+  await guide.getByRole('group', { name: 'Size from' }).getByRole('button', { name: 'UK' }).click()
+  await guide.getByRole('group', { name: 'Your size' }).getByRole('button', { name: '6', exact: true }).click()
+  await expect(guide.getByRole('status')).toHaveText('Europe39 or 40UK6US6.5 or 7')
+  await guide.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
+  // The form for a new piece opens it too, without losing what was filled in.
+  await page.getByRole('button', { name: 'Add piece' }).click()
+  await choose(page, 'Boots')
+  await page.getByLabel('Name', { exact: true }).fill('Hiking boots')
+  await button('What do these sizes mean?').click()
+  await expect(guide.getByRole('group', { name: 'Size from' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(guide).toHaveCount(0)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Hiking boots')
+})

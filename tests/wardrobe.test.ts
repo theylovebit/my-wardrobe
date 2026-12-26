@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { bodyRange, letterFor, LETTERS, NUMBERS, readCm, SHOE_ROWS } from '../src/sizes'
 import { visibleBox } from '../src/photo'
 import { BUILT_IN_TYPES, cleanDetails, detailNames, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
 
@@ -45,4 +46,27 @@ test('finds the visible part of a cut-out photo', () => {
   for (const [x, y] of [[1, 1], [3, 2]] as const) px[(y * 5 + x) * 4 + 3] = 255
   expect(visibleBox(px, 5, 4)).toEqual({ left: 1, top: 1, width: 3, height: 2 })
   expect(visibleBox(new Uint8ClampedArray(16), 2, 2)).toBeNull()
+})
+
+test('measurements are read, and point to a letter size', () => {
+  expect(readCm('84,5 cm')).toBe(84.5)
+  expect(readCm('abc')).toBeUndefined()
+  expect(readCm('0')).toBeUndefined()
+  expect(letterFor('men', 'chest', 95)).toBe('M')
+  expect(letterFor('men', 'chest', 94.9)).toBe('S')
+  expect(letterFor('women', 'chest', 123)).toBeUndefined()
+  expect(letterFor('women', 'waist', 20)).toBeUndefined()
+  expect(bodyRange('men', 'waist', 'M')).toBe('81–89 cm')
+  expect(bodyRange('women', 'waist', '3XL')).toBeUndefined()
+})
+
+test('every size chart row is complete', () => {
+  for (const cut of ['men', 'women'] as const) {
+    for (const region of ['EU', 'UK', 'US'] as const) {
+      expect(NUMBERS[cut][region]).toHaveLength(LETTERS.length)
+      const shoes = SHOE_ROWS[cut].map((r) => Number(r[region]))
+      expect(shoes).toEqual([...shoes].sort((a, b) => a - b))
+      expect(shoes.every((n) => n > 0)).toBe(true)
+    }
+  }
 })

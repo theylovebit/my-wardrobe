@@ -74,7 +74,7 @@ export function Wardrobe({ data, onBuild }: Props) {
       {items && !owned.length && (
         <div className="center">
           <h2>Your wardrobe is empty</h2>
-          <p className="soft">Start with the things you wear most. A photo on a plain floor or bed works well.</p>
+          <p className="soft">Start with the things you wear most. A photo on a plain white background works well.</p>
           <button className="main" onClick={add}>Add your first piece</button>
         </div>
       )}

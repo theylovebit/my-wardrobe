@@ -5,6 +5,7 @@ import { MOST } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { Chip, Icon, messageOf, Picture, Sheet } from './bits'
 import type { WardrobeData } from './data'
+import { SizeGuide } from './SizeGuide'
 import { Tags } from './Tags'
 import { usePhoto } from './usePhoto'
 
@@ -36,6 +37,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
 
   const photo = usePhoto(start.photoUrl)
   const [erasing, setErasing] = useState(false)
+  const [guide, setGuide] = useState(false)
   const type = findType(types, kind)
   const sizes = kind ? sizeRows(type, settings) : []
 
@@ -207,6 +209,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
           <div>
             <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
             {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in Account to see the numbers.</p>}
+            {usesCut(type) && <button type="button" className="link" onClick={() => setGuide(true)}>What do these sizes mean?</button>}
           </div>
         )}
 
@@ -250,6 +253,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onRemov
           <button className="main" disabled={busy || !kind || !!newType}>{busy ? (photo.status ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
+      {guide && <SizeGuide settings={settings} start={type.slot === 'shoes' ? 'shoes' : 'clothing'} onClose={() => setGuide(false)} />}
     </Sheet>
   )
 }
