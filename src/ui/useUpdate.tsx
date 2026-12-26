@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { newerOnline, updateNow, updateOnOpening, VERSION_TEXT } from '../version'
 import { Icon } from './bits'
+import { WhatsNew } from './Changes'
 
 export type Update = 'unknown' | 'latest' | 'newer'
 
@@ -74,6 +75,7 @@ export function Version({ update, wait }: { update: Update; wait?: string }) {
   return (
     <footer className="version">
       <span>{VERSION_TEXT}</span>
+      <WhatsNew />
       {update === 'latest' && <span>Latest version</span>}
       {update === 'newer' && (wait ? <span>{wait}</span> : <UpdateButton />)}
     </footer>

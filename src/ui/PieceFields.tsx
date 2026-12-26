@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react'
 import { type Draft } from '../draft'
-import { isJeans, sizeRows, usesCut } from '../sizes'
+import { isJeans, sizesFor, usesCut } from '../sizes'
 import { MOST } from '../tobuy'
-import { COMMON_VALUES, detailNames, findByName, findType, type Part, PARTS, partOf, SLOTS, valuesOf } from '../wardrobe'
+import { drawing } from '../drawings'
+import { COMMON_VALUES, detailNames, findByName, findType, groupsOf, OWN_TAGS, type Part, PARTS, partOf, SLOTS, valuesOf } from '../wardrobe'
 import { pieceNames } from '../names'
 import { Chip, Icon, messageOf, Picture } from './bits'
 import type { WardrobeData } from './data'
@@ -32,6 +33,8 @@ interface Props {
   children?: ReactNode
 }
 
+/** A drawing for each area, so that it is found at a glance. */
+const AREA_TYPES: Record<Part, string> = { head: 'cap', tops: 'tee', jackets: 'jacket', bottoms: 'pants', full: 'dress', shoes: 'sneakers', accessories: 'bag' }
 const slotsOf = (part: Part) => SLOTS.filter((s) => s.part === part)
 const without = (details: Draft['details'], key: string) => Object.fromEntries(Object.entries(details).filter(([k]) => k !== key))
 
@@ -46,7 +49,7 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
   const type = findType(types, kind)
   const { photo: colors = [] } = useColors({ photo: photo.url })
   const names = pieceNames({ kind, details }, types, colors, items.filter((i) => i.id !== id).map((i) => i.name))
-  const sizes = kind ? sizeRows(type, settings) : []
+  const sizes = kind ? sizesFor(type, settings) : []
 
   const chooseKind = (id: string, slot = findType(types, id).slot) =>
     // A size of a jacket means nothing on a boot.
@@ -91,46 +94,46 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
           </div>
           {photo.status && <p className="soft small" role="status">{photo.status}</p>}
           {photo.problem && <p className="problem" role="alert">{photo.problem}</p>}
-          {(photo.hasBoth || photo.canTouchUp) && (
-            <div className="wrap">
-              {photo.hasBoth && <Chip on={photo.useCut} onClick={() => photo.setUseCut(true)}>Cut out</Chip>}
-              {photo.hasBoth && <Chip on={!photo.useCut} onClick={() => photo.setUseCut(false)}>Original photo</Chip>}
-              {photo.canTouchUp && <Chip onClick={() => { photo.startTouchUp(); setTouching(true) }}>Touch up</Chip>}
+          {photo.hasBoth && (
+            <div className="switch" role="group" aria-label="Background">
+              <button type="button" aria-pressed={photo.useCut} onClick={() => photo.setUseCut(true)}>Cut out</button>
+              <button type="button" aria-pressed={!photo.useCut} onClick={() => photo.setUseCut(false)}>Original photo</button>
             </div>
           )}
-          <PhotoField text={photo.url ? 'Choose another photo' : 'Take or upload a photo'} dropText={photo.url ? 'Drop it here to use this photo instead' : onSeveral ? 'Drop one picture, or several at once' : 'Drop the picture here'} onPick={photo.pick} onSeveral={photo.url ? undefined : onSeveral} inPage={inPage} />
-          {onSeveral && !photo.url && (
-            <label className="file plain">
-              Add several photos at once
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])]
-                  e.target.value = ''
-                  if (files.length) onSeveral(files)
-                }}
-              />
-            </label>
+          {photo.canTouchUp && (
+            <>
+              <button type="button" className="quiet" aria-describedby="touch-up" onClick={() => { photo.startTouchUp(); setTouching(true) }}><Icon name="brush" />Touch up</button>
+              <p className="soft small under" id="touch-up">Erase or bring back parts, zoom and straighten</p>
+            </>
           )}
+          <PhotoField text={photo.url ? 'Choose another photo' : 'Take or upload a photo'} dropText={photo.url ? 'Drop it here to use this photo instead' : onSeveral ? 'Drop one picture, or several at once' : 'Drop the picture here'} onPick={photo.pick} onSeveral={photo.url ? undefined : onSeveral} inPage={inPage} />
           {!photo.url && <p className="soft small">Tip: for the best picture, use a plain white background without shadows.</p>}
           {photoExtra}
       </div>
       <div className="fieldpart">
           <div className="tags" role="group" aria-label="Where does it go?">
             <b>Where does it go?</b>
-            <div className="wrap">
-              {PARTS.map((p) => <Chip key={p.id} on={p.id === part} onClick={() => choosePart(p.id)}>{p.name}</Chip>)}
+            <div className="areas">
+              {PARTS.map((p) => (
+                <button key={p.id} type="button" aria-pressed={p.id === part} onClick={() => choosePart(p.id)}>
+                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawing(AREA_TYPES[p.id], slotsOf(p.id)[0]!.id) }} />
+                  {p.name}
+                </button>
+              ))}
             </div>
           </div>
           {part && (
             <div className="tags" role="group" aria-label="What is it?">
               <b>What is it?</b>
-              <div className="wrap">
-                {types.filter((t) => partOf(t) === part).map((t) => <Chip key={t.id} on={!newType && t.id === kind} onClick={() => chooseKind(t.id)}>{t.name}</Chip>)}
-                <Chip on={!!newType} onClick={() => change({ newType: { name: '', slot: slotsOf(part)[0]!.id } })}>+ New type</Chip>
-              </div>
+              {groupsOf(part, types).map((g, n, all) => (
+                <div key={g.name}>
+                  {g.name && <p className="soft small">{g.name}</p>}
+                  <div className="wrap">
+                    {g.types.map((t) => <Chip key={t.id} on={!newType && t.id === kind} onClick={() => chooseKind(t.id)}>{t.name}</Chip>)}
+                    {n === all.length - 1 && <Chip on={!!newType} onClick={() => change({ newType: { name: '', slot: slotsOf(part)[0]!.id } })}>+ New type</Chip>}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
           {part && newType && (
@@ -190,6 +193,7 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
               name={key}
               rows={[{ title: key, options: [...new Set([...valuesOf(items, key).slice(0, 8), ...(COMMON_VALUES[key] ?? [])])].map((v) => ({ value: v, label: v })) }]}
               value={value}
+              hint={value || detailNames(items).includes(key) || key === OWN_TAGS ? undefined : `Leave this empty to use “${key}” as a tag.`}
               onChange={(v) => change({ details: { ...details, [key]: v } })}
               onRemove={() => change({ details: without(details, key) })}
             />
@@ -205,10 +209,10 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
           {newDetail !== undefined && (
             <div className="box">
               <label>
-                Name of the detail
-                <input autoFocus maxLength={40} placeholder="For example, season or price" value={newDetail} onChange={(e) => setNewDetail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDetail(newDetail) } }} />
+                Your own detail or tag
+                <input autoFocus maxLength={40} placeholder="For example, gym, or fit" value={newDetail} onChange={(e) => setNewDetail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDetail(newDetail) } }} />
               </label>
-              <button type="button" className="quiet" onClick={() => addDetail(newDetail)}>Add this detail</button>
+              <button type="button" className="quiet" onClick={() => addDetail(newDetail)}>Add it</button>
             </div>
           )}
 

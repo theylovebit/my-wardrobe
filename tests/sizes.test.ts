@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { covers, DEFAULT_SETTINGS, DRESS_ROWS, type SizeRow, sizeRows, tapSize, tidySize } from '../src/sizes'
+import { covers, DEFAULT_SETTINGS, DRESS_ROWS, type SizeRow, sizeRows, sizesFor, tapSize, tidySize } from '../src/sizes'
 import { BUILT_IN_TYPES, findType } from '../src/wardrobe'
 
 const rows = (kind: string, settings = {}) => sizeRows(findType(BUILT_IN_TYPES, kind), { ...DEFAULT_SETTINGS, ...settings })
@@ -49,4 +49,22 @@ test('waist and length are tapped one by one, and anything else replaces them', 
   expect(tapSize('EU 48', 'W32', waist)).toBe('W32')
   expect(tapSize('L', 'W32', waist)).toBe('W32')
   expect(tapSize('M', 'M', letter)).toBe('')
+})
+
+test('sizes that fit the person come first, and all others stay within reach', () => {
+  const mine = (kind: string, body: Record<string, string>, cut: 'men' | 'women' = 'men') => sizesFor(findType(BUILT_IN_TYPES, kind), { region: 'EU', cut, body })
+  const first = (list: SizeRow[]) => list.filter((r) => !r.extra).map((r) => r.options.map((o) => o.value))
+  expect(first(mine('hoodie', { chest: '100' }))).toEqual([['M']])
+  expect(first(mine('hoodie', { chest: '103.5' }))).toEqual([['M', 'L']])
+  expect(first(mine('hoodie', { chest: '100', usualTop: 'l' }))).toEqual([['L']])
+  expect(first(mine('jeans', { waist: '82', leg: '81' }))).toEqual([['W32', 'W33'], ['L32']])
+  expect(first(mine('jeans', { usualBottom: 'W31 L32' }))).toEqual([['W31'], ['L32']])
+  // Without a leg length, all lengths stay in sight.
+  expect(mine('jeans', { waist: '82' }).filter((r) => !r.extra).map((r) => r.title)).toEqual(['Your waist', 'Length'])
+  expect(first(mine('sneakers', { usualShoe: '43' }))).toEqual([['EU 43']])
+  expect(first(mine('sneakers', { foot: '27.5' })).flat()).toContain('EU 43')
+  expect(first(mine('dress', { chest: '88', waist: '70', hips: '94' }, 'women'))[0]).toEqual(['EU 38'])
+  const all = (list: SizeRow[]) => list.flatMap((r) => r.options.map((o) => o.value)).sort()
+  for (const kind of ['hoodie', 'jeans', 'pants', 'sneakers', 'dress']) expect(all(mine(kind, { chest: '100', waist: '82', leg: '81', foot: '27.5' }))).toEqual(all(sizeRows(findType(BUILT_IN_TYPES, kind), { region: 'EU', cut: 'men' })))
+  expect(mine('hoodie', {})).toEqual(sizeRows(findType(BUILT_IN_TYPES, 'hoodie'), { region: 'EU', cut: 'men' }))
 })

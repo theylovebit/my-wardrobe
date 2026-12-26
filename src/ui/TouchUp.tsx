@@ -289,7 +289,7 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
           <button type="button" className="icon" aria-label="Zoom out" disabled={view.k === 1} onClick={() => zoom(1 / 1.6)}><Icon name="minus" /></button>
           <output aria-label="Zoom">{Math.round(view.k * 100)}%</output>
           <button type="button" className="icon" aria-label="Zoom in" onClick={() => zoom(1.6)}><Icon name="plus" /></button>
-          <button type="button" className="quiet" disabled={!onUndo} onClick={onUndo}>Undo</button>
+          <button type="button" className="quiet" disabled={!onUndo} onClick={onUndo}><Icon name="left" />Undo</button>
         </div>
         <div className="switch" role="group" aria-label="Show">
           <button type="button" aria-pressed={!result} onClick={() => setResult(false)}>Whole photo</button>

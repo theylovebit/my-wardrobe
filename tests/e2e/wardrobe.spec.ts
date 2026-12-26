@@ -19,7 +19,7 @@ const cutOutPicture = (page: Page, sleeves = false) =>
     return c.toDataURL('image/png').split(',')[1]!
   }, sleeves)
 
-const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body' }
+const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
   await page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: type, exact: true }).click()
@@ -91,15 +91,15 @@ test('add your own type and your own detail', async ({ page }) => {
   await page.getByLabel('Name of the new type').fill('Cardigan')
   await page.getByRole('button', { name: 'Add this type' }).click()
   await page.getByRole('button', { name: '+ Your own' }).click()
-  await page.getByLabel('Name of the detail').fill('Season')
-  await page.getByRole('button', { name: 'Add this detail' }).click()
-  await setDetail(page, 'Season', 'Winter')
+  await page.getByLabel('Your own detail or tag').fill('Fit')
+  await page.getByRole('button', { name: 'Add it' }).click()
+  await setDetail(page, 'Fit', 'Loose')
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // The step that the sheet had in the browser history is undone first.
   await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBeFalsy()
   await reload(page)
-  await add(page, 'Second one', 'Cardigan', { Season: 'Autumn' })
+  await add(page, 'Second one', 'Cardigan', { Fit: 'Slim' })
   await expect(page.locator('.card')).toHaveCount(2)
 })
 
@@ -1694,4 +1694,42 @@ test('paste and drag pictures in', async ({ page }) => {
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   }
+})
+
+test('details and own tags become filters, areas offer their types, and the changes are listed', async ({ page }) => {
+  await page.goto('/#wardrobe')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await add(page, 'Wool pullover', 'Beanie', { Season: 'Fall' })
+  await button('Add piece').click()
+  const areas = page.getByRole('group', { name: 'Where does it go?' }).getByRole('button')
+  await expect(areas).toHaveText(['Head', 'Tops', 'Jackets', 'Bottoms', 'Full body', 'Shoes', 'Accessories'])
+  await areas.last().click()
+  await expect(page.getByText('Jewelry and watches')).toBeVisible()
+  await button('Glasses').click()
+  await page.getByLabel('Name', { exact: true }).fill('Round glasses')
+  await setDetail(page, 'Season', 'Summer')
+  await setDetail(page, 'Season', 'Fall')
+  await button('+ Your own').click()
+  await page.getByLabel('Your own detail or tag').fill('gym')
+  await button('Add it').click()
+  await button('Add to wardrobe').click()
+  await add(page, 'Steel watch', 'Watch')
+
+  await button('Accessories').click()
+  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Glasses' }).click()
+  await expect(card(page, 'Round glasses')).toBeVisible()
+  await expect(card(page, 'Steel watch')).toHaveCount(0)
+  await button('All').click()
+  await expect(card(page, 'Steel watch')).toBeVisible()
+
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fall', exact: true }).click()
+  await button('Show 2 pieces').click()
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'gym', exact: true }).click()
+  await button('Show 1 piece').click()
+  await expect(card(page, 'Round glasses')).toBeVisible()
+
+  await button('What’s new').click()
+  await expect(page.getByRole('dialog', { name: 'What’s new' }).getByText('The first version')).toBeVisible()
 })

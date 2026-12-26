@@ -166,8 +166,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           </p>
         )}
         <div className="btns">
-          <button className="quiet back" disabled={!pool.length} onClick={shuffle}>Shuffle</button>
-          <button className="quiet back" disabled={empty} onClick={() => onChange({ ...draft, arranging: true })}>Arrange</button>
+          <button className="quiet back" disabled={!pool.length} onClick={shuffle}><Icon name="shuffle" />Shuffle</button>
+          <button className="quiet back" disabled={empty} onClick={() => onChange({ ...draft, arranging: true })}><Icon name="move" />Arrange</button>
           <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
         </div>
       </div>

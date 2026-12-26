@@ -181,8 +181,8 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
           <button type="button" className="quiet" disabled={!piece} onClick={() => stack(-1)}><Icon name="behind" />Backward</button>
         </div>
         <div className="btns">
-          <button type="button" className="quiet back" disabled={!fit.layout} onClick={() => { setChosen(undefined); onChange(null); setList(undefined); setPlaced(start(null)) }}>Reset</button>
-          {onDone && <button type="button" className="quiet back" onClick={onDone}>Pieces</button>}
+          <button type="button" className="quiet back" disabled={!fit.layout} onClick={() => { setChosen(undefined); onChange(null); setList(undefined); setPlaced(start(null)) }}><Icon name="left" />Reset</button>
+          {onDone && <button type="button" className="quiet back" onClick={onDone}><Icon name="shirt" />Pieces</button>}
           <button type="button" className="main" onClick={onSave}>{save}</button>
         </div>
       </div>

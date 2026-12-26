@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { bodyRange, letterFor, LETTERS, NUMBERS, readCm, SHOE_ROWS } from '../src/sizes'
 import { visibleBox } from '../src/photo'
 import { drawing } from '../src/drawings'
-import { allTypes, BUILT_IN_TYPES, cleanDetails, detailNames, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
+import { allTypes, blankItem, BUILT_IN_TYPES, cleanDetails, detailNames, groupsOf, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
 
 const cardigan = { id: 'my-cardigan', name: 'Cardigan', slot: 'outer' as const }
 const types = [...BUILT_IN_TYPES, cardigan]
@@ -28,7 +28,7 @@ test('custom types and details can be searched and filtered', () => {
   expect(find({ text: 'cardigan' })).toEqual(['Grey'])
   expect(find({ text: 'nike cotton' })).toEqual(['Swoosh', 'Beanie'])
   expect(find({ filters: { Season: ['Winter'] } })).toEqual(['Beanie'])
-  expect(detailNames(items)).toEqual(['Brand', 'Size', 'Material', 'Color', 'Season'])
+  expect(detailNames(items)).toEqual(['Brand', 'Size', 'Material', 'Color', 'Season', 'Occasion', 'Pattern'])
 })
 
 test('a filter goes away when its last value is removed', () => {
@@ -85,4 +85,20 @@ test('every built-in type has a drawing of its own', () => {
   const drawn = BUILT_IN_TYPES.map((t) => drawing(t.id, t.slot))
   // A polo is drawn as a t-shirt, and jeans as pants.
   expect(new Set(drawn).size).toBeGreaterThanOrEqual(BUILT_IN_TYPES.length - 2)
+})
+
+test('every detail can be filtered on, also one with several values or without any', () => {
+  const kept = cleanDetails({ Season: 'fall, Winter', gym: '', Brand: '' }, [])
+  expect(kept).toEqual({ Season: 'Fall, Winter', Tags: 'gym' })
+  const all = [{ ...blankItem(), id: 'a', kind: 'tee', details: kept }, { ...blankItem(), id: 'b', kind: 'tee', details: { Season: 'Summer' } }]
+  expect(valuesOf(all, 'Season').sort()).toEqual(['Fall', 'Summer', 'Winter'])
+  const by = (filters: Record<string, string[]>) => searchItems(all, BUILT_IN_TYPES, { text: '', part: 'all', filters }).map((i) => i.id)
+  expect([by({ Season: ['Fall'] }), by({ Tags: ['gym'] }), by({ Season: ['Fall', 'Summer'] }), by({ Season: ['Spring'] })]).toEqual([['a'], ['a'], ['a', 'b'], []])
+})
+
+test('accessories come in groups, and glasses are one of them', () => {
+  const groups = groupsOf('accessories', [...BUILT_IN_TYPES, { id: 'x', name: 'Umbrella', slot: 'accessories' }])
+  expect(groups.map((g) => g.types.length > 0)).toEqual(groups.map(() => true))
+  expect(groups.flatMap((g) => g.types.map((t) => t.id))).toEqual(expect.arrayContaining(['glasses', 'scarf', 'x']))
+  expect(groups.flatMap((g) => g.types)).toHaveLength(BUILT_IN_TYPES.filter((t) => t.slot === 'accessories').length + 1)
 })

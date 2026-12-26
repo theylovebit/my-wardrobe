@@ -3,8 +3,8 @@ declare const __VERSION__: { number: number; date: string }
 /** The version of the app that is running, set when it was built. */
 export const VERSION = __VERSION__
 
-const day = new Date(`${VERSION.date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-export const VERSION_TEXT = `Version ${VERSION.number || 'test'}, ${day}`
+export const dateText = (date: string) => new Date(`${date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+export const VERSION_TEXT = `Version ${VERSION.number || 'test'}, ${dateText(VERSION.date)}`
 
 /** The number of a newer version, 0 if this is the newest, or undefined if the website cannot be reached. */
 export async function newerOnline(): Promise<number | undefined> {

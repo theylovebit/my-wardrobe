@@ -148,11 +148,75 @@ export function sizeRows(type: ClothingType, { region, cut: own }: Settings): Si
     case 'socks':
       return [{ title: 'EU shoe size', options: marked('EU', ['35–38', '39–42', '43–46', '47–50']) }]
     case 'head':
-      return type.id === 'glasses' || type.id === 'scarf' ? [] : [{ title: 'Size', options: plain(['One size', 'S', 'M', 'L', 'XL']) }]
+      return [{ title: 'Size', options: plain(['One size', 'S', 'M', 'L', 'XL']) }]
     case 'accessories':
       if (type.id === 'belt') return [{ title: 'Length in cm', options: range(75, 120, 5).map((v) => ({ value: `${v} cm`, label: v })) }]
       return type.id === 'ring' ? [{ title: 'EU ring size', options: marked('EU', range(46, 70, 2)) }] : []
   }
+}
+
+/** Which usual size and which measurement around the body say most about a type. */
+const TELLS: Partial<Record<ClothingType['slot'], { usual: string; girth: Girth }>> = {
+  base: { usual: 'usualTop', girth: 'chest' },
+  outer: { usual: 'usualTop', girth: 'chest' },
+  full: { usual: 'usualDress', girth: 'chest' },
+  bottom: { usual: 'usualBottom', girth: 'waist' },
+  shoes: { usual: 'usualShoe', girth: 'waist' },
+}
+
+/** The sizes that a measured body most likely needs. Between two sizes, it gives both. */
+function measured(type: ClothingType, { region, cut: own, body = {} }: Settings): string[] {
+  const cut = WOMENS.includes(type.id) ? 'women' : own
+  const cm = (id: string) => readCm(body[id] ?? '')
+  if (type.slot === 'shoes') {
+    const foot = cm('foot')
+    if (!foot || !cut) return []
+    // European sizes count in steps of two thirds of a centimeter, with some room for the toes.
+    const eu = (foot + 1.5) * 1.5
+    return SHOE_ROWS[cut].filter((r) => Math.abs(Number(r.EU) - eu) <= 0.6).map((r) => `${region} ${r[region]}`)
+  }
+  const girth = TELLS[type.slot]?.girth
+  const out: string[] = []
+  if (type.slot === 'bottom') {
+    const inches = (id: string) => (cm(id) ?? 0) / 2.54
+    const [waist, leg] = [inches('waist'), inches('leg')]
+    if (waist) out.push(`W${Math.floor(waist)}`, `W${Math.ceil(waist)}`)
+    if (leg) out.push(`L${Math.round(leg / 2) * 2}`)
+  }
+  if (!girth || !cut) return out
+  const girths = (type.slot === 'bottom' ? ['waist', 'hips'] : [girth]) as Girth[]
+  // Trousers and skirts have to fit around the hips on a woman, and around the waist on a man.
+  const main = type.slot === 'bottom' && cut === 'women' && cm('hips') ? 'hips' : girth
+  const around = cm(main)
+  if (around) for (const by of [-1.5, 0, 1.5]) out.push(letterFor(cut, main, around + by) ?? '')
+  if (cut === 'women') {
+    const order: Girth[] = ['chest', 'waist', 'hips']
+    const known = (type.slot === 'full' ? order : girths).filter((g) => cm(g))
+    const off = (r: (typeof DRESS_ROWS)[number]) => Math.max(...known.map((g) => Math.abs(r.body![order.indexOf(g)]! - cm(g)!)))
+    const best = known.length ? DRESS_ROWS.filter((r) => r.body && off(r) <= 6).sort((a, b) => off(a) - off(b))[0] : undefined
+    if (best) out.push(`${region} ${best[region]}`)
+  }
+  return out
+}
+
+/** The sizes to choose from, with the ones that likely fit this person first and all others behind "Other". */
+export function sizesFor(type: ClothingType, settings: Settings): SizeRow[] {
+  const rows = sizeRows(type, settings)
+  const usual = tidySize(settings.body?.[TELLS[type.slot]?.usual ?? ''] ?? '')
+  const worn = halves(usual).length ? halves(usual) : usual ? [usual, `${settings.region} ${usual}`] : []
+  const pick = (values: string[]) => rows.map((r) => r.options.filter((o) => values.includes(o.value)))
+  let fits = pick(worn)
+  const known = fits.some((o) => o.length)
+  // Someone who knows their letter still needs the inches on a pair of jeans.
+  if (!known || !fits.some((o, n) => o.length && !rows[n]!.extra)) fits = pick([...worn, ...measured(type, settings)])
+  const hits = rows.flatMap((r, n) => (fits[n]!.length ? [{ row: r, options: fits[n]! }] : []))
+  if (!hits.length) return rows
+  const main = hits.some((h) => !h.row.extra) ? hits.filter((h) => !h.row.extra || h.options.some((o) => worn.includes(o.value))) : hits
+  return [
+    ...main.map((h, n): SizeRow => ({ title: h.row.half ? (h.row.half === 'W' ? 'Your waist' : 'Your length') : n ? h.row.title : known ? 'The size you usually wear' : 'Likely your size', options: h.options, half: h.row.half })),
+    // Half of a size, such as W32, still needs the other half.
+    ...rows.map((r) => ({ ...r, options: r.options.filter((o) => !main.some((h) => h.options.includes(o))), extra: r.extra || !(r.half && main.some((h) => h.row.half) && !main.some((h) => h.row.half === r.half)) })),
+  ]
 }
 
 /** Whether number charts for men or women change what is shown for this type. */

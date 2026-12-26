@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { blankItem, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
+import { blankItem, filterCount, type Filters, findType, type Item, PARTS, partOf, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
 import { dayKey, dayName } from '../calendar'
 import { type Sort, sorted } from '../sort'
 import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
 import { usePictures } from './Pictures'
 import { SortSelect } from './SortSelect'
-import { Chip, Drawn } from './bits'
+import { Chip, Drawn, Icon } from './bits'
 import { deletePiece, pieceActions } from './actions'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
@@ -41,6 +41,12 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
   const count = filterCount(search.filters)
   const close = () => setOpen(null)
+  const { [TYPE_FILTER]: chosenTypes = [], ...otherFilters } = search.filters
+  /** What there is in the chosen area, such as bags and rings among the accessories. */
+  const inPart = search.part === 'all' ? [] : types.filter((t) => partOf(t) === search.part && owned.some((i) => i.kind === t.id))
+  const marks = inPart.length > 1 ? otherFilters : search.filters
+  // A type belongs to one area, so it means nothing in another.
+  const toPart = (part: Search['part']) => setSearch({ ...search, part, filters: otherFilters })
   const add = () => setOpen({ sheet: 'edit', start: blankItem() })
   usePictures('Drop one picture, or several at once', (files) => (files.length > 1 ? onSeveral(files) : setOpen({ sheet: 'edit', start: blankItem(), photo: files[0] })), !!items)
   const current = open?.sheet === 'item' ? owned.find((i) => i.id === open.id) : undefined
@@ -62,12 +68,12 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           <div className="find">
             <input type="search" placeholder="Search your pieces" aria-label="Search your pieces" value={search.text} onChange={(e) => setSearch({ ...search, text: e.target.value })} />
             <button className={count ? 'quiet on' : 'quiet'} onClick={() => setOpen({ sheet: 'filters' })}>
-              Filter{count ? ` (${count})` : ''}
+              <Icon name="filter" />Filter{count ? ` (${count})` : ''}
             </button>
           </div>
-          {count > 0 && (
+          {filterCount(marks) > 0 && (
             <div className="wrap">
-              {Object.entries(search.filters).flatMap(([key, values]) =>
+              {Object.entries(marks).flatMap(([key, values]) =>
                 values.map((v) => {
                   const name = key === TYPE_FILTER ? findType(types, v).name : v
                   return (
@@ -81,12 +87,17 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
             </div>
           )}
           <div className="row">
-            <Chip on={search.part === 'all' && !(liked && anyLiked)} onClick={() => { setSearch({ ...search, part: 'all' }); setLiked(false) }}>All</Chip>
+            <Chip on={search.part === 'all' && !(liked && anyLiked)} onClick={() => { toPart('all'); setLiked(false) }}>All</Chip>
             {anyLiked && <Chip on={liked} onClick={() => setLiked(!liked)}>Favorites</Chip>}
             {PARTS.map((p) => (
-              <Chip key={p.id} on={search.part === p.id} onClick={() => setSearch({ ...search, part: p.id })}>{p.name}</Chip>
+              <Chip key={p.id} on={search.part === p.id} onClick={() => toPart(p.id)}>{p.name}</Chip>
             ))}
           </div>
+          {inPart.length > 1 && (
+            <div className="row kinds" role="group" aria-label="Types">
+              {inPart.map((t) => <Chip key={t.id} on={chosenTypes.includes(t.id)} onClick={() => setFilters(toggleFilter(search.filters, TYPE_FILTER, t.id))}>{t.name}</Chip>)}
+            </div>
+          )}
         </>
       )}
 

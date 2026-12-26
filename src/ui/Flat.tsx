@@ -1,5 +1,5 @@
 import type { Arranged } from '../arrange'
-import { besideOf, frontOf, layOut, SPOTS, STAGE, topsOf } from '../outfit'
+import { besideOf, frontOf, HEAD_SPOTS, layOut, SPOTS, STAGE, topsOf } from '../outfit'
 import { type ClothingType, findType, type Item, type Slot } from '../wardrobe'
 import { Picture, pictureOf } from './bits'
 
@@ -47,9 +47,13 @@ export function Flat({ pieces, items, types, layout, frontOff, hints, onPart, pa
   const all = away ? [...placed, away] : placed
   const taken = new Set(items.filter((i) => pieces.includes(i.id)).map((i) => findType(types, i.kind).slot as string))
   const tops = topsOf(pieces, items, types)
+  const heads = placed.filter((p) => HEAD_SPOTS.includes(p.spot))
+  if (heads.length) taken.add('head')
+  // Glasses lie by the head, so the space for other accessories is still free.
+  if (placed.filter((p) => p.type.slot === 'accessories').every((p) => heads.includes(p))) taken.delete('accessories')
   return (
     <div className="flat" role={onShow || onPart ? 'group' : 'img'} aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || 'nothing picked yet'}`}>
-      {hints && HINTS({ two: !!frontOf(tops, types), full: taken.has('full'), tops: tops.length }, placed.filter((p) => p.type.slot === 'head').length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
+      {hints && HINTS({ two: !!frontOf(tops, types), full: taken.has('full'), tops: tops.length }, heads.length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
         <button key={h.name} type="button" className="hint" aria-label={`Choose ${h.name.toLowerCase()}`} aria-pressed={h.name === part} style={place(h.at)} onClick={() => onPart?.({ slot: h.slot })}><span>{h.name}</span></button>
       ))}
       {all.map((p) => {

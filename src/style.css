@@ -164,7 +164,21 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .file { position: relative; place-items: center; align-content: center; min-height: 48px; border: 1.5px solid var(--line); border-radius: 24px; font-size: 16px; }
 .file input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 3px solid var(--go); }
-.file.plain { border-color: transparent; min-height: 40px; text-decoration: underline; margin-top: -8px; }
+.photofield .tiles { flex-wrap: wrap; }
+.tiles .file { flex: 1 1 40%; min-height: 92px; padding: 12px; border-radius: 20px; text-align: center; gap: 6px; background: var(--field); }
+.tiles .file .ico { width: 28px; height: 28px; color: var(--go); }
+.photofield .tiles .quiet { flex: 1 0 100%; min-height: 44px; }
+.under { text-align: center; margin-top: -8px; }
+/* a button with a picture in front of its text */
+:is(.main, .quiet, .photofield > :not(.tiles) > .file):has(> .ico) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+:is(.main, .quiet) > .ico { width: 18px; height: 18px; flex: none; }
+.areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.areas button { display: grid; justify-items: center; gap: 5px; padding: 9px 2px 7px; border: 1.5px solid var(--line); border-radius: 18px; font-size: 13px; font-weight: 500; }
+.areas button > span { width: 40px; height: 40px; }
+.areas svg { width: 100%; height: 100%; display: block; }
+.areas [aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.kinds { margin-top: 8px; }
+.kinds .chip { min-height: 38px; font-size: 14px; }
 dialog:has(> .full) { height: var(--seen, 100dvh); max-height: none; border-radius: 0; }
 .sheet.full { height: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); }
 .touchup { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -653,3 +667,10 @@ dialog[open]::backdrop { animation: show 0.22s ease-out; }
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
   .card:hover .pic, button:active:not(:disabled) { transform: none; }
 }
+
+/* what's new */
+.version dialog { text-align: start; font-size: 16px; color: var(--ink); }
+.changes, .changes ul { margin: 0; padding: 0; }
+.changes { list-style: none; display: grid; gap: 20px; }
+.changes h3 { margin: 0; }
+.changes ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 4px; }

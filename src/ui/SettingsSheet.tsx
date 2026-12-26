@@ -1,3 +1,4 @@
+import { WhatsNew } from './Changes'
 import { useState } from 'react'
 import type { Social } from '../data/social'
 import type { PhotoChange, Profile } from '../data/store'
@@ -78,6 +79,7 @@ export function SettingsSheet({ social, settings, onSave, profile, onSaveProfile
         </div>
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
+      <p><WhatsNew text="What’s new in the app" /></p>
       {account && (
         <section className="stack">
           <p className="soft">Signed in as {account.email}</p>

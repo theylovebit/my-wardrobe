@@ -146,8 +146,9 @@ export function PhotoField({ text, dropText, onPick, onSeveral, inPage }: FieldP
   useTaker(inPage ? undefined : { text: dropText, take, form })
   return (
     <div className="photofield" ref={form}>
-      <div className="btns">
+      <div className={onSeveral ? 'btns tiles' : 'btns'}>
         <label className="file">
+          <Icon name="camera" />
           {text}
           <input
             type="file"
@@ -159,7 +160,23 @@ export function PhotoField({ text, dropText, onPick, onSeveral, inPage }: FieldP
             }}
           />
         </label>
-        {canPaste() && <button type="button" className="quiet" onClick={() => void pastedPictures().then(take, (e) => setProblem(messageOf(e)))}>Paste</button>}
+        {onSeveral && (
+          <label className="file">
+            <Icon name="photos" />
+            Add several photos at once
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])]
+                e.target.value = ''
+                if (files.length) onSeveral(files)
+              }}
+            />
+          </label>
+        )}
+        {canPaste() && <button type="button" className="quiet" onClick={() => void pastedPictures().then(take, (e) => setProblem(messageOf(e)))}><Icon name="paste" />Paste</button>}
       </div>
       {!inPage && <p className="soft small mouse">You can also drag a picture in, or press Ctrl+V.</p>}
       {problem && <p className="problem" role="alert">{problem}</p>}

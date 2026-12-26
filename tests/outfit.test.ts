@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { layOut, STAGE, togglePiece } from '../src/outfit'
+import { layOut, STAGE, togglePiece, HEAD_SPOTS } from '../src/outfit'
 import { BUILT_IN_TYPES, type Item } from '../src/wardrobe'
 
 const item = (id: string, kind: string, photo: string | null = null): Item => ({ id, name: id, kind, owned: true, details: {}, photo })
@@ -57,7 +57,7 @@ test('tops lie beside a full-body piece, and nothing else covers them', () => {
     expect(p.x + p.w).toBeLessThanOrEqual(STAGE.width)
     expect(p.y + p.h).toBeLessThanOrEqual(STAGE.height)
   }
-  for (const p of rest.filter((p) => p.spot === 'accessories' || p.type.slot === 'head')) expect(p.y + p.h <= tee!.y || p.y >= blazer!.y + blazer!.h).toBe(true)
+  for (const p of rest.filter((p) => p.spot === 'accessories' || HEAD_SPOTS.includes(p.spot))) expect(p.y + p.h <= tee!.y || p.y >= blazer!.y + blazer!.h).toBe(true)
 })
 
 test('a front piece that would hide the other one is laid beside it', () => {

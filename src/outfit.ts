@@ -31,8 +31,8 @@ const TOPS: Slot[] = ['base', 'outer']
 export const STEPS: { name: string; choices: Choice[] }[] = [
   { name: 'Head', choices: [{ name: 'Head', slots: ['head'] }] },
   { name: 'Top', choices: [{ name: 'First piece', slots: TOPS }, { name: 'Second piece', slots: TOPS, second: true }] },
-  { name: 'Full body', choices: [{ name: 'Full body', slots: ['full'] }] },
   { name: 'Bottoms', choices: [{ name: 'Bottoms', slots: ['bottom'] }] },
+  { name: 'Full body', choices: [{ name: 'Full body', slots: ['full'] }] },
   { name: 'Shoes', choices: [{ name: 'Shoes', slots: ['shoes'] }, { name: 'Socks', slots: ['socks'] }] },
   { name: 'Accessories', choices: [{ name: 'Accessories', slots: ['accessories'] }] },
 ]
@@ -53,9 +53,12 @@ export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[],
 /** The spot a piece takes on the outfit. One piece fits in each, but two for the top and any number of accessories. */
 export function spotOf(type: ClothingType): string {
   if (TOPS.includes(type.slot)) return 'top'
-  if (type.slot !== 'head') return type.slot
-  return type.id === 'glasses' || type.id === 'scarf' ? type.id : 'hat'
+  // These are accessories, but they are worn by the head and lie there.
+  if (type.id === 'glasses' || type.id === 'scarf') return type.id
+  return type.slot === 'head' ? 'hat' : type.slot
 }
+/** The spots at the top of the picture. */
+export const HEAD_SPOTS = ['hat', 'glasses', 'scarf']
 
 /** The shirts and jackets of an outfit: the first piece, and the second one if there is one. */
 export const topsOf = (pieces: string[], items: Item[], types: ClothingType[]): Item[] =>
@@ -185,7 +188,7 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
 
   // Changing the type of a piece can leave two in one spot. The one added last wins.
   const at = (spot: string) => all.filter((p) => p.spot === spot).slice(-1).map((p): Placed => ({ ...p, ...box(0, 0, 0, 0) }))
-  const heads = ['hat', 'glasses', 'scarf'].flatMap(at)
+  const heads = HEAD_SPOTS.flatMap(at)
   const extras = [...all.filter((p) => p.spot === 'accessories').map((p): Placed => ({ ...p, ...box(0, 0, 0, 0) })), ...at('socks')]
 
   const place = (item: Item, spot: string, b: Box, turn?: number): Placed => ({ item, type: findType(types, item.kind), spot, ...b, turn })

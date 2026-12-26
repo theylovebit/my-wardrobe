@@ -1,0 +1,269 @@
+/** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
+export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
+  {
+    version: 37,
+    date: '2026-12-26',
+    name: 'Easier to add and find pieces',
+    changes: [
+      'Any detail works as a filter, such as fall, wool or a tag of your own like “gym”.',
+      'New details to tap: season, occasion and pattern.',
+      'With your measurements filled in, the sizes that likely fit you come first. All others are behind “Other”.',
+      'Glasses and scarves are in Accessories, which now come in small groups such as jewelry and bags. Full body sits next to Shoes.',
+      'Buttons have icons, and one photo and several photos are now two clear buttons.',
+      'This page, with everything that changed.',
+    ],
+  },
+  {
+    version: 36,
+    date: '2026-12-26',
+    name: 'Updates arrive sooner',
+    changes: [
+      'The app notices a new version within minutes and says so. When you open it, it starts the newest one by itself.',
+    ],
+  },
+  {
+    version: 35,
+    date: '2026-12-26',
+    name: 'Notifications and better profiles',
+    changes: [
+      'See who follows you, wants to follow you or likes your posts.',
+      'Accept or decline follow requests.',
+      'A new Friends page, and a full page for every profile.',
+    ],
+  },
+  {
+    version: 34,
+    date: '2026-12-26',
+    name: 'Several photos, one at a time',
+    changes: [
+      'Adding several photos works like adding one piece, with every detail and small pictures to jump between them.',
+    ],
+  },
+  {
+    version: 33,
+    date: '2026-12-26',
+    name: 'Version number',
+    changes: [
+      'The version is at the bottom of the page, with a button to update.',
+    ],
+  },
+  {
+    version: 32,
+    date: '2026-12-26',
+    name: 'Paste and drag',
+    changes: [
+      'Drop or paste pictures anywhere the app takes one.',
+    ],
+  },
+  {
+    version: 31,
+    date: '2026-12-26',
+    name: 'Touch up fixes',
+    changes: [
+      'Touch up shows the photo right away in Firefox.',
+      'The gap between two trouser legs is cleared too.',
+    ],
+  },
+  {
+    version: 30,
+    date: '2026-12-26',
+    name: 'Full body and women’s types',
+    changes: [
+      'Dresses, jumpsuits, overalls and more have their own area.',
+      'Many new types, such as skirts, heels and handbags, and dress sizes.',
+    ],
+  },
+  {
+    version: 29,
+    date: '2026-12-26',
+    name: 'Friends',
+    changes: [
+      'Invited friends can join with Google, follow each other, and like and save posts.',
+    ],
+  },
+  {
+    version: 28,
+    date: '2026-12-26',
+    name: 'Your own profile to share',
+    changes: [
+      'Choose a username, keep your profile private or make it public, and post your fits.',
+    ],
+  },
+  {
+    version: 27,
+    date: '2026-12-26',
+    name: 'Touch up, menus and a new to-buy list',
+    changes: [
+      'Touch up has its own screen.',
+      'Three dots on every card for editing, copying and more.',
+      'Favorite pieces.',
+      'The to-buy list has bigger pictures, a budget, “want most” and what you bought before.',
+    ],
+  },
+  {
+    version: 26,
+    date: '2026-12-26',
+    name: 'Fits like a collage',
+    changes: [
+      'Pieces lie over each other like in a collage, and Arrange lets you place them yourself.',
+      'More accessories.',
+    ],
+  },
+  {
+    version: 25,
+    date: '2026-12-26',
+    name: 'Build in any order',
+    changes: [
+      'Tap a part of the fit to change it.',
+      'Touch up shows the finished look.',
+      'Bottoms have their own sizes.',
+    ],
+  },
+  {
+    version: 24,
+    date: '2026-12-26',
+    name: 'Today',
+    changes: [
+      'A first page with today’s fit, an idea and your newest pieces.',
+    ],
+  },
+  {
+    version: 23,
+    date: '2026-12-26',
+    name: 'Better on a computer',
+    changes: [
+      'Pages use the whole screen, and fits are easier to see.',
+    ],
+  },
+  {
+    version: 22,
+    date: '2026-12-26',
+    name: 'Name suggestions',
+    changes: [
+      'Names for pieces and fits, from their color, type and brand.',
+    ],
+  },
+  {
+    version: 21,
+    date: '2026-12-26',
+    name: 'New look',
+    changes: [
+      'Small animations and a new icon.',
+    ],
+  },
+  {
+    version: 20,
+    date: '2026-12-26',
+    name: 'Ideas, step two',
+    changes: [
+      'Ideas have their own page, and the photo can be pinned next to the fit you build.',
+    ],
+  },
+  {
+    version: 19,
+    date: '2026-12-26',
+    name: 'Color themes',
+    changes: [
+      'Six color themes, each in light and dark.',
+    ],
+  },
+  {
+    version: 18,
+    date: '2026-12-26',
+    name: 'Fit ideas',
+    changes: [
+      'Save a photo of a fit you like, and build it with your own pieces.',
+    ],
+  },
+  {
+    version: 17,
+    date: '2026-12-26',
+    name: 'Shuffle and prices',
+    changes: [
+      'Shuffle a fit, search and sort your fits, and add prices to the to-buy list.',
+    ],
+  },
+  {
+    version: 16,
+    date: '2026-12-26',
+    name: 'Works offline',
+    changes: [
+      'Your wardrobe opens without a connection.',
+      'Mark what you wore.',
+      'Zoom, turn and straighten photos.',
+    ],
+  },
+  {
+    version: 14,
+    date: '2026-12-26',
+    name: 'Several photos and forgotten passwords',
+    changes: [
+      'Add several photos at once, bring back parts of a photo, and reset your password.',
+    ],
+  },
+  {
+    version: 13,
+    date: '2026-12-26',
+    name: 'Small fixes',
+    changes: [
+      'Clearer calendar and details, and fixes across the app.',
+    ],
+  },
+  {
+    version: 11,
+    date: '2026-12-26',
+    name: 'Profile and calendar',
+    changes: [
+      'A profile page, a calendar with a fit for each day, and details that pop up beside a piece.',
+    ],
+  },
+  {
+    version: 10,
+    date: '2026-12-26',
+    name: 'Size guide',
+    changes: [
+      'Compare sizes, and keep your measurements.',
+    ],
+  },
+  {
+    version: 9,
+    date: '2026-12-26',
+    name: 'Future pieces',
+    changes: [
+      'Pieces you don’t own yet have their own place, with fits made from them.',
+    ],
+  },
+  {
+    version: 6,
+    date: '2026-12-26',
+    name: 'Easier adding',
+    changes: [
+      'Choose the area first, then tap the type and size.',
+      'Faster background removal.',
+    ],
+  },
+  {
+    version: 4,
+    date: '2026-12-26',
+    name: 'To-buy list',
+    changes: [
+      'A list of what you want to buy, with pictures.',
+    ],
+  },
+  {
+    version: 3,
+    date: '2026-12-26',
+    name: 'Outfits',
+    changes: [
+      'Build fits from your pieces, name them and save them.',
+    ],
+  },
+  {
+    version: 2,
+    date: '2026-12-26',
+    name: 'The first version',
+    changes: [
+      'Your wardrobe, with photos, details, your own types and filters.',
+    ],
+  },
+]

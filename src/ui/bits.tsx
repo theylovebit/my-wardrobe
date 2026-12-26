@@ -30,6 +30,15 @@ const ICONS = {
   globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12H20.5M12 3.5Q7.5 8 7.5 12T12 20.5Q16.5 16 16.5 12T12 3.5',
   bell: 'M6 17V11A6 6 0 0 1 18 11V17L20 18.5H4ZM10 21.2H14',
   close: 'M6 6L18 18M18 6L6 18',
+  camera: 'M3 8H7.5L9 5.5H15L16.5 8H21V19H3ZM12 10a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6',
+  photos: 'M7 7H21V19H7ZM3.5 15.5V3.5H17.5M7.5 17L12 12.5 15 15.5 17 13.5 20.5 17',
+  paste: 'M8.5 5H5V21H19V5H15.5M8.5 3H15.5V7H8.5Z',
+  brush: 'M20.5 3.5L10.5 13.5M8 13.5Q12 14.5 11 18T3.5 20.5Q5.5 19 5.5 16.5T8 13.5Z',
+  move: 'M12 3V21M3 12H21M9.5 5.5L12 3 14.5 5.5M9.5 18.5L12 21 14.5 18.5M5.5 9.5L3 12 5.5 14.5M18.5 9.5L21 12 18.5 14.5',
+  shuffle: 'M3 7H7L16 17H21M3 17H7L9.5 14.2M13.5 9.8L16 7H21M18.5 4.5L21 7 18.5 9.5M18.5 14.5L21 17 18.5 19.5',
+  calendar: 'M4 6H20V20.5H4ZM4 10.5H20M8.5 3V7.5M15.5 3V7.5',
+  send: 'M3.5 11.5L20.5 3.5 14.5 20.5 11 13.5ZM11 13.5L20.5 3.5',
+  filter: 'M4 6H20M7 12H17M10 18H14',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */
 export const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0)

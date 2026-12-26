@@ -38,7 +38,7 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
     <div className="page">
       <header className="top">
         <h1>Outfits</h1>
-        <button className="quiet" disabled={!owned.length} onClick={() => onShuffle(shuffled(owned, data.types))}>Shuffle a fit</button>
+        <button className="quiet" disabled={!owned.length} onClick={() => onShuffle(shuffled(owned, data.types))}><Icon name="shuffle" />Shuffle a fit</button>
       </header>
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>My fits</Chip>
@@ -101,8 +101,8 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
         {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
-        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}>Post</button>}
-        <button className="main" onClick={() => onEdit(outfit)}>Edit</button>
+        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />Post</button>}
+        <button className="main" onClick={() => onEdit(outfit)}><Icon name="pencil" />Edit</button>
       </div>
       </div>
       </div>
@@ -140,7 +140,7 @@ export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }
       <button className={wornToday ? 'quiet on' : 'quiet'} aria-pressed={wornToday} disabled={busy || !outfit.pieces.length} onClick={() => void run(() => data.saveWorn(today, wornToday ? null : outfit))}>{wornToday ? '✓ Worn today' : 'I’m wearing this today'}</button>
       {planned && <p className="soft small">Today is planned with {planned.name}. Wearing this one replaces it.</p>}
       {day === undefined ? (
-        <button className="quiet" onClick={() => setDay(today)}>Plan for a day</button>
+        <button className="quiet" onClick={() => setDay(today)}><Icon name="calendar" />Plan for a day</button>
       ) : (
         <div className="box">
           <label>

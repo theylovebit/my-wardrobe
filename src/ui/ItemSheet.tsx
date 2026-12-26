@@ -60,8 +60,8 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFav
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
-        <button className="quiet" onClick={onEdit}>Edit</button>
-        <button className="main" onClick={onBuild}>Build a fit with this</button>
+        <button className="quiet" onClick={onEdit}><Icon name="pencil" />Edit</button>
+        <button className="main" onClick={onBuild}><Icon name="plus" />Build a fit with this</button>
       </div>
       </div>
       </div>
