@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
 import { deletePiece, edgeActions, fitActions, pieceActions } from './actions'
-import { FitGrid, PieceGrid } from './Cards'
+import { Browse, useBrowse } from './Browse'
+import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { usePictures } from './Pictures'
@@ -25,20 +26,22 @@ interface Props {
 
 /** Pieces that are not owned yet, and fits made with them. They stay out of the wardrobe. */
 export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
-  const { items = [], types, outfits } = data
+  const { types, outfits } = data
+  const items = useMemo(() => data.items ?? [], [data.items])
   const [open, setOpen] = useState<Open>()
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const fits = outfits.filter((o) => o.future)
-  const pieces = items.filter((i) => isIdea(i, fits))
+  const fits = useMemo(() => outfits.filter((o) => o.future), [outfits])
+  const pieces = useMemo(() => items.filter((i) => isIdea(i, fits)), [items, fits])
+  const browse = useBrowse(pieces, types)
   const fit = open?.sheet === 'fit' ? fits.find((o) => o.id === open.id) : undefined
   const piece = open?.sheet === 'piece' ? pieces.find((i) => i.id === open.id) : undefined
   const missing = fit ? missingFrom(fit, items) : []
   const close = () => setOpen(undefined)
   const addPiece = (photo?: File) => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false }, photo })
-  usePictures('Drop it here to add a piece you don’t own', ([file]) => addPiece(file), !!data.items && tab === 'pieces')
+  usePictures('Drop it here to add a future piece', ([file]) => addPiece(file), !!data.items && tab === 'pieces')
 
   async function run(done: string, job: () => Promise<void>) {
     setBusy(true)
@@ -74,7 +77,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
         )}
       </header>
       <div className="wrap">
-        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces I don’t own</Chip>
+        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces</Chip>
         <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>Future fits</Chip>
       </div>
       {message && <p className="problem note" role="status">{message}</p>}
@@ -94,9 +97,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           }}
         />
       ) : (
-        <PieceGrid
-          shown={pieces}
-          types={types}
+        <Browse
+          browse={browse}
           actions={(i) => [
             ...pieceActions(i, data, () => setOpen({ sheet: 'edit', isNew: false, start: i }), () => onNew([i.id])).slice(0, -1),
             ...(i.to_buy ? [] : [{ name: 'Add to To buy', run: () => data.saveItem(wish(i)) }]),
@@ -157,7 +159,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
       )}
       {open?.sheet === 'edit' && (
         <EditSheet
-          title={open.isNew ? 'Add a piece you don’t own' : 'Edit piece'}
+          title={open.isNew ? 'Add a future piece' : 'Edit piece'}
           firstPhoto={open.photo}
           submit={open.isNew ? 'Add piece' : 'Save'}
           start={open.start}
@@ -165,6 +167,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           onClose={close}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
+            if (open.isNew) browse.reset()
             close()
           }}
         />

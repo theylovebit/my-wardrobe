@@ -19,7 +19,7 @@ const cutOutPicture = (page: Page, sleeves = false) =>
     return c.toDataURL('image/png').split(',')[1]!
   }, sleeves)
 
-const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories', Skirt: 'Bottoms', Leggings: 'Bottoms' }
+const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Chinos: 'Bottoms', Coat: 'Jackets', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories', Skirt: 'Bottoms', Leggings: 'Bottoms' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
   const types = page.getByRole('group', { name: 'What is it?' })
@@ -486,7 +486,7 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await expect(info).toContainText('In fits1')
   await expect(info).toContainText('From your wardrobe')
   await page.getByRole('dialog').getByRole('button', { name: 'Leather jacket', exact: true }).click()
-  await expect(info).toContainText('Not owned yet')
+  await expect(info).toContainText('Future piece')
   await expect(page.locator('.beam polyline')).toHaveCount(1)
   await button('Close').click()
 
@@ -1742,7 +1742,7 @@ test('paste and drag pictures in', async ({ page }) => {
   await send('paste')
   await expect(page.locator('.batch .strip button')).toHaveCount(3)
 
-  for (const [menuName, dialog] of [['To buy', 'Add to your list'], ['Future pieces', 'Add a piece you don’t own'], ['Ideas', 'Add an idea']] as const) {
+  for (const [menuName, dialog] of [['To buy', 'Add to your list'], ['Future pieces', 'Add a future piece'], ['Ideas', 'Add an idea']] as const) {
     await page.getByRole('navigation').getByRole('button', { name: menuName, exact: true }).or(page.locator('.topbar').getByRole('button', { name: menuName, exact: true })).filter({ visible: true }).first().click()
     await expect(page.getByRole('heading', { level: 1, name: menuName })).toBeVisible()
     await send('paste')
@@ -1990,4 +1990,97 @@ test('the types on offer follow the chosen sizes, and every other type is one ta
   await types.getByRole('button', { name: 'Chelsea boots' }).click()
   await expect(page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: 'Shoes' })).toHaveAttribute('aria-pressed', 'true')
   await expect(type('Chelsea boots')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('someone new sets up a profile once, with a birthday that shows in their calendar', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/?first')
+  await expect(page.getByRole('heading', { name: 'Welcome to My Wardrobe' })).toBeVisible()
+  await button('Save').click()
+  await expect(page.getByRole('alert')).toContainText('3 to 20')
+  await page.getByRole('textbox', { name: 'Username' }).fill('sam_fits')
+  await page.getByLabel('Name', { exact: true }).fill('Sam')
+  await button('+ Add your birthday').click()
+  await button('February').click()
+  await expect(button('30')).toHaveCount(0)
+  await button(new Date().toLocaleDateString('en-GB', { month: 'long' })).click()
+  await button(String(new Date().getDate())).click()
+  await button('Save').click()
+  await expect(page.getByRole('heading', { name: /, Sam$/ })).toBeVisible()
+  await page.getByRole('group', { name: 'Coming up' }).getByRole('button', { name: 'Your birthday' }).click()
+  await expect(page.locator('.day[aria-pressed=true]')).toHaveAccessibleName('Today, Your birthday')
+  await page.goto('/?first')
+  await expect(page.getByRole('heading', { name: /, Sam$/ })).toBeVisible()
+})
+
+test('someone new can do it later, and is not asked again', async ({ page }) => {
+  await page.goto('/?first')
+  await page.getByRole('button', { name: 'Later', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Let’s fill your wardrobe' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Let’s fill your wardrobe' })).toBeVisible()
+})
+
+test('add birthdays and events to the calendar, change one, and delete it', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const chosen = page.locator('.day[aria-pressed=true]')
+  await page.goto('/#outfits')
+  await button('Calendar').click()
+  await button('Add event or birthday').click()
+  await button('Save event').click()
+  await expect(page.getByRole('alert')).toContainText('Give the event a name')
+  await page.getByLabel('What is it?').fill('Wedding')
+  await button('Save event').click()
+  await expect(chosen).toHaveAccessibleName('Today, Wedding')
+  await button('Add event or birthday').click()
+  await button('Birthday').click()
+  await page.getByLabel('Whose birthday?').fill('My sister')
+  await button('Save event').click()
+  await expect(chosen).toHaveAccessibleName('Today, My sister, Wedding')
+  await reload(page)
+  await button('Calendar').click()
+  // A birthday is there next year too, and a wedding is not.
+  for (let n = 0; n < 12; n++) await button('Next month').click()
+  await expect(page.locator('.day .mark')).toHaveCount(1)
+  for (let n = 0; n < 12; n++) await button('Previous month').click()
+
+  const next = new Date()
+  next.setDate(next.getDate() + 3)
+  await button('Change Wedding').click()
+  await page.getByLabel('Day', { exact: true }).fill(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`)
+  await button('Save event').click()
+  await expect(chosen).toHaveAccessibleName('Today, My sister')
+  await page.locator('.coming').getByRole('button', { name: 'Wedding' }).click()
+  await expect(chosen).toHaveAccessibleName(/, Wedding$/)
+  await button('Change Wedding').click()
+  await button('Delete event').click()
+  await button('Delete').click()
+  await expect(chosen).not.toHaveAccessibleName(/Wedding/)
+})
+
+test('future pieces are searched, filtered and sorted like the wardrobe', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/#future')
+  for (const [name, type, details] of [['Wool coat', 'Coat', { Season: 'Winter' }], ['Blue jeans', 'Jeans', {}], ['Chinos', 'Chinos', { Season: 'Spring' }]] as const) {
+    await button('Add piece').first().click()
+    await choose(page, type)
+    await page.getByLabel('Name', { exact: true }).fill(name)
+    for (const [k, v] of Object.entries(details)) await setDetail(page, k, v)
+    await page.getByRole('dialog').getByRole('button', { name: 'Add piece' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  const names = () => page.locator('.card strong').allTextContents()
+  await button('Bottoms').click()
+  expect((await names()).sort()).toEqual(['Blue jeans', 'Chinos'])
+  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Chinos' }).click()
+  expect(await names()).toEqual(['Chinos'])
+  await button('All').click()
+  await page.getByLabel('Search your pieces').fill('winter')
+  await expect.poll(names).toEqual(['Wool coat'])
+  await page.getByLabel('Search your pieces').fill('')
+  await sortBy(page, 'A to Z')
+  expect(await names()).toEqual(['Blue jeans', 'Chinos', 'Wool coat'])
+  await menu(card(page, 'Chinos'), 'Add to favorites')
+  await button('Favorites').click()
+  await expect.poll(names).toEqual(['Chinos'])
 })

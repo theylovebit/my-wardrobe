@@ -11,6 +11,10 @@ export interface Settings {
   cut?: Cut
   /** Body measurements and usual sizes, by the ids below. Numbers are centimeters. */
   body?: Record<string, string>
+  /** Month and day, like 03-14. Nobody else can see it. */
+  birthday?: string
+  /** Whether the person was asked to set up a profile, so that it happens once. */
+  asked?: boolean
   /** For everything on the to-buy list, in the currency of the region. */
   budget?: number
 }

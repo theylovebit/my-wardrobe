@@ -5,9 +5,10 @@ import type { Outfit } from '../outfit'
 import { toUsername, USERNAME } from '../post'
 import { PhotoField } from './Pictures'
 import { squarePhoto } from '../photo'
-import { MEASURES, USUAL } from '../sizes'
+import { MEASURES, type Settings, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
+import { Birthday } from './Birthday'
 import { LikedBy } from './Friends'
 import { SavedPosts } from './Person'
 import { FitGrid } from './Cards'
@@ -109,7 +110,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
       {post && <PostSheet post={post} actions={[deletePost(post, data, () => setPostId(undefined))]} onClose={() => setPostId(undefined)}><LikedBy postId={post.id} social={social} /></PostSheet>}
       {open === 'others' && <AsOthers data={data} onClose={close} />}
-      {open === 'edit' && <EditProfile profile={profile} onSave={data.saveProfile} onClose={close} />}
+      {open === 'edit' && <EditProfile data={data} onClose={close} />}
       {open === 'settings' && <SettingsSheet social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}
       {open === 'guide' && <SizeGuide settings={settings} onClose={close} />}
@@ -117,19 +118,23 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
   )
 }
 
-interface EditProps {
+interface FormProps {
   profile: Person
-  title?: string
+  settings: Settings
   intro?: string
   /** Asks for a username before it saves. */
   mustName?: boolean
-  onSave: (p: Person, photo: PhotoChange) => Promise<void>
-  onClose: () => void
+  /** What the button says that closes without saving. */
+  cancel?: string
+  onSave: WardrobeData['saveProfile']
+  onSettings: WardrobeData['saveSettings']
+  onClose: (saved?: boolean) => void
 }
-export function EditProfile({ profile, title = 'Edit profile', intro, mustName, onSave, onClose }: EditProps) {
+function ProfileForm({ profile, settings, intro, mustName, cancel = 'Cancel', onSave, onSettings, onClose }: FormProps) {
   const [username, setUsername] = useState(profile.username ?? '')
   const [name, setName] = useState(profile.name)
   const [about, setAbout] = useState(profile.about)
+  const [birthday, setBirthday] = useState(settings.birthday)
   const [photo, setPhoto] = useState<PhotoChange>()
   const [url, setUrl] = useState(profile.photoUrl)
   const [busy, setBusy] = useState(false)
@@ -160,8 +165,9 @@ export function EditProfile({ profile, title = 'Edit profile', intro, mustName, 
     setBusy(true)
     setProblem('')
     try {
+      if (birthday !== settings.birthday) await onSettings({ ...settings, birthday })
       await onSave({ ...profile, username: handle || undefined, name: name.trim(), about: about.trim() }, photo)
-      onClose()
+      onClose(true)
     } catch (err) {
       setProblem(messageOf(err))
       setBusy(false)
@@ -169,35 +175,52 @@ export function EditProfile({ profile, title = 'Edit profile', intro, mustName, 
   }
 
   return (
-    <Sheet title={title} onClose={onClose}>
-      <form onSubmit={save}>
-        {intro && <p className="soft">{intro}</p>}
-        <div className="face">
-          <Avatar url={url} />
-          <div>
-            <PhotoField text={url ? 'Choose another picture' : 'Choose a picture'} dropText="Drop your profile picture here" onPick={(file) => void pick(file)} />
-            {url && <button type="button" className="link" onClick={() => setPhoto(null)}>Remove picture</button>}
-          </div>
+    <form onSubmit={save}>
+      {intro && <p className="soft">{intro}</p>}
+      <div className="face">
+        <Avatar url={url} />
+        <div>
+          <PhotoField text={url ? 'Choose another picture' : 'Choose a picture'} dropText="Drop your profile picture here" onPick={(file) => void pick(file)} />
+          {url && <button type="button" className="link" onClick={() => setPhoto(null)}>Remove picture</button>}
         </div>
-        <label>
-          Name
-          <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label>
-          Username
-          <input maxLength={21} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="For example, sam_fits" value={username} onChange={(e) => setUsername(e.target.value)} />
-        </label>
-        <label>
-          About you
-          <textarea rows={3} maxLength={300} placeholder="For example, streetwear and old football shirts" value={about} onChange={(e) => setAbout(e.target.value)} />
-        </label>
-        <p className="soft small">{username.trim() ? `Everyone signed in to the app can find you by your name, username and picture. ${profile.open ? 'They can also see your description and posts.' : 'Only followers you accept see your description and posts.'}` : 'Only you can see your profile. With a username, friends can find you and you can post fits.'}</p>
-        {problem && <p className="problem" role="alert">{problem}</p>}
-        <div className="btns stick">
-          <button type="button" className="quiet" onClick={onClose}>Cancel</button>
-          <button className="main" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-        </div>
-      </form>
+      </div>
+      <label>
+        Name
+        <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Username
+        <input maxLength={21} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="For example, sam_fits" value={username} onChange={(e) => setUsername(e.target.value)} />
+      </label>
+      <label>
+        About you
+        <textarea rows={3} maxLength={300} placeholder="For example, streetwear and old football shirts" value={about} onChange={(e) => setAbout(e.target.value)} />
+      </label>
+      <Birthday value={birthday} onChange={setBirthday} />
+      <p className="soft small">{username.trim() ? `Everyone signed in to the app can find you by your name, username and picture. ${profile.open ? 'They can also see your description and posts.' : 'Only followers you accept see your description and posts.'}` : 'Only you can see your profile. With a username, friends can find you and you can post fits.'}</p>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <div className="btns stick">
+        <button type="button" className="quiet" onClick={() => onClose()}>{cancel}</button>
+        <button className="main" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </form>
+  )
+}
+
+export function EditProfile({ data, title = 'Edit profile', onClose, ...rest }: { data: WardrobeData; title?: string; intro?: string; mustName?: boolean; onClose: (saved?: boolean) => void }) {
+  return (
+    <Sheet title={title} onClose={() => onClose()}>
+      <ProfileForm {...rest} profile={data.profile} settings={data.settings} onSave={data.saveProfile} onSettings={data.saveSettings} onClose={onClose} />
     </Sheet>
+  )
+}
+
+/** What someone sees once, after they signed in for the first time. */
+export function FirstProfile({ data, onLater }: { data: WardrobeData; onLater: () => void }) {
+  return (
+    <main className="page welcome">
+      <h1>Welcome to My Wardrobe</h1>
+      <ProfileForm intro="Tell your friends who you are. You can change all of this later in your profile." mustName cancel="Later" profile={data.profile} settings={data.settings} onSave={data.saveProfile} onSettings={data.saveSettings} onClose={(saved) => saved || onLater()} />
+    </main>
   )
 }

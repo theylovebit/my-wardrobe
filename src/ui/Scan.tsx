@@ -97,7 +97,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
       index={index}
       aligns={placed.map((p) => p.align)}
       name={spot?.item.name ?? ''}
-      tag={outfit.future && spot && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Not owned yet'}</span>}
+      tag={outfit.future && spot && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Future piece'}</span>}
       facts={facts}
       layout={outfit}
       tint={backOf(outfit, tint(outfit.id))!}

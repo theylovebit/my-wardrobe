@@ -19,12 +19,14 @@ export type OutfitsTab = 'fits' | 'calendar'
 interface Props {
   data: WardrobeData
   tab: OutfitsTab
+  /** The day that the calendar opens with. */
+  day?: string
   onTab: (tab: OutfitsTab) => void
   onEdit: (o: Outfit) => void
   onShuffle: (pieces: string[]) => void
 }
 
-export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
+export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
   const [openId, setOpenId] = useState<string>()
   const items = data.items ?? []
   const outfits = data.outfits.filter((o) => !o.future)
@@ -49,7 +51,7 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
         <Chip on={tab === 'calendar'} onClick={() => onTab('calendar')}>Calendar</Chip>
       </div>
       {tab === 'calendar' ? (
-        <Calendar data={data} onOpen={setOpenId} />
+        <Calendar key={day} data={data} first={day} onOpen={setOpenId} />
       ) : (
         <>
           {outfits.length > 1 && (

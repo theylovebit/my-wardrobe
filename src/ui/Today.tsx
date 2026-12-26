@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { dayKey } from '../calendar'
+import { dayKey, dayName } from '../calendar'
+import { comingUp } from '../events'
 import type { Outfit } from '../outfit'
 import { useShuffle } from './useShuffle'
 import { Drawn, messageOf } from './bits'
 import { fitActions } from './actions'
 import { backOf, FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { OutfitSheet, PlanDay } from './Outfits'
 
 const NEWEST = 6
+/** Events of the next week show here. */
+const AHEAD = 8
 
 interface Props {
   data: WardrobeData
@@ -18,7 +22,8 @@ interface Props {
   onBuild: (pieces: string[]) => void
   onPiece: (id: string) => void
   onAdd: () => void
-  onCalendar: () => void
+  /** Opens the calendar, with this day or today. */
+  onCalendar: (day?: string) => void
 }
 
 const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
@@ -40,6 +45,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const worn = !!data.wears[today] && !!fit
+  const coming = comingUp(data.events, today, AHEAD).slice(0, 3)
   const favorites = outfits.filter((o) => !o.future && o.favorite)
 
   async function wear() {
@@ -62,6 +68,16 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
         </div>
       </header>
 
+      {coming.length > 0 && (
+        <div className="coming" role="group" aria-label="Coming up">
+          {coming.map(({ day, event }) => (
+            <button key={day + event.id} className="event" onClick={() => onCalendar(day)}>
+              <EventIcon event={event} />
+              <span>{event.name}<span className="soft small">{dayName(day, today)}{plans[day] ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
       {data.items && !owned.length ? (
         <div className="center">
           <Drawn pieces={['jacket', 'tee', 'sneakers']} />
@@ -81,14 +97,14 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                   <strong>{fit.name}</strong>
                   <div className="btns">
                     <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
-                    <button className="quiet" onClick={onCalendar}>Change</button>
+                    <button className="quiet" onClick={() => onCalendar()}>Change</button>
                   </div>
                 </>
               ) : (
                 <div className="big tall open">
                   <Drawn pieces={['shirt', 'pants', 'boots']} />
                   <p className="soft">Nothing planned for today yet.</p>
-                  {outfits.some((o) => !o.future) ? <button className="main" onClick={onCalendar}>Choose a fit</button> : <button className="main" onClick={() => onBuild([])}>Build your first fit</button>}
+                  {outfits.some((o) => !o.future) ? <button className="main" onClick={() => onCalendar()}>Choose a fit</button> : <button className="main" onClick={() => onBuild([])}>Build your first fit</button>}
                 </div>
               )}
             </section>

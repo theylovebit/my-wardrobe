@@ -1,4 +1,5 @@
 import type { Plans } from '../calendar'
+import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
 import type { Post } from '../post'
@@ -47,6 +48,7 @@ export interface Contents {
   settings: Settings
   plans: Plans
   wears: Wears
+  events: Event[]
   profile: Profile
   ideas: Idea[]
   /** The person's own posts, newest first. */
@@ -71,6 +73,9 @@ export interface Store {
   savePlan(day: string, outfitId: string | null): Promise<void>
   /** Replaces what was worn on a day. An empty list clears it. */
   saveWorn(day: string, pieces: string[]): Promise<void>
+  /** Adds or changes something in the calendar. */
+  saveEvent(event: Event): Promise<void>
+  removeEvent(id: string): Promise<void>
   /** Keeps a photo that lies behind a fit. */
   addPhoto(photo: Blob): Promise<{ photo: string; photoUrl: string }>
   dropPhoto(path: string): Promise<void>

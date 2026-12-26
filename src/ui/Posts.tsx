@@ -139,14 +139,9 @@ export function PostPage({ data, fit, onChange, onDone }: PageProps) {
         <EditProfile
           title="First, your username"
           intro="Friends find you by your username. Your profile starts private, and you can change that in the settings."
-          profile={data.profile}
-          onSave={async (p, photo) => {
-            await data.saveProfile(p, photo)
-            // It stays closed if they leave the username empty.
-            if (p.username) setTimeout(() => setAsking('post'))
-          }}
+          data={data}
           mustName
-          onClose={() => setAsking(undefined)}
+          onClose={(saved) => (saved ? setTimeout(() => setAsking('post')) : setAsking(undefined))}
         />
       )}
       {asking === 'post' && <SharePost data={data} fit={fit} onClose={() => setAsking(undefined)} onDone={() => onDone(true)} />}

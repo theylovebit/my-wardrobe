@@ -1,4 +1,5 @@
 import { type Plans, withoutOutfit } from '../calendar'
+import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
 import { newestFirst, type Post } from '../post'
@@ -45,7 +46,7 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
   private async withPicture<T extends Profile | Idea | Post | Background>(x: T): Promise<T> {
@@ -183,6 +184,18 @@ export class LocalStore implements Store {
   async savePlan(day: string, outfitId: string | null) {
     const { [day]: _before, ...rest } = this.plans
     this.plans = outfitId ? { ...rest, [day]: outfitId } : rest
+  }
+
+  private get events(): Event[] {
+    return JSON.parse(localStorage.getItem('events') ?? '[]')
+  }
+
+  async saveEvent(event: Event) {
+    localStorage.setItem('events', JSON.stringify([event, ...this.events.filter((e) => e.id !== event.id)]))
+  }
+
+  async removeEvent(id: string) {
+    localStorage.setItem('events', JSON.stringify(this.events.filter((e) => e.id !== id)))
   }
 
   async saveSettings(settings: Settings) {

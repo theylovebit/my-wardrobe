@@ -175,7 +175,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         )}
         {draft.future && (
           <div className="switch" role="group" aria-label="Choose from">
-            <button aria-pressed={from === 'want'} onClick={() => setPicked('want')}>Not owned yet</button>
+            <button aria-pressed={from === 'want'} onClick={() => setPicked('want')}>Future pieces</button>
             <button aria-pressed={from === 'own'} onClick={() => setPicked('own')}>My wardrobe</button>
           </div>
         )}
@@ -237,7 +237,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
       )}
       {asking === 'add' && (
         <EditSheet
-          title="Add a piece you don’t own"
+          title="Add a future piece"
           submit="Add piece"
           start={{ ...blankItem(), owned: false }}
           data={data}

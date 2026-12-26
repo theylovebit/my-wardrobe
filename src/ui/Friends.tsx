@@ -299,7 +299,7 @@ export function Friends({ data, social, friends, onPerson }: Props) {
       )}
       {post && <FriendPostSheet key={post.id} post={post} social={social} onChange={change} onPerson={() => onPerson(post.by.id)} onClose={() => setOpenId(undefined)} />}
       {sheet === 'invite' && <InviteSheet social={social} onClose={() => setSheet(undefined)} />}
-      {sheet === 'username' && <EditProfile title="Choose a username" profile={data.profile} mustName onSave={data.saveProfile} onClose={() => setSheet(undefined)} />}
+      {sheet === 'username' && <EditProfile title="Choose a username" data={data} mustName onClose={() => setSheet(undefined)} />}
     </div>
   )
 }

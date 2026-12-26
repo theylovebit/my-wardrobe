@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
 import type { Post } from '../post'
@@ -66,7 +67,7 @@ export class SupabaseStore implements Store {
   remember = (all: Contents) => this.shelf.keepContents(all)
 
   async load() {
-    const [items, types, outfits, profile, plans, worn, ideas, card, posts] = await Promise.all([
+    const [items, types, outfits, profile, plans, worn, ideas, card, posts, events] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
       this.db.from('outfits').select('id, name, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
@@ -77,6 +78,7 @@ export class SupabaseStore implements Store {
       // Others can be seen in these two, so they ask for one person.
       this.db.from('people').select('username, shared:photo, open:is_public').eq('user_id', this.userId).maybeSingle(),
       this.db.from('posts').select(POST).eq('user_id', this.userId).order('created_at', { ascending: false }),
+      this.db.from('events').select('id, day, name, kind, yearly').order('day', { ascending: false }),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
@@ -87,6 +89,7 @@ export class SupabaseStore implements Store {
     if (ideas.error) throw ideas.error
     if (card.error) throw card.error
     if (posts.error) throw posts.error
+    if (events.error) throw events.error
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
@@ -97,6 +100,7 @@ export class SupabaseStore implements Store {
       items: shown,
       profile: me[0]!,
       wears,
+      events: events.data as Event[],
       ideas: looks,
       posts: posted,
       types: types.data as ClothingType[],
@@ -280,6 +284,16 @@ export class SupabaseStore implements Store {
 
   async saveWorn(day: string, pieces: string[]) {
     const { error } = await this.db.rpc('save_worn', { worn_day: day, item_ids: pieces })
+    if (error) throw error
+  }
+
+  async saveEvent(event: Event) {
+    const { error } = await this.db.from('events').upsert({ user_id: this.userId, ...event })
+    if (error) throw error
+  }
+
+  async removeEvent(id: string) {
+    const { error } = await this.db.from('events').delete().eq('id', id)
     if (error) throw error
   }
 

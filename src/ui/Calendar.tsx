@@ -1,15 +1,19 @@
 import { useState } from 'react'
 import { dateOf, dayKey, dayName, monthDays, WEEKDAYS } from '../calendar'
+import { comingUp, eventsOn } from '../events'
 import { Icon, messageOf, Sheet } from './bits'
 import { backOf, FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
+import { DayEvents, EventIcon } from './Events'
 import { Flat } from './Flat'
 
-/** A month with the fit for each day. The chosen day shows larger below it. */
-export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfitId: string) => void }) {
+const AHEAD = 60
+const monthOf = (day: string) => ({ year: dateOf(day).getFullYear(), month: dateOf(day).getMonth() })
+/** A month with the fit and the events for each day. The chosen day shows larger below it. */
+export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The day to open with. */ first?: string; onOpen: (outfitId: string) => void }) {
   const today = dayKey(new Date())
-  const [day, setDay] = useState(today)
-  const [month, setMonth] = useState(() => ({ year: dateOf(today).getFullYear(), month: dateOf(today).getMonth() }))
+  const [day, setDay] = useState(first ?? today)
+  const [month, setMonth] = useState(() => monthOf(first ?? today))
   const [choosing, setChoosing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -24,6 +28,7 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
   }
 
   const worn = !!data.wears[day]
+  const coming = comingUp(data.events, today, AHEAD).filter((c) => c.day !== day).slice(0, 4)
 
   async function run(job: () => Promise<void>) {
     setChoosing(false)
@@ -52,10 +57,12 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
           {monthDays(month.year, month.month).map((d, i) => {
             if (!d) return <span key={i} />
             const planned = fitOn(d)
+            const events = eventsOn(data.events, d)
             return (
-              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: backOf(planned, tint(planned.id)) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: backOf(planned, tint(planned.id)) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}${events.map((e) => `, ${e.name}`).join('')}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
                 <b>{Number(d.slice(8))}</b>
                 {planned && <Flat pieces={planned.pieces} layout={planned.layout} items={items} types={data.types} />}
+                {events[0] && <i className="mark"><EventIcon event={events[0]} /></i>}
                 {planned && data.wears[d] && <i className="done"><Icon name="check" /></i>}
               </button>
             )
@@ -64,6 +71,7 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
       </div>
       <section aria-label="Chosen day">
         <h2>{dayName(day, today)}</h2>
+        <DayEvents key={day} data={data} day={day} />
         {fit ? (
           <>
             <button className="planned" aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>
@@ -84,6 +92,17 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
           <p className="soft">Build and save a fit first. Then you can plan it for a day here.</p>
         )}
         {problem && <p className="problem" role="alert">{problem}</p>}
+        {coming.length > 0 && (
+          <div className="coming">
+            <h3>Coming up</h3>
+            {coming.map((c) => (
+              <button key={c.day + c.event.id} className="event" onClick={() => { setDay(c.day); setMonth(monthOf(c.day)) }}>
+                <EventIcon event={c.event} />
+                <span>{c.event.name}<span className="soft small">{dayName(c.day, today)}{fitOn(c.day) && `, ${fitOn(c.day)!.name}`}</span></span>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
       {choosing && (
         <Sheet title={`Fit for ${dayName(day, today).replace(/^T/, 't')}`} onClose={() => setChoosing(false)}>

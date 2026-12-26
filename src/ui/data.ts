@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
+import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
 import { looksOther, newestFirst, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
@@ -17,10 +18,12 @@ export function useWardrobe(store: Store) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [plans, setPlans] = useState<Plans>({})
+  const [events, setEvents] = useState<Event[]>([])
   const [wears, setWears] = useState<Wears>({})
   const [profile, setProfile] = useState<Profile>(NO_PROFILE)
   const [ideas, setIdeas] = useState<Idea[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const calendar = useMemo(() => withOwn(events, settings.birthday), [events, settings.birthday])
   const [problem, setProblem] = useState('')
 
   const show = useCallback((all: Contents) => {
@@ -31,6 +34,7 @@ export function useWardrobe(store: Store) {
     setSettings({ ...DEFAULT_SETTINGS, ...all.settings })
     setPlans(all.plans)
     setWears(all.wears)
+    setEvents(all.events)
     setProfile(all.profile)
     setIdeas(all.ideas)
     setPosts(all.posts)
@@ -55,8 +59,8 @@ export function useWardrobe(store: Store) {
     void reload().then((ok) => (loaded = ok))
   }, [store, show, reload])
   useEffect(() => {
-    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile, ideas, posts })
-  }, [store, items, custom, outfits, settings, plans, wears, profile, ideas, posts])
+    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, events, profile, ideas, posts })
+  }, [store, items, custom, outfits, settings, plans, wears, events, profile, ideas, posts])
 
   // Photo links last a day, and another device may have changed things.
   useEffect(() => {
@@ -114,6 +118,8 @@ export function useWardrobe(store: Store) {
     settings,
     plans,
     wears,
+    /** Together with the person's own birthday. */
+    events: calendar,
     profile,
     ideas,
     posts,
@@ -205,6 +211,14 @@ export function useWardrobe(store: Store) {
       }
       await store.saveWorn(day, outfit?.pieces ?? [])
       setWears(({ [day]: _before, ...rest }) => (outfit ? { ...rest, [day]: outfit.pieces } : rest))
+    },
+    async saveEvent(event: Event) {
+      await store.saveEvent(event)
+      setEvents((all) => upsert(all, event))
+    },
+    async removeEvent(id: string) {
+      await store.removeEvent(id)
+      setEvents((all) => all.filter((e) => e.id !== id))
     },
     async savePlan(day: string, outfitId: string | null) {
       // What was worn belonged to the fit before.

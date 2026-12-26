@@ -12,6 +12,8 @@ import { useUpdate } from './useUpdate'
 
 const local = supabase ? null : new LocalStore()
 const localSocial = new LocalSocial()
+/** Shows the tests what someone gets to see after signing in for the first time. */
+const FIRST = new URLSearchParams(location.search).has('first')
 
 export function App() {
   // Undefined until it is known. Someone who signed in before gets in at once, also without a connection.
@@ -45,6 +47,6 @@ export function App() {
         <NewPassword onDone={() => setResetting(false)} />
       </main>
     )
-  if (store && !resetting) return <><Home key={userId ?? 'local'} store={store} social={social} update={update} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} /><DropArea /></>
+  if (store && !resetting) return <><Home key={userId ?? 'local'} store={store} social={social} update={update} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} isNew={user ? true : FIRST} /><DropArea /></>
   return known ? <SignIn update={update} /> : <p className="center soft">Opening your wardrobe…</p>
 }

@@ -1,6 +1,18 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 45,
+    date: '2026-12-26',
+    name: 'Birthdays, events and future pieces in order',
+    changes: [
+      'Future pieces now work like your wardrobe: areas, types, search, filters, sorting and favorites.',
+      'The calendar has birthdays and events. Tap a day to add one, and choose a fit for it. The next ones also show on Today. Only you can see them.',
+      'You can add your own birthday under Edit profile, without the year. Nobody else sees it.',
+      'Someone new sets up a username, picture and description right after signing in.',
+      'Name suggestions use more of what you wrote about a piece, and what a fit has in common, such as “All black for fall”.',
+    ],
+  },
+  {
     version: 44,
     date: '2026-12-26',
     name: 'Many more types, in a better order',

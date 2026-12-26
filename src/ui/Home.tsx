@@ -14,7 +14,7 @@ import { Ideas } from './Ideas'
 import { NewsPage } from './NewsPage'
 import { Outfits, type OutfitsTab } from './Outfits'
 import { PersonPage } from './Person'
-import { Avatar, Profile } from './Profile'
+import { Avatar, FirstProfile, Profile } from './Profile'
 import { PostPage } from './Posts'
 import { type Update, UpdateNotice, Version } from './useUpdate'
 import { ToBuy } from './ToBuy'
@@ -69,7 +69,7 @@ function useOnline(back: () => Promise<unknown>) {
   return online
 }
 
-export function Home({ store, social, update, account }: { store: Store; social: Social; update: Update; account?: { email?: string; signOut: () => void } }) {
+export function Home({ store, social, update, account, isNew = !!account }: { store: Store; social: Social; update: Update; account?: { email?: string; signOut: () => void }; /** Whether someone without a username may be asked for one. */ isNew?: boolean }) {
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [personId, setPersonId] = useState(personNow)
@@ -77,6 +77,9 @@ export function Home({ store, social, update, account }: { store: Store; social:
   const [outfitsTab, setOutfitsTab] = useState<OutfitsTab>('fits')
   /** A piece that was tapped on the first page, to be opened in the wardrobe. */
   const [piece, setPiece] = useState<string>()
+  /** The day that the calendar opens with. */
+  const [day, setDay] = useState<string>()
+  const [later, setLater] = useState(false)
   const [futureTab, setFutureTab] = useState<FutureTab>('pieces')
   // Kept here so that the phone's back button or a refresh does not lose an unfinished outfit.
   const [draft, setDraft] = useDraft('draft')
@@ -121,6 +124,18 @@ export function Home({ store, social, update, account }: { store: Store; social:
     if (data.outfits.some((o) => o.id === now.id)) build(blank(future))
     else go(future ? 'future-fit' : 'fit')
   }
+
+  if (isNew && data.items && !data.profile.username && !data.settings.asked && !later)
+    return (
+      <FirstProfile
+        data={data}
+        onLater={() => {
+          setLater(true)
+          // Without a connection, the question simply comes back another time.
+          data.saveSettings({ ...data.settings, asked: true }).catch(() => {})
+        }}
+      />
+    )
 
   if ((view === 'fit' || view === 'future-fit') && data.items) {
     const future = view === 'future-fit'
@@ -237,13 +252,14 @@ export function Home({ store, social, update, account }: { store: Store; social:
               go('wardrobe')
             }}
             onAdd={() => go('wardrobe')}
-            onCalendar={() => {
+            onCalendar={(day) => {
+              setDay(day)
               setOutfitsTab('calendar')
               go('outfits')
             }}
           />
         ) : view === 'outfits' || view === 'post' ? (
-          <Outfits data={data} tab={outfitsTab} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
+          <Outfits data={data} tab={outfitsTab} day={day} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'friends' ? (
