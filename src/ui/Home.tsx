@@ -20,6 +20,8 @@ const go = (v: View) => {
   location.hash = v
 }
 
+const TITLES: Record<View, string> = { wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit' }
+
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
   useEffect(() => applyColors({ look }), [look])
@@ -66,6 +68,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const theme = data.items && (data.settings.theme ?? 'berry')
   useEffect(() => applyColors({ theme }), [theme])
   const batch = useBatch()
+  useEffect(() => {
+    document.title = `${TITLES[view]} · My Wardrobe`
+  }, [view])
 
   useEffect(() => {
     const follow = () => {

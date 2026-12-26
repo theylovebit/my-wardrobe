@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { drawing } from '../drawings'
 import type { ClothingType, Item } from '../wardrobe'
+import { calm } from '../theme'
 import { useBack } from './useBack'
 
 const ICONS = {
@@ -41,7 +42,26 @@ export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onCli
 
 export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useBack(onClose)
+  const leaving = useRef(false)
+  /** Lets the sheet slide away first. A sheet that stays open, for example to ask something, comes back. */
+  function leave() {
+    if (leaving.current) return
+    if (calm()) return onClose()
+    leaving.current = true
+    const timing = { duration: 160, easing: 'ease-in', fill: 'forwards' } as const
+    const all = [
+      ref.current!.animate({ opacity: 0, transform: 'translateY(40px)' }, timing),
+      ref.current!.animate({ opacity: 0 }, { ...timing, pseudoElement: '::backdrop' }),
+    ]
+    setTimeout(() => {
+      onClose()
+      setTimeout(() => {
+        all.forEach((a) => a.cancel())
+        leaving.current = false
+      }, 100)
+    }, timing.duration)
+  }
+  useBack(leave)
   useEffect(() => {
     const dialog = ref.current!
     if (!dialog.open) dialog.showModal()
@@ -55,14 +75,14 @@ export function Sheet({ title, action, onClose, children }: { title: string; act
         // File pickers also send "cancel", and that must not close the sheet.
         if (e.target !== ref.current) return
         e.preventDefault()
-        onClose()
+        leave()
       }}
     >
       <div className="sheet">
         <header>
           <h2>{title}</h2>
           {action}
-          <button type="button" className="icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon" aria-label="Close" onClick={leave}>
             <Icon name="close" />
           </button>
         </header>

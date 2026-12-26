@@ -13,7 +13,13 @@ export default defineConfig({
       manifest: {
         name: 'My Wardrobe',
         short_name: 'Wardrobe',
-        description: 'Your clothes and outfits in one place',
+        description: 'Your pieces, your fits and your next ideas, all in one place.',
+        // What holding down the app's icon offers.
+        shortcuts: [
+          { name: 'New fit', url: './#fit', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Outfits', url: './#outfits', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'To buy', url: './#buy', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+        ],
         display: 'standalone',
         background_color: '#181417',
         theme_color: '#181417',
@@ -24,7 +30,7 @@ export default defineConfig({
         ],
       },
       // The background remover is large and loads only when it is first used.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/ort*'], runtimeCaching: [{ urlPattern: /\.(wasm|onnx|mjs)$/, handler: 'CacheFirst', options: { cacheName: 'cutout', expiration: { maxEntries: 4 } } }] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/ort*', 'link-preview.png'], runtimeCaching: [{ urlPattern: /\.(wasm|onnx|mjs)$/, handler: 'CacheFirst', options: { cacheName: 'cutout', expiration: { maxEntries: 4 } } }] },
     }),
   ],
   worker: { format: 'es' },

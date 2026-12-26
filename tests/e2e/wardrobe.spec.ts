@@ -895,6 +895,7 @@ test('shuffle makes a fit around what was picked, and fits can be searched and s
   await card(page, 'Zoo trip').click()
   await button('I’m wearing this today').click()
   await button('Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByLabel('Sort by').selectOption({ label: 'Worn most' })
   await expect(page.locator('.card').first()).toContainText('Zoo trip')
   await expect(page.locator('.card').first()).toContainText('Worn once')
@@ -931,7 +932,10 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   // The photo can be moved, resized and put behind the pieces. It stays where it was put, also after a refresh.
   const photo = button('Photo of Storm day')
   const box = async () => (await photo.boundingBox())!
+  /** It is laid down with a short movement first. */
+  const still = () => expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
   await expect(photo).toBeVisible()
+  await still()
   const first = await box()
   const drag = async (from: { x: number; y: number }, x: number, y: number) => {
     await page.mouse.move(from.x, from.y)
@@ -957,6 +961,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await button('Bring photo to front').click()
   await page.reload()
   await expect(photo).toBeVisible()
+  await still()
   expect((await box()).x).toBeCloseTo(kept.x, 0)
   expect((await box()).width).toBeCloseTo(kept.width, 0)
   await button('Top').click()
@@ -1010,4 +1015,24 @@ test('every color theme is readable in dark and light, and the choice is remembe
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean')
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
+})
+
+test('sheets slide away, and nothing moves for people who asked for less motion', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)
+  await expect(page).toHaveTitle('Wardrobe · My Wardrobe')
+  await button('Outfits').click()
+  await expect(page).toHaveTitle('Outfits · My Wardrobe')
+  await page.getByRole('button', { name: 'Profile' }).click()
+  await button('Settings').click()
+  // Closing it twice in a row counts once.
+  await button('Close').dblclick()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Your profile' })).toBeVisible()
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button('Settings').click()
+  expect(await moving()).toBe(0)
+  await button('Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
