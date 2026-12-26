@@ -6,29 +6,53 @@ export const VERSION = __VERSION__
 const day = new Date(`${VERSION.date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 export const VERSION_TEXT = `Version ${VERSION.number || 'test'}, ${day}`
 
-/** Asks the website whether there is something newer. Undefined if it cannot be reached. */
-export async function newerOnline(): Promise<boolean | undefined> {
+/** The number of a newer version, 0 if this is the newest, or undefined if the website cannot be reached. */
+export async function newerOnline(): Promise<number | undefined> {
   try {
     const answer = await fetch(`${import.meta.env.BASE_URL}version.json?now=${Date.now()}`, { cache: 'no-store' })
     if (!answer.ok) return undefined
-    return ((await answer.json()) as { number: number }).number > VERSION.number
+    const { number } = (await answer.json()) as { number: number }
+    return number > VERSION.number ? number : 0
   } catch {
     return undefined
   }
 }
 
-/** Starts the newest version. The offline copy has to be replaced first, or the old one would open again. */
-export async function updateNow() {
+/** Gets the newest version into the offline copy, or the old one would open again. */
+async function replaceCopy() {
   try {
     const worker = navigator.serviceWorker
     const copy = await worker?.getRegistration()
-    if (copy) {
-      const replaced = new Promise((ok) => worker.addEventListener('controllerchange', ok, { once: true }))
-      await copy.update()
-      if (copy.installing || copy.waiting) await Promise.race([replaced, new Promise((ok) => setTimeout(ok, 15_000))])
-    }
+    if (!copy) return
+    const replaced = new Promise((ok) => worker.addEventListener('controllerchange', ok, { once: true }))
+    await copy.update()
+    if (copy.installing || copy.waiting) await Promise.race([replaced, new Promise((ok) => setTimeout(ok, 15_000))])
   } catch {
     // Without a connection, or without an offline copy, reloading is all there is to do.
   }
+}
+
+/** Starts the newest version. */
+export async function updateNow() {
+  await replaceCopy()
   location.reload()
+}
+
+// Someone who comes back from Google or from an email is still being signed in, which a reload would break.
+const signingIn = /access_token|error|type=|code=/.test(location.hash + location.search)
+let touched = false
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => (touched = true), { capture: true, once: true })
+
+/**
+ * Starts a version that was already out when the app was opened, unless the person is doing something by now.
+ * Gives false if it stays. It is tried once for each version, so it can never go round in circles.
+ */
+export async function updateOnOpening(number: number): Promise<boolean> {
+  const tried = 'tried-version'
+  if (touched || signingIn || sessionStorage.getItem(tried) === String(number)) return false
+  sessionStorage.setItem(tried, String(number))
+  await replaceCopy()
+  if (touched) return false
+  location.reload()
+  return true
 }

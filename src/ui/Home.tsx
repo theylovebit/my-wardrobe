@@ -16,7 +16,7 @@ import { Outfits, type OutfitsTab } from './Outfits'
 import { PersonPage } from './Person'
 import { Avatar, Profile } from './Profile'
 import { PostPage } from './Posts'
-import { type Update, UpdateButton, Version } from './useUpdate'
+import { type Update, UpdateNotice, Version } from './useUpdate'
 import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
@@ -209,12 +209,7 @@ export function Home({ store, social, update, account }: { store: Store; social:
           {accountButton}
         </div>
         {/* Photos that wait to be added live only in this page, so a reload would lose them. */}
-        {update === 'newer' && online && !batch.rows.length && (
-          <p className="note-box swap" role="status">
-            <span>A new version of the app is ready.</span>
-            <UpdateButton />
-          </p>
-        )}
+        {update === 'newer' && online && !batch.rows.length && <UpdateNotice />}
         {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
         {online && data.problem && (
           <p className="problem" role="alert">

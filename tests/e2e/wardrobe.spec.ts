@@ -1595,11 +1595,11 @@ test('an open app offers to reload when a new version is there', async ({ page }
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await reload(page)
   await expect(page.getByRole('button', { name: 'Add piece' })).toBeVisible()
-  await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
+  await expect(page.getByText('A new version is ready.')).toHaveCount(0)
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
-  await expect(page.getByText('A new version of the app is ready.')).toBeVisible()
+  await expect(page.getByText('A new version is ready.')).toBeVisible()
   await page.getByRole('status').getByRole('button', { name: 'Update' }).click()
-  await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
+  await expect(page.getByText('A new version is ready.')).toHaveCount(0)
 })
 
 test('every page says which version it is', async ({ page }) => {
@@ -1609,7 +1609,11 @@ test('every page says which version it is', async ({ page }) => {
   // A newer one is out.
   await page.route('**/version.json*', (r) => r.fulfill({ json: { number: 1e9, date: '2099-01-01' } }))
   await reload(page)
+  // It is tried once by itself. Here that cannot work, so there is a button, also in sight at the top of a long page.
   await expect(line.getByRole('button', { name: 'Update' })).toBeVisible()
+  await expect(page.getByRole('status').getByRole('button', { name: 'Update' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Later' }).click()
+  await expect(page.getByRole('status')).toHaveCount(0)
   await expect(line).not.toContainText('Latest version')
   // Photos that still wait to be added would be lost, so they come first.
   await page.locator('input[type=file][multiple]').or(page.getByRole('button', { name: 'Add piece' })).first().click()
