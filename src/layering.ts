@@ -1,3 +1,4 @@
+import { familyOf } from './catalog'
 import { fitsSeason, seasonNow } from './style'
 import { bottomsOf, topsOf } from './outfit'
 import { type ClothingType, findType, type Item } from './wardrobe'
@@ -34,7 +35,10 @@ const GOES_WITH: Record<string, string[]> = {
 }
 
 /** Whether two types are commonly worn over each other. Types that a person added are unknown. */
-export const layersWell = (a: string, b: string): boolean | undefined => (GOES_WITH[a] && GOES_WITH[b] ? GOES_WITH[a].includes(b) || GOES_WITH[b].includes(a) : undefined)
+export function layersWell(one: string, other: string): boolean | undefined {
+  const [a, b] = [familyOf(one), familyOf(other)]
+  return GOES_WITH[a] && GOES_WITH[b] ? GOES_WITH[a].includes(b) || GOES_WITH[b].includes(a) : undefined
+}
 
 /** What the pieces for a part of the fit should go with: the other of two tops or bottoms, or a dress for a top. */
 export function partnerOf(pieces: string[], items: Item[], types: ClothingType[], part: 'tops' | 'bottoms', second: boolean): Item | undefined {
@@ -44,14 +48,14 @@ export function partnerOf(pieces: string[], items: Item[], types: ClothingType[]
 
 /** Puts what goes well with a piece first, then what is unknown, and the same type again last. */
 export function byLayering(options: Item[], partner: Item, now = new Date()): Item[] {
-  const list = GOES_WITH[partner.kind] ?? []
+  const list = GOES_WITH[familyOf(partner.kind)] ?? []
   const rank = (i: Item) => {
-    const place = list.indexOf(i.kind)
-    const common = place >= 0 ? place : i.kind === partner.kind ? 60 : layersWell(i.kind, partner.kind) === false ? 40 : 20
+    const place = list.indexOf(familyOf(i.kind))
+    const common = place >= 0 ? place : familyOf(i.kind) === familyOf(partner.kind) ? 60 : layersWell(i.kind, partner.kind) === false ? 40 : 20
     return common + (fitsSeason(i, seasonNow(now)) ? 0 : 5)
   }
   return [...options].sort((a, b) => rank(a) - rank(b))
 }
 
 /** Whether the first of some sorted pieces is a common match, so that it is worth saying. */
-export const hasMatch = (sorted: Item[], partner: Item) => !!sorted[0] && !!GOES_WITH[partner.kind]?.includes(sorted[0].kind)
+export const hasMatch = (sorted: Item[], partner: Item) => !!sorted[0] && !!GOES_WITH[familyOf(partner.kind)]?.includes(familyOf(sorted[0].kind))

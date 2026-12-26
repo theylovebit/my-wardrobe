@@ -24,3 +24,8 @@ test('sorting by wear starts with what was never worn, then with what was not wo
   expect(ids('name')).toEqual(['boots', 'hat', 'jeans', 'tee'])
   expect(ids('new')).toEqual(['jeans', 'hat', 'tee', 'boots'])
 })
+
+test('posted fits can come first, and each group keeps its order', () => {
+  const fits = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }))
+  expect(sorted(fits, 'posted', new Map(), new Set(['b', 'd'])).map((f) => f.id)).toEqual(['b', 'd', 'a', 'c'])
+})

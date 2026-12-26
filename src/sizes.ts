@@ -1,3 +1,4 @@
+import { familyOf, isWomens } from './catalog'
 import type { Theme } from './theme'
 import type { ClothingType } from './wardrobe'
 
@@ -95,14 +96,14 @@ export function tapSize(value: string, option: string, row: SizeRow): string {
 }
 
 /** Also true for a type that the person added, such as "Baggy jeans". */
-export const isJeans = (type: ClothingType) => type.id === 'jeans' || /jeans/i.test(type.name)
+export const isJeans = (type: ClothingType) => familyOf(type.id) === 'jeans' || /jeans/i.test(type.name)
 
-/** Made in women's sizes, whatever the person wears otherwise. */
-const WOMENS = ['blouse', 'corset', 'bodysuit', 'dress', 'romper', 'swimsuit', 'skirt', 'miniskirt']
+/** Dresses and blouses come in women's sizes for everyone. Shoes keep the numbers of the person. */
+const isWomensSize = (type: ClothingType) => (isWomens(type.id) || type.id === 'romper') && type.slot !== 'shoes'
 
 /** The sizes to choose from, or an empty list for things that rarely have one, such as a bag. */
 export function sizeRows(type: ClothingType, { region, cut: own }: Settings): SizeRow[] {
-  const womens = WOMENS.includes(type.id)
+  const womens = isWomensSize(type)
   const cut = own && womens ? 'women' : own
   const numbered = (title: string, extra = true): SizeRow => ({ title: `${region} ${title}`, options: marked(region, TROUSERS[region].women), extra })
   const letters: SizeRow = {
@@ -114,14 +115,14 @@ export function sizeRows(type: ClothingType, { region, cut: own }: Settings): Si
     case 'outer':
       return cut === 'women' || womens ? [letters, numbered('number')] : [letters]
     case 'full':
-      if (type.id === 'dress') return [numbered('dress size', false), { ...letters, extra: false }]
+      if (familyOf(type.id) === 'dress') return [numbered('dress size', false), { ...letters, extra: false }]
       return cut === 'men' ? [letters] : [letters, numbered('dress size')]
     case 'bottom': {
       const inches = (title: string, half: 'W' | 'L', sizes: string[], extra: boolean): SizeRow => ({ title, half, extra, options: plain(sizes.map((n) => half + n)) })
       const numbers = TROUSERS[region][cut ?? 'any']
       const trousers: SizeRow[] = numbers.length ? [{ title: `${region} trouser size`, options: marked(region, numbers), extra: true }] : []
-      if (womens) return [letters, numbered('skirt size')]
-      if (type.id === 'leggings') return [letters, ...trousers]
+      if (['skirt', 'miniskirt'].includes(familyOf(type.id)) && womens) return [letters, numbered('skirt size')]
+      if (familyOf(type.id) === 'leggings') return [letters, ...trousers]
       if (isJeans(type))
         return [
           inches('Waist', 'W', range(28, 38, 1), false),
@@ -136,13 +137,13 @@ export function sizeRows(type: ClothingType, { region, cut: own }: Settings): Si
         ...trousers,
         inches('Waist, as on jeans', 'W', range(26, 42, 1), true),
         // Shorts have no length on their label.
-        ...(type.id === 'shorts' ? [] : [inches('Length, as on jeans', 'L', range(28, 36, 2), true)]),
+        ...(familyOf(type.id) === 'shorts' ? [] : [inches('Length, as on jeans', 'L', range(28, 36, 2), true)]),
       ]
     }
     case 'shoes':
       return [false, true].map((half) => ({
         title: half ? 'Half sizes' : `${region} size`,
-        options: marked(region, SHOES[region][(type.id === 'heels' && cut === 'men' ? undefined : cut) ?? 'any'].filter((n) => n.includes('.') === half)),
+        options: marked(region, SHOES[region][(isWomens(type.id) && cut === 'men' ? undefined : cut) ?? 'any'].filter((n) => n.includes('.') === half)),
         extra: half,
       }))
     case 'socks':
@@ -167,7 +168,7 @@ const usualFor = (type: ClothingType) => ({ ring: 'usualRing', belt: 'usualBelt'
 
 /** The sizes that a measured body most likely needs. Between two sizes, it gives both. */
 function measured(type: ClothingType, { region, cut: own, body = {} }: Settings): string[] {
-  const cut = WOMENS.includes(type.id) ? 'women' : own
+  const cut = isWomensSize(type) ? 'women' : own
   const cm = (id: string) => readCm(body[id] ?? '')
   if (type.slot === 'shoes') {
     const foot = cm('foot')

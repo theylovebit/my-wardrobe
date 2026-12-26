@@ -87,7 +87,7 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
       </section>
       {choosing && (
         <Sheet title={`Fit for ${dayName(day, today).replace(/^T/, 't')}`} onClose={() => setChoosing(false)}>
-          <FitGrid fits={fits} items={items} types={data.types} onOpen={(id) => void plan(id)} />
+          <FitGrid fits={fits} posts={data.posts} items={items} types={data.types} onOpen={(id) => void plan(id)} />
         </Sheet>
       )}
     </div>

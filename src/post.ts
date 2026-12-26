@@ -30,6 +30,9 @@ export const newestFirst = (posts: Post[]) => [...posts].sort((a, b) => Date.par
 /** The post of a fit. Some fits have older ones too, from when each press on Post made a new one. */
 export const postOf = (posts: Post[], outfitId: string) => newestFirst(posts).find((p) => p.outfit_id === outfitId)
 
+/** The fits that have a post. */
+export const postedFits = (posts: Post[]) => new Set(posts.flatMap((p) => p.outfit_id ?? []))
+
 /** Whether others would see a difference between two versions of a piece. */
 export const looksOther = (a: Item | undefined, b: Item) => !a || a.photo !== b.photo || a.kind !== b.kind || a.details.Color !== b.details.Color || a.details.Brand !== b.details.Brand
 

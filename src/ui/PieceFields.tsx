@@ -3,7 +3,7 @@ import { type Draft } from '../draft'
 import { isJeans, sizesFor, usesCut } from '../sizes'
 import { MOST } from '../tobuy'
 import { drawing } from '../drawings'
-import { COMMON_VALUES, detailNames, findByName, findType, groupsOf, OWN_TAGS, type Part, PARTS, partOf, SLOTS, valuesOf } from '../wardrobe'
+import { type ClothingType, COMMON_VALUES, commonTypes, detailNames, findByName, findType, findTypes, inGroups, OWN_TAGS, type Part, PARTS, partOf, SLOTS, valuesOf } from '../wardrobe'
 import { pieceNames } from '../names'
 import { Chip, Icon, messageOf, Picture } from './bits'
 import type { WardrobeData } from './data'
@@ -46,6 +46,8 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
   const [problem, setProblem] = useState('')
   const [touching, setTouching] = useState(false)
   const [guide, setGuide] = useState(false)
+  /** What someone looks for among all types, once they asked to see them all. */
+  const [looking, setLooking] = useState<string>()
   const type = findType(types, kind)
   const { photo: colors = [] } = useColors({ photo: photo.url })
   const names = pieceNames({ kind, details }, types, colors, items.filter((i) => i.id !== id).map((i) => i.name))
@@ -55,7 +57,15 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
     // A size of a jacket means nothing on a boot.
     change((d) => ({ kind: id, newType: undefined, details: slot === findType(types, d.kind).slot ? d.details : without(d.details, 'Size') }))
 
+  /** From the list of all types, which can be in another area. */
+  function chooseAny(t: ClothingType) {
+    change({ part: partOf(t) })
+    chooseKind(t.id, t.slot)
+    setLooking(undefined)
+  }
+
   function choosePart(p: Part) {
+    setLooking(undefined)
     if (p !== part) change({ part: p, kind: '', newType: undefined })
   }
 
@@ -116,7 +126,7 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
             <div className="areas">
               {PARTS.map((p) => (
                 <button key={p.id} type="button" aria-pressed={p.id === part} onClick={() => choosePart(p.id)}>
-                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawing(AREA_TYPES[p.id], slotsOf(p.id)[0]!.id) }} />
+                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawing(p.id === 'full' && settings.cut === 'men' ? 'full-suit' : AREA_TYPES[p.id], slotsOf(p.id)[0]!.id) }} />
                   {p.name}
                 </button>
               ))}
@@ -125,15 +135,20 @@ export function PieceFields({ id, draft, onChange: change, photo, data, onSevera
           {part && (
             <div className="tags" role="group" aria-label="What is it?">
               <b>What is it?</b>
-              {groupsOf(part, types).map((g, n, all) => (
+              {looking !== undefined && <input type="search" aria-label="Search all types" placeholder="Search, such as linen or boots" maxLength={40} value={looking} onChange={(e) => setLooking(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />}
+              {(looking === undefined ? commonTypes(part, types, settings.cut, [kind, ...items.map((i) => i.kind)]) : inGroups(findTypes(part, types, looking))).map((g) => (
                 <div key={g.name}>
                   {g.name && <p className="soft small">{g.name}</p>}
                   <div className="wrap">
-                    {g.types.map((t) => <Chip key={t.id} on={!newType && t.id === kind} onClick={() => chooseKind(t.id)}>{t.name}</Chip>)}
-                    {n === all.length - 1 && <Chip on={!!newType} onClick={() => change({ newType: { name: '', slot: slotsOf(part)[0]!.id } })}>+ New type</Chip>}
+                    {g.types.map((t) => <Chip key={t.id} on={!newType && t.id === kind} onClick={() => chooseAny(t)}>{t.name}{partOf(t) !== part && <span className="soft"> in {PARTS.find((p) => p.id === partOf(t))!.name}</span>}</Chip>)}
                   </div>
                 </div>
               ))}
+              {!!looking?.trim() && !findTypes(part, types, looking).length && <p className="soft">There is no such type yet. You can add it.</p>}
+              <div className="wrap">
+                <Chip onClick={() => setLooking(looking === undefined ? '' : undefined)}>{looking === undefined ? 'Show all types' : 'Show fewer'}</Chip>
+                <Chip on={!!newType} onClick={() => { change({ newType: { name: looking?.trim() ?? '', slot: slotsOf(part)[0]!.id } }); setLooking(undefined) }}>+ New type</Chip>
+              </div>
             </div>
           )}
           {part && newType && (

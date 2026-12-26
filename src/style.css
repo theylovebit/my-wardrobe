@@ -114,8 +114,10 @@ label input { font-weight: 400; font-size: 16px; }
 .dots .ico { stroke-width: 3.4; }
 .foot .dots { margin-right: -6px; }
 .dots:hover, .dots[aria-expanded='true'] { background: var(--tile); color: var(--ink); }
-.liked { position: absolute; right: 9px; top: 9px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
-.liked .ico { width: 16px; height: 16px; fill: currentColor; }
+.marks { position: absolute; right: 9px; top: 9px; display: flex; gap: 5px; }
+.marks i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
+.marks .ico { width: 16px; height: 16px; }
+.liked .ico { fill: currentColor; }
 .menu { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 190px; max-width: min(280px, calc(100vw - 16px)); padding: 6px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); }
 .menu:popover-open { display: grid; gap: 2px; }
 .menu button { text-align: left; border-radius: 14px; font-weight: 500; }

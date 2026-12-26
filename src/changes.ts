@@ -1,6 +1,16 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 44,
+    date: '2026-12-26',
+    name: 'Many more types, in a better order',
+    changes: [
+      'More than 300 types of pieces, from Chelsea boots to claw clips. The most common ones come first, and “Show all types” has the rest, with a search.',
+      'What you see first follows your choice of men’s or women’s sizes in the settings. Without a choice, you see both.',
+      'Fits you posted have a small post icon next to the heart, and “Posted first” is a new way to sort them.',
+    ],
+  },
+  {
     version: 43,
     date: '2026-12-26',
     name: 'One post per fit, and sizes to tap',

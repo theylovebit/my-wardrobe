@@ -1,3 +1,4 @@
+import { isCold, isWarm } from './catalog'
 import { COMMON_VALUES, findType, type ClothingType, type Item } from './wardrobe'
 
 const MOST = 4
@@ -42,8 +43,6 @@ export function colorOfPiece(piece: Item, colors: string[] = []): string | undef
   return inText(piece.details.Color) ?? inText(piece.name) ?? colors[0]
 }
 
-const COLD = ['coat', 'scarf', 'beanie']
-const WARM = ['shorts', 'clogs', 'sandals', 'swimsuit']
 
 /** Names to tap for a fit, from the pieces in it. `colors` holds what the photo of each piece shows. */
 export function fitNames(pieces: Item[], types: ClothingType[], colors: Record<string, string[]>, taken: string[] = []): string[] {
@@ -65,7 +64,7 @@ export function fitNames(pieces: Item[], types: ClothingType[], colors: Record<s
       known.length === 2 && `${known[0]} and ${known[1]!.toLowerCase()}`,
       first && second && `${capital(first.name)} and ${inside(second.name)}`,
       first && `${capital(first.name)} fit`,
-      pieces.some((i) => COLD.includes(i.kind)) ? 'Cold day' : pieces.some((i) => WARM.includes(i.kind)) && 'Warm day',
+      pieces.some((i) => isCold(i.kind)) ? 'Cold day' : pieces.some((i) => isWarm(i.kind)) && 'Warm day',
     ],
     taken,
   )

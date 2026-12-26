@@ -22,7 +22,10 @@ const cutOutPicture = (page: Page, sleeves = false) =>
 const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories', Skirt: 'Bottoms', Leggings: 'Bottoms' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
-  await page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: type, exact: true }).click()
+  const types = page.getByRole('group', { name: 'What is it?' })
+  const tag = types.getByRole('button', { name: type, exact: true })
+  if (!(await tag.count())) await types.getByRole('button', { name: 'Show all types' }).click()
+  await tag.click()
 }
 /** Taps a tag if it is offered, and types the value otherwise. */
 async function setDetail(page: Page, name: string, value: string) {
@@ -48,9 +51,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('Your wardrobe is empty')).toBeVisible()
 })
 
-/** A sheet that just closed still takes back its step in the history, which would cancel a reload. */
+/** A sheet that just closed still takes back its step in the history, which would cancel a reload or a change of page. */
+const settled = (page: Page) => page.waitForFunction(() => !history.state?.sheet || document.querySelector('dialog[open]'))
 async function reload(page: Page) {
-  await page.waitForFunction(() => !history.state?.sheet || document.querySelector('dialog[open]'))
+  await settled(page)
   await page.reload()
 }
 
@@ -426,7 +430,7 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
   await page.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect.poll(() => alpha(big)).toEqual([255, 255])
-  await expect(page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: 'Pants' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: 'Pants', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   await touchUp.click()
   await page.getByRole('button', { name: 'Patch', exact: true }).click()
@@ -1407,6 +1411,20 @@ test('post an arranged fit, see the profile as others do, and make it public', a
   expect(second).toMatchObject({ id: first!.id, caption: 'Match day', created_at: first!.created_at })
   expect([first!.pieces.length, second!.pieces.length, second!.photo === first!.photo]).toEqual([2, 1, false])
 
+  // Its card is marked, and it can come first.
+  await expect(card(page, 'Sunday').getByTitle('Posted')).toBeVisible()
+  await menu(card(page, 'Sunday'), 'Copy')
+  await expect(page.locator('.card')).toHaveCount(2)
+  await expect(page.getByTitle('Posted')).toHaveCount(1)
+  await page.goto('/#outfits')
+  await sortBy(page, 'Posted first')
+  await expect(page.locator('.card').first().getByTitle('Posted')).toBeVisible()
+  await menu(page.locator('.card').last(), 'Delete')
+  await button('Delete for good').click()
+  await expect(page.locator('.card')).toHaveCount(1)
+  await button('Profile').click()
+  await button('My fits').click()
+
   // Posting it again moves the same post to the top.
   await menu(card(page, 'Sunday'), 'Post again')
   await button('Next').click()
@@ -1718,6 +1736,7 @@ test('paste and drag pictures in', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // Several go to their own page, and more can be added there.
+  await settled(page)
   await send('drop', { count: 2 })
   await expect(page.getByRole('heading', { name: 'New photos' })).toBeVisible()
   await send('paste')
@@ -1947,4 +1966,28 @@ test('what goes well with the first piece comes first, and undo covers the look 
   await tab('Full body')
   await pick('Long dress').click()
   await expect(page.getByRole('status').filter({ hasText: 'came off' })).toContainText(/Red skirt and Black tights|Black tights and Red skirt/)
+})
+
+test('the types on offer follow the chosen sizes, and every other type is one tap away', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const types = page.getByRole('group', { name: 'What is it?' })
+  const type = (name: string) => types.getByRole('button', { name, exact: true })
+  const area = (name: string) => page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name }).click()
+  await button('Profile').click()
+  await button('Settings').click()
+  await button('Men’s').click()
+  await button('Close').click()
+  await settled(page)
+  await page.goto('/#wardrobe')
+  await page.getByRole('button', { name: 'Add piece' }).click()
+  await area('Full body')
+  await expect(type('Full suit')).toBeVisible()
+  await expect(type('Dress')).toHaveCount(0)
+  await button('Show all types').click()
+  await expect(type('Dress')).toBeVisible()
+  // The search looks in every area, and choosing goes there.
+  await page.getByRole('searchbox', { name: 'Search all types' }).fill('chelsea')
+  await types.getByRole('button', { name: 'Chelsea boots' }).click()
+  await expect(page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: 'Shoes' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(type('Chelsea boots')).toHaveAttribute('aria-pressed', 'true')
 })

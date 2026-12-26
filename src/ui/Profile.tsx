@@ -97,7 +97,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
           </div>
         </section>
       ) : (
-        <FitGrid fits={shown} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} actions={(o) => fitActions(o, data, onEditFit)} onOpen={setFitId} />
+        <FitGrid fits={shown} posts={data.posts} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} actions={(o) => fitActions(o, data, onEditFit)} onOpen={setFitId} />
       )}
       {(tab === 'fits' || tab === 'favorites') && data.items && !shown.length && (
         <div className="center">

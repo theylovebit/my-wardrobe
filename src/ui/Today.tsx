@@ -111,7 +111,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           {favorites.length > 0 && (
             <section aria-label="Your favorites">
               <h2>Your favorites</h2>
-              <FitGrid fits={favorites.slice(0, NEWEST)} items={data.items} types={types} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
+              <FitGrid fits={favorites.slice(0, NEWEST)} posts={data.posts} items={data.items} types={types} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
             </section>
           )}
         </>

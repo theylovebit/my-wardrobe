@@ -82,6 +82,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
 
       {tab === 'fits' ? (
         <FitGrid
+          posts={data.posts}
           fits={fits}
           items={items}
           types={types}

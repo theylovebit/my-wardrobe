@@ -74,7 +74,7 @@ export function useWardrobe(store: Store) {
     if (photo && !fits.some((o) => o.background?.photo === photo)) await store.dropPhoto(photo).catch(() => {})
   }
 
-  const types = useMemo(() => allTypes(custom, settings.cut === 'women'), [custom, settings.cut])
+  const types = useMemo(() => allTypes(custom, settings.cut), [custom, settings.cut])
   /** The newest version of everything a post is made from, for pictures that wait for each other. */
   const now = useRef({ items: items ?? [], outfits, posts, types })
   now.current = { items: items ?? [], outfits, posts, types }

@@ -1,3 +1,4 @@
+import { CATALOG, commonness, groupOf, isCalled, isForOthers, isOld, isRare, type Wearer } from './catalog'
 import type { Frame } from './photo'
 import { tidySize } from './sizes'
 import type { ToBuy } from './tobuy'
@@ -63,91 +64,32 @@ export const SLOTS: { id: Slot; name: string; part: Part }[] = [
   { id: 'accessories', name: 'Accessories', part: 'accessories' },
 ]
 
-const type = (id: string, name: string, slot: Slot): ClothingType => ({ id, name, slot })
-export const BUILT_IN_TYPES: ClothingType[] = [
-  type('cap', 'Hat or cap', 'head'),
-  type('beanie', 'Beanie', 'head'),
-  type('tee', 'T-shirt', 'base'),
-  type('shirt', 'Shirt', 'base'),
-  type('polo', 'Polo', 'base'),
-  type('pullover', 'Pullover', 'base'),
-  type('hoodie', 'Hoodie', 'base'),
-  type('blouse', 'Blouse', 'base'),
-  type('tank', 'Tank top', 'base'),
-  type('crop', 'Crop top', 'base'),
-  type('corset', 'Corset', 'base'),
-  type('bodysuit', 'Bodysuit', 'base'),
-  type('jacket', 'Jacket', 'outer'),
-  type('coat', 'Coat', 'outer'),
-  type('blazer', 'Blazer', 'outer'),
-  type('cardigan', 'Cardigan', 'outer'),
-  type('vest', 'Vest', 'outer'),
-  type('dress', 'Dress', 'full'),
-  type('jumpsuit', 'Jumpsuit', 'full'),
-  type('romper', 'Romper', 'full'),
-  type('overalls', 'Overalls', 'full'),
-  type('set', 'Matching set', 'full'),
-  type('swimsuit', 'Swimsuit', 'full'),
-  type('pants', 'Pants', 'bottom'),
-  type('jeans', 'Jeans', 'bottom'),
-  type('shorts', 'Shorts', 'bottom'),
-  type('skirt', 'Skirt', 'bottom'),
-  type('miniskirt', 'Mini skirt', 'bottom'),
-  type('leggings', 'Leggings', 'bottom'),
-  type('sneakers', 'Sneakers', 'shoes'),
-  type('boots', 'Boots', 'shoes'),
-  type('clogs', 'Crocs or slippers', 'shoes'),
-  type('heels', 'Heels', 'shoes'),
-  type('sandals', 'Sandals', 'shoes'),
-  type('flats', 'Flats', 'shoes'),
-  type('loafers', 'Loafers', 'shoes'),
-  type('socks', 'Socks', 'socks'),
-  type('watch', 'Watch', 'accessories'),
-  type('ring', 'Ring', 'accessories'),
-  type('necklace', 'Necklace', 'accessories'),
-  type('belt', 'Belt', 'accessories'),
-  type('keychain', 'Keychain', 'accessories'),
-  type('bag', 'Bag', 'accessories'),
-  type('handbag', 'Handbag', 'accessories'),
-  type('shoulderbag', 'Shoulder bag', 'accessories'),
-  type('backpack', 'Backpack', 'accessories'),
-  type('earrings', 'Earrings', 'accessories'),
-  type('headphones', 'Headphones', 'accessories'),
-  type('bracelet', 'Bracelet', 'accessories'),
-  type('pin', 'Brooch or pin', 'accessories'),
-  type('wallet', 'Wallet', 'accessories'),
-  type('gloves', 'Gloves', 'accessories'),
-  type('tie', 'Tie', 'accessories'),
-  type('glasses', 'Glasses', 'accessories'),
-  type('scarf', 'Scarf', 'accessories'),
-]
+export const BUILT_IN_TYPES: ClothingType[] = CATALOG.map(({ id, name, slot }) => ({ id, name, slot }))
 
-/** Accessories are many different things, so they are shown in small groups. */
-const GROUPS: { name: string; types: string[] }[] = [
-  { name: 'Jewelry and watches', types: ['watch', 'ring', 'necklace', 'earrings', 'bracelet', 'pin'] },
-  { name: 'Glasses and headphones', types: ['glasses', 'headphones'] },
-  { name: 'Bags and small things', types: ['bag', 'handbag', 'shoulderbag', 'backpack', 'wallet', 'keychain'] },
-  { name: 'Belts, scarves and gloves', types: ['belt', 'tie', 'scarf', 'gloves'] },
-]
-/** The types of one area, in groups if there are many different ones. Types that a person added come last. */
-export function groupsOf(part: Part, types: ClothingType[]): { name: string; types: ClothingType[] }[] {
-  const all = types.filter((t) => partOf(t) === part)
-  if (part !== 'accessories') return [{ name: '', types: all }]
-  return [
-    ...GROUPS.map((g) => ({ name: g.name, types: all.filter((t) => g.types.includes(t.id)) })),
-    { name: 'Your own', types: all.filter((t) => !GROUPS.some((g) => g.types.includes(t.id))) },
-  ].filter((g) => g.types.length)
+/** So many types are in sight at first. The others are one tap away. */
+const IN_SIGHT = 14
+/** The types to choose from for a piece in one area: the common ones, and all that are in use. */
+export function commonTypes(part: Part, types: ClothingType[], who: Wearer, used: string[]): { name: string; types: ClothingType[] }[] {
+  const mine = (t: ClothingType) => used.includes(t.id) || groupOf(t.id) === undefined
+  const all = types.filter((t) => partOf(t) === part && (mine(t) || (!isOld(t.id) && !isForOthers(t.id, who))))
+  // Accessories are many different things, so they stay in their groups.
+  if (part === 'accessories') return inGroups(all.filter((t) => mine(t) || commonness(t.id, who) >= 10 && !isRare(t.id)))
+  const first = all.filter((t) => groupOf(t.id) !== undefined).slice(0, IN_SIGHT)
+  return [{ name: '', types: all.filter((t) => first.includes(t) || mine(t)) }]
 }
+/** Types under their headings, in the order in which they come. Types that a person added are last. */
+export function inGroups(types: ClothingType[]): { name: string; types: ClothingType[] }[] {
+  const names = [...new Set(types.flatMap((t) => groupOf(t.id) ?? []))]
+  return [...names.map((name) => ({ name, types: types.filter((t) => groupOf(t.id) === name) })), { name: 'Your own', types: types.filter((t) => groupOf(t.id) === undefined) }].filter((g) => g.types.length)
+}
+/** Every type of an area, or those with this name in all areas. */
+export const findTypes = (part: Part, types: ClothingType[], text: string) => types.filter((t) => !isOld(t.id) && (text.trim() ? isCalled(t.id, t.name, text.trim()) : partOf(t) === part))
 
-/** What comes first in each area for women's sizes. Everyone can choose every type. */
-const WOMENS_FIRST = ['blouse', 'crop', 'tank', 'tee', 'corset', 'bodysuit', 'jacket', 'blazer', 'cardigan', 'coat', 'jeans', 'skirt', 'miniskirt', 'pants', 'leggings', 'heels', 'sneakers', 'flats', 'sandals', 'boots', 'handbag', 'shoulderbag', 'earrings', 'necklace']
-
-/** The built-in types and those that the person added, in the order to show them. */
-export function allTypes(custom: ClothingType[], womens: boolean): ClothingType[] {
+/** The built-in types and those that the person added, the most common first. */
+export function allTypes(custom: ClothingType[], who: Wearer): ClothingType[] {
   // Some types became built in after people had already added them, and theirs stays.
   const builtIn = BUILT_IN_TYPES.filter((t) => !findByName(custom, t.name))
-  const place = (t: ClothingType) => (WOMENS_FIRST.indexOf(t.id) + 1 || Infinity)
-  return [...(womens ? builtIn.sort((a, b) => place(a) - place(b) || 0) : builtIn), ...custom]
+  return [...builtIn.sort((a, b) => commonness(b.id, who) - commonness(a.id, who)), ...custom]
 }
 
 /** Offered as tags, next to what the person used before. */

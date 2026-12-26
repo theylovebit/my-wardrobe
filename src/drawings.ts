@@ -1,4 +1,5 @@
 // Simple drawings that stand in for a piece until it has a photo.
+import { familyOf } from './catalog'
 import type { Slot } from './wardrobe'
 
 type Draw = (color: string, dark: string, light: string) => string
@@ -35,6 +36,11 @@ keychain:[80,90,(c,d)=>ln('M12 10Q8 62 40 62T66 12',c,5,'stroke-dasharray="1 8"'
 sneakers:[180,100,(c,d)=>two(p('M8 50Q20 58 34 40L46 28 66 48Q88 60 106 62 120 66 120 78H8Z',c)+p('M8 50Q20 58 30 44L36 76H8Z',d,'opacity=".55"')+p('M6 75H121Q123 88 112 88H14Q5 88 6 75Z','#ffffff',`stroke="${d}" stroke-width="1.5"`)+ln('M50 44L60 36M58 51L68 43M67 56L76 49',mix(d,'#000000',.2),3)+ln('M40 74Q58 74 72 58',d,3),50,-10)],
 boots:[180,120,(c,d,l)=>two(p('M20 8H66L68 58Q104 62 112 84L113 98H18Q22 50 20 8Z',c)+p('M20 8H34L38 98H18Q22 50 20 8Z',d,'opacity=".6"')+p('M16 97H115V110H52V106H46V112H16Z',mix(d,'#000000',.45))+ln('M58 22H68M59 34H69M60 46H70M20 16H66',l,3),52,-4)],
 clogs:[180,90,(c,d)=>two(p('M8 52Q34 60 44 40 72 20 104 44 122 58 118 74H12Q6 66 8 52Z',c)+p('M10 73H119Q120 84 108 84H20Q9 84 10 73Z',d)+[[72,44],[86,44],[78,56],[93,56],[104,58]].map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3.6" fill="${d}"/>`).join('')+ln('M46 40Q24 26 12 50',d,6),52,-6)],
+scrunchie:[80,80,(c,d,l)=>`<circle cx="40" cy="40" r="25" fill="none" stroke="${c}" stroke-width="19"/>`+Array.from({length:10},(_,n)=>{const a=n*Math.PI/5,x=Math.cos(a),y=Math.sin(a);return ln(`M${(40+x*18).toFixed(1)} ${(40+y*18).toFixed(1)}L${(40+x*33).toFixed(1)} ${(40+y*33).toFixed(1)}`,n%2?d:l,2.4)}).join('')],
+clip:[110,60,(c,d,l)=>p('M8 34Q30 6 55 14 80 6 102 34 80 28 55 32 30 28 8 34Z',c)+[18,30,42,68,80,92].map(x=>ln(`M${x} 31L${x+(55-x)*.12} 52`,d,5)).join('')+`<circle cx="55" cy="18" r="6" fill="${d}"/>`+ln('M24 24Q38 14 48 17',l,3)],
+bow:[130,90,(c,d,l)=>p('M58 48L30 84 46 80 52 88 68 52ZM72 48L100 84 84 80 78 88 62 52Z',mix(c,d,.6))+p('M62 40Q30 4 8 14 2 40 10 62 34 70 62 48ZM68 40Q100 4 122 14 128 40 120 62 96 70 68 48Z',c)+ln('M54 42Q34 30 20 34M76 42Q96 30 110 34',d,3)+`<rect x="54" y="34" width="22" height="20" rx="7" fill="${mix(c,d,.4)}"/>`+ln('M16 20Q28 16 42 28',l,2.5)],
+hat:[170,90,(c,d,l)=>p('M6 66Q85 44 164 66 150 84 85 84T6 66Z',c)+p('M44 62Q46 12 66 12 85 20 104 12 124 12 126 62 85 72 44 62Z',c)+p('M104 12Q124 12 126 62 114 66 100 67Z',d,'opacity=".4"')+p('M44 50Q85 62 126 50L126 62Q85 73 44 62Z',mix(c,d,.7))+ln('M14 68Q85 88 156 68',l,2)],
+robe:[190,270,(c,d,l)=>p('M70 16Q95 36 120 16L146 30 184 130 158 140 138 98 150 262H40L52 98 32 140 6 130 44 30Z',c)+p('M138 98L150 262H124L120 60Z',d,'opacity=".4"')+p('M70 16Q95 36 120 16L112 34 95 42 78 34Z',l)+ln('M95 42V120M52 98L56 74M138 98L134 74',d)+[60,78,96].map(y=>`<circle cx="95" cy="${y}" r="2.6" fill="${d}"/>`).join('')],
 cap:[140,90,(c,d)=>p('M22 62Q20 12 66 12T112 60Z',c)+p('M66 12Q112 14 112 60L84 61Q86 26 66 12Z',d,'opacity=".4"')+p('M60 60Q112 50 136 70 132 80 118 76 88 68 22 68V60Z',d)+ln('M66 12Q46 26 46 61M66 12Q86 26 84 61',d)+`<circle cx="66" cy="11" r="4" fill="${d}"/>`],
 beanie:[140,100,(c,d,l)=>p('M26 68Q20 10 70 10T114 68Z',c)+p('M70 10Q120 12 114 68H92Q96 28 70 10Z',d,'opacity=".4"')+`<rect x="20" y="62" width="100" height="28" rx="9" fill="${mix(c,l,.4)}"/>`+ln('M36 66V86M50 66V86M64 66V86M78 66V86M92 66V86M106 66V86',d)],
 glasses:[140,60,(c)=>p('M10 14H62Q64 48 38 48T10 14ZM78 14H130Q128 48 102 48T78 14Z',mix(c,'#8a7bd0',.15))+ln('M10 14H62Q64 48 38 48T10 14ZM78 14H130Q128 48 102 48T78 14ZM62 20Q70 14 78 20',c,5)+ln('M20 22L32 40M88 22L100 40','#ffffff',3,'opacity=".35"')],
@@ -78,6 +84,8 @@ earrings:[100,70,(c,d,l)=>[28,72].map(x=>`<circle cx="${x}" cy="40" r="19" fill=
 tie:[60,170,(c,d,l)=>p('M18 4H42L38 28H22Z',d)+p('M22 28H38L52 138 30 166 8 138Z',c)+ln('M17 70L42 50M13 104L47 78M12 138L51 112',l,5)],
 };
 
+/** Types that look more like another one than like the one they behave like. */
+const DRAWN_AS: Record<string, string> = { 'long-sleeve-t-shirt': 'pullover', 'thermal-top': 'pullover', 'ear-muffs': 'headphones' }
 const FOR_SLOT: Record<Slot, string> = { head: 'cap', base: 'tee', outer: 'jacket', bottom: 'pants', full: 'dress', shoes: 'sneakers', socks: 'socks', accessories: 'bag' }
 
 const COLORS: [RegExp, string][] = [
@@ -88,7 +96,7 @@ const COLORS: [RegExp, string][] = [
 
 /** SVG markup built only from the fixed shapes and colors above, never from anything typed in. */
 export function drawing(kind: string, slot: Slot, colorName = '', align: 'top' | 'center' | 'bottom' = 'center'): string {
-  const [w, h, draw] = DRAWINGS[kind] ?? DRAWINGS[FOR_SLOT[slot]]!
+  const [w, h, draw] = DRAWINGS[DRAWN_AS[kind] ?? kind] ?? DRAWINGS[familyOf(kind)] ?? DRAWINGS[FOR_SLOT[slot]]!
   const color = COLORS.find(([name]) => name.test(colorName.toLowerCase()))?.[1] ?? '#9d93a3'
   return `<svg viewBox="-3 -3 ${w + 6} ${h + 6}" preserveAspectRatio="xMidY${{ top: 'Min', center: 'Mid', bottom: 'Max' }[align]}" aria-hidden="true">${draw(color, mix(color, '#1a1030', 0.38), mix(color, '#ffffff', 0.5))}</svg>`
 }

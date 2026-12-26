@@ -1,3 +1,4 @@
+import { familyOf } from './catalog'
 import type { Arranged } from './arrange'
 import type { Background } from './background'
 import { type ClothingType, findType, type Item, type Slot } from './wardrobe'
@@ -57,7 +58,8 @@ export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[],
 export function spotOf(type: ClothingType): string {
   if (TOPS.includes(type.slot)) return 'top'
   // These are accessories, but they are worn by the head and lie there.
-  if (type.id === 'glasses' || type.id === 'scarf') return type.id
+  const family = familyOf(type.id)
+  if (family === 'glasses' || family === 'scarf') return family
   return type.slot === 'head' ? 'hat' : type.slot
 }
 /** The spots at the top of the picture. */
@@ -161,7 +163,7 @@ function spread(all: Placed[], area: Box): Placed[] {
   const cell = (columns: number) => Math.min(area.w / columns, area.h / Math.ceil(all.length / columns))
   const columns = all.map((_, i) => i + 1).reduce((a, b) => (cell(b) > cell(a) + 1 ? b : a), 1)
   const rows = Array.from({ length: Math.ceil(all.length / columns) }, (_, r) => all.slice(r * columns, (r + 1) * columns))
-  const shares = rows.map((r) => Math.max(...r.map((p) => SCALE[p.type.id] ?? 1)))
+  const shares = rows.map((r) => Math.max(...r.map((p) => SCALE[familyOf(p.type.id)] ?? 1)))
   const unit = Math.min(130, area.h / shares.reduce((a, b) => a + b))
   const gap = (area.h - unit * shares.reduce((a, b) => a + b)) / rows.length
   let y = area.y + gap / 2
@@ -215,7 +217,7 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
   const two = !!back
   const bottoms = bottomsOf(pieces, items, types)
   // A skirt or shorts lie over something longer, whichever was picked first. Otherwise the first piece is in front.
-  const over = bottoms.length > 1 ? (bottoms.find((b) => b.kind !== 'leggings' && SHORT[b.kind]) ?? bottoms.find((b) => b.kind === 'skirt') ?? bottoms.find((b) => b.kind !== 'leggings') ?? bottoms[0]) : undefined
+  const over = bottoms.length > 1 ? (bottoms.find((b) => familyOf(b.kind) !== 'leggings' && SHORT[familyOf(b.kind)]) ?? bottoms.find((b) => familyOf(b.kind) === 'skirt') ?? bottoms.find((b) => familyOf(b.kind) !== 'leggings') ?? bottoms[0]) : undefined
   const under = over && bottoms.find((b) => b !== over)
   const legs = all.filter((p) => p.spot === 'full').at(-1) ?? all.find((p) => p.item === (over ?? bottoms[0]))
   const full = legs?.spot === 'full'
@@ -230,10 +232,10 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
       ]
 
   const long = full ? SPOTS.full : under ? PAIR.over : SPOTS.bottom
-  const short = legs && SHORT[legs.type.id]
+  const short = legs && SHORT[familyOf(legs.type.id)]
   // The shoes lie over the end of a short piece.
-  const shoes = short && !(under && !SHORT[under.kind]) ? box(170, long.y + short - 46, 230, 154, 'bottom') : SPOTS.shoes
-  const placed = [...(under && !full ? [place(under, 'bottom', { ...PAIR.under, h: SHORT[under.kind] ?? PAIR.under.h }, 4)] : []), ...(legs ? [{ ...legs, ...long, h: short ?? long.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
+  const shoes = short && !(under && !SHORT[familyOf(under.kind)]) ? box(170, long.y + short - 46, 230, 154, 'bottom') : SPOTS.shoes
+  const placed = [...(under && !full ? [place(under, 'bottom', { ...PAIR.under, h: SHORT[familyOf(under.kind)] ?? PAIR.under.h }, 4)] : []), ...(legs ? [{ ...legs, ...long, h: short ?? long.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
   if (layout) {
     const order = new Map(layout.map((a, n) => [a.id, { ...a, n }]))
     return placed

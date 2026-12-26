@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from 'react'
 import { backgroundCss } from '../background'
 import type { Outfit } from '../outfit'
+import { type Post, postedFits } from '../post'
 import { type ClothingType, findType, type Item } from '../wardrobe'
 import { hue, Icon, Picture, pictureOf } from './bits'
 import { Flat } from './Flat'
@@ -33,6 +34,8 @@ interface CardProps {
   note?: ReactNode
   /** Shows a small heart on the picture. */
   liked?: boolean
+  /** Shows that friends can see it, next to the heart. */
+  posted?: boolean
   actions?: Action[]
   className?: string
   onOpen: () => void
@@ -42,13 +45,18 @@ interface CardProps {
   more?: ReactNode
 }
 /** A tile with a picture that opens something, its name, and three dots with what else can be done. */
-export function Card({ name, note, liked, actions, className, onOpen, children, more }: CardProps) {
+export function Card({ name, note, liked, posted, actions, className, onOpen, children, more }: CardProps) {
   const id = useId()
   return (
     <div className={className ? `card ${className}` : 'card'}>
-      <button className="tile" aria-labelledby={id} onClick={onOpen}>
+      <button className="tile" aria-labelledby={id} aria-description={posted ? 'Posted' : undefined} onClick={onOpen}>
         {children}
-        {liked && <i className="liked"><Icon name="heart" /></i>}
+        {(liked || posted) && (
+          <span className="marks">
+            {posted && <i className="posted" title="Posted"><Icon name="send" /></i>}
+            {liked && <i className="liked"><Icon name="heart" /></i>}
+          </span>
+        )}
       </button>
       <div className="foot">
         {/* The picture above is the button for keyboards and screen readers. */}
@@ -92,18 +100,21 @@ export function PieceGrid({ shown, types, inOrder, note, actions, onOpen }: Piec
 
 interface Fits {
   fits: Outfit[]
+  /** The person's own posts, to mark the fits that have one. */
+  posts: Post[]
   items: Item[]
   types: ClothingType[]
   note?: (o: Outfit) => string
   actions?: (o: Outfit) => Action[]
   onOpen: (id: string) => void
 }
-export function FitGrid({ fits, items, types, note, actions, onOpen }: Fits) {
+export function FitGrid({ fits, posts, items, types, note, actions, onOpen }: Fits) {
   const tints = tintsFor(fits.map((o) => o.id))
+  const posted = postedFits(posts)
   return (
     <div className="grid rows">
       {fits.map((o, n) => (
-        <Card key={o.id} name={o.name} liked={o.favorite} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
+        <Card key={o.id} name={o.name} liked={o.favorite} posted={posted.has(o.id)} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
           <span className="pic fit" style={{ background: backOf(o, tints[n]) }}>
             <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
           </span>

@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import { bodyRange, letterFor, LETTERS, NUMBERS, readCm, SHOE_ROWS } from '../src/sizes'
 import { visibleBox } from '../src/photo'
 import { drawing } from '../src/drawings'
-import { allTypes, blankItem, BUILT_IN_TYPES, cleanDetails, detailNames, groupsOf, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
+import { familyOf, type Wearer } from '../src/catalog'
+import { allTypes, blankItem, BUILT_IN_TYPES, cleanDetails, commonTypes, detailNames, findTypes, inGroups, type Item, type Part, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
 
 const cardigan = { id: 'my-cardigan', name: 'Cardigan', slot: 'outer' as const }
 const types = [...BUILT_IN_TYPES, cardigan]
@@ -72,19 +73,29 @@ test('every size chart row is complete', () => {
   }
 })
 
-test('everyone gets every type, only in another order, and a type of their own replaces the built-in one', () => {
-  const ids = (womens: boolean) => allTypes([cardigan], womens).map((t) => t.id)
-  expect([...ids(true)].sort()).toEqual([...ids(false)].sort())
-  expect(ids(false)).not.toContain('cardigan')
-  expect(ids(false)).toContain('my-cardigan')
-  expect(allTypes([], true).find((t) => t.slot === 'base')!.id).toBe('blouse')
-  expect(allTypes([], false).find((t) => t.slot === 'base')!.id).toBe('tee')
+test('the common types come first, and those made for others only with "Show all types"', () => {
+  const sight = (part: Part, who: Wearer, used: string[] = []) => commonTypes(part, allTypes([cardigan], who), who, used).flatMap((g) => g.types.map((t) => t.id))
+  expect(sight('full', 'men')).not.toContain('dress')
+  expect(sight('full', 'women')[0]).toBe('dress')
+  expect(sight('full', undefined)).toContain('dress')
+  expect(sight('bottoms', 'men')).not.toContain('skirt')
+  expect(sight('tops', 'women')).toEqual(expect.arrayContaining(['tee', 'blouse', 'tank']))
+  expect(sight('accessories', 'men')).not.toContain('handbag')
+  // What someone has already, or added, never disappears.
+  expect(sight('full', 'men', ['dress'])).toContain('dress')
+  expect(sight('tops', 'men').concat(sight('jackets', 'men'))).toContain('my-cardigan')
+  // Nothing is out of reach.
+  expect(findTypes('full', allTypes([], 'men'), '').map((t) => t.id)).toContain('dress')
+  expect(findTypes('tops', allTypes([], 'men'), 'heels').length).toBeGreaterThan(5)
+  expect(findTypes('tops', allTypes([], 'women'), 'pantyhose').map((t) => t.name)).toEqual(['Tights'])
+  // A type of their own replaces the built-in one with that name.
+  expect(allTypes([cardigan], 'men').map((t) => t.id)).not.toContain('cardigan')
 })
 
-test('every built-in type has a drawing of its own', () => {
-  const drawn = BUILT_IN_TYPES.map((t) => drawing(t.id, t.slot))
-  // A polo is drawn as a t-shirt, and jeans as pants.
-  expect(new Set(drawn).size).toBeGreaterThanOrEqual(BUILT_IN_TYPES.length - 2)
+test('every type has its own id and name, and is drawn as something', () => {
+  for (const key of ['id', 'name'] as const) expect(new Set(BUILT_IN_TYPES.map((t) => t[key])).size).toBe(BUILT_IN_TYPES.length)
+  const odd = drawing('nothing like it', 'base')
+  expect(BUILT_IN_TYPES.filter((t) => t.slot !== 'accessories' && drawing(t.id, t.slot) === odd && !['tee', 'polo'].includes(familyOf(t.id))).map((t) => t.id)).toEqual([])
 })
 
 test('every detail can be filtered on, also one with several values or without any', () => {
@@ -97,7 +108,7 @@ test('every detail can be filtered on, also one with several values or without a
 })
 
 test('accessories come in groups, and glasses are one of them', () => {
-  const groups = groupsOf('accessories', [...BUILT_IN_TYPES, { id: 'x', name: 'Umbrella', slot: 'accessories' }])
+  const groups = inGroups([...BUILT_IN_TYPES.filter((t) => t.slot === 'accessories'), { id: 'x', name: 'Umbrella', slot: 'accessories' }])
   expect(groups.map((g) => g.types.length > 0)).toEqual(groups.map(() => true))
   expect(groups.flatMap((g) => g.types.map((t) => t.id))).toEqual(expect.arrayContaining(['glasses', 'scarf', 'x']))
   expect(groups.flatMap((g) => g.types)).toHaveLength(BUILT_IN_TYPES.filter((t) => t.slot === 'accessories').length + 1)

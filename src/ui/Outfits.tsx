@@ -2,14 +2,14 @@ import { type ReactNode, useState } from 'react'
 import { comingDays, dayKey, dayName } from '../calendar'
 import { frontOf, type Outfit, searchFits, topsOf } from '../outfit'
 import { useShuffle } from './useShuffle'
-import { type Sort, sorted } from '../sort'
+import { FIT_SORTS, type Sort, sorted } from '../sort'
 import { findType } from '../wardrobe'
 import { timesText, wornFits } from '../worn'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
 import { fitActions } from './actions'
 import { FitGrid } from './Cards'
-import { postOf } from '../post'
+import { postedFits, postOf } from '../post'
 import type { WardrobeData } from './data'
 import { Menu } from './Menu'
 import { ScanFit } from './Scan'
@@ -33,7 +33,9 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
   const [text, setText] = useState('')
   const [sort, setSort] = useState<Sort>('new')
   const worn = wornFits(data.plans, data.wears)
-  const shown = sorted(searchFits(outfits, items, data.types, text), sort, worn)
+  const posted = postedFits(data.posts)
+  const anyPosted = outfits.some((o) => posted.has(o.id))
+  const shown = sorted(searchFits(outfits, items, data.types, text), sort, worn, posted)
   const open = outfits.find((o) => o.id === openId)
 
   return (
@@ -55,10 +57,10 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
               <div className="find">
                 <input type="search" placeholder="Search your fits" aria-label="Search your fits" value={text} onChange={(e) => setText(e.target.value)} />
               </div>
-              <SortSelect value={sort} onChange={setSort} />
+              <SortSelect value={sort === 'posted' && !anyPosted ? 'new' : sort} options={anyPosted ? FIT_SORTS : undefined} onChange={setSort} />
             </>
           )}
-          <FitGrid fits={shown} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
+          <FitGrid fits={shown} posts={data.posts} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
           {outfits.length > 0 && !shown.length && <p className="center soft">Nothing matches “{text}”.</p>}
         </>
       )}

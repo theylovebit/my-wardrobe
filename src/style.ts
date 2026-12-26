@@ -1,13 +1,10 @@
+import { dressiness, familyOf, isCold, isWarm } from './catalog'
 import { type Item, partsOf } from './wardrobe'
 
 export type Season = 'Spring' | 'Summer' | 'Fall' | 'Winter'
 const SEASONS: Season[] = ['Spring', 'Summer', 'Fall', 'Winter']
 /** The season in the north, where the size regions of the app are. */
 export const seasonNow = (now: Date): Season => SEASONS[Math.floor(((now.getMonth() + 10) % 12) / 3)]!
-
-/** Types that only make sense when it is cold, or when it is warm. */
-export const COLD = ['coat', 'scarf', 'beanie', 'gloves']
-export const WARM = ['shorts', 'sandals', 'swimsuit', 'romper']
 
 /** Everything that a person wrote about a piece. */
 export const textOf = (i: Item) => [i.name, ...Object.entries(i.details).flatMap(([k, v]) => (k === 'Size' || k === 'Brand' ? [] : [v]))].join(' ')
@@ -22,7 +19,7 @@ export function seasonsOf(i: Item): Season[] {
 export function fitsSeason(i: Item, now: Season): boolean {
   const told = seasonsOf(i)
   if (told.length) return told.includes(now)
-  return !(now === 'Winter' && WARM.includes(i.kind)) && !(now === 'Summer' && COLD.includes(i.kind))
+  return !(now === 'Winter' && isWarm(i.kind)) && !(now === 'Summer' && isCold(i.kind))
 }
 
 /** From -2 for sports to 2 for a wedding. Anything else is 0. */
@@ -33,5 +30,5 @@ const MOODS: Record<string, number> = {
 const OCCASIONS: Record<string, number> = { Formal: 2, Work: 1, Party: 1, Everyday: 0, Vacation: -0.5, Sport: -2 }
 export function moodOf(i: Item): number {
   const told = partsOf(i.details.Occasion ?? '').flatMap((o) => OCCASIONS[o] ?? [])
-  return told.length ? told.reduce((a, b) => a + b, 0) / told.length : (MOODS[i.kind] ?? 0)
+  return told.length ? told.reduce((a, b) => a + b, 0) / told.length : (dressiness(i.kind) ?? MOODS[familyOf(i.kind)] ?? 0)
 }
