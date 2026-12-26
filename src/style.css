@@ -61,6 +61,10 @@ label input, label select { font-weight: 400; font-size: 16px; }
 .row > * { flex: none; }
 
 .grid { columns: 2; column-gap: 12px; margin-top: 16px; }
+.new { margin-top: 12px; }
+.card.idea .pic { padding: 0; background: var(--tile); }
+.card.idea .pic img { height: auto; min-height: 80px; border-radius: 0; }
+.look { display: block; max-width: 100%; max-height: 56dvh; margin: auto; border-radius: 18px; }
 .rows { columns: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 12px; }
 .sort { width: auto; height: 40px; margin-top: 10px; border-color: transparent; padding: 0 4px; font-weight: 500; color: var(--soft); }
 .sort option { color: var(--ink); background: var(--bg); }
@@ -266,6 +270,14 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .switch button { flex: 1; min-height: 40px; font-size: 15px; font-weight: 500; }
 .switch [aria-pressed='true'] { background: var(--bg); font-weight: 600; }
 .stage > .quiet { position: absolute; right: 10px; top: 60%; background: var(--bg); border-color: transparent; }
+.corner { position: absolute; left: 10px; top: 10px; width: 76px; height: 104px; min-height: 0; padding: 0; border-radius: 14px; overflow: hidden; border: 2px solid var(--bg); }
+.corner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stage > .full, .stage > .behind { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage > .full { background: var(--bg); cursor: pointer; }
+.stage > .behind { opacity: 0.45; }
+.views { position: absolute; inset: auto 0 10px; display: flex; justify-content: center; gap: 8px; }
+.behind ~ .views { inset: 10px auto auto 10px; }
+.views .quiet { background: var(--bg); border-color: transparent; }
 .panel { display: grid; gap: 6px; padding: 6px 16px max(12px, env(safe-area-inset-bottom)); }
 .tabs { display: flex; justify-content: space-between; }
 .tabs button { padding: 0 4px; font-size: 14px; font-weight: 500; color: var(--soft); border-radius: 0; border-bottom: 3px solid transparent; }

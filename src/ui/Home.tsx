@@ -138,7 +138,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
           </p>
         )}
         {view === 'outfits' ? (
-          <Outfits data={data} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
+          <Outfits data={data} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} onFollow={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'future' ? (
           <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import type { Idea } from '../data/store'
 import { comingDays, dayKey, dayName } from '../calendar'
 import { frontOf, type Outfit, searchFits, topsOf } from '../outfit'
 import { shuffled } from '../shuffle'
@@ -9,12 +10,21 @@ import { Chip, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { Ideas } from './Ideas'
 import { ScanFit } from './Scan'
 import { SortSelect } from './SortSelect'
 
-export function Outfits({ data, onEdit, onShuffle }: { data: WardrobeData; onEdit: (o: Outfit) => void; onShuffle: (pieces: string[]) => void }) {
+interface Props {
+  data: WardrobeData
+  onEdit: (o: Outfit) => void
+  onShuffle: (pieces: string[]) => void
+  /** Builds a fit after an idea. */
+  onFollow: (idea: Idea, future: boolean) => void
+}
+
+export function Outfits({ data, onEdit, onShuffle, onFollow }: Props) {
   const [openId, setOpenId] = useState<string>()
-  const [tab, setTab] = useState<'fits' | 'calendar'>('fits')
+  const [tab, setTab] = useState<'fits' | 'calendar' | 'ideas'>('fits')
   const items = data.items ?? []
   const outfits = data.outfits.filter((o) => !o.future)
   const owned = items.filter((i) => i.owned)
@@ -33,9 +43,12 @@ export function Outfits({ data, onEdit, onShuffle }: { data: WardrobeData; onEdi
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'calendar'} onClick={() => setTab('calendar')}>Calendar</Chip>
+        <Chip on={tab === 'ideas'} onClick={() => setTab('ideas')}>Ideas</Chip>
       </div>
       {tab === 'calendar' ? (
         <Calendar data={data} onOpen={setOpenId} />
+      ) : tab === 'ideas' ? (
+        <Ideas data={data} onBuild={onFollow} />
       ) : (
         <>
           {outfits.length > 1 && (

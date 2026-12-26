@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
-import { type Contents, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
+import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
@@ -18,6 +18,7 @@ export function useWardrobe(store: Store) {
   const [plans, setPlans] = useState<Plans>({})
   const [wears, setWears] = useState<Wears>({})
   const [profile, setProfile] = useState<Profile>(NO_PROFILE)
+  const [ideas, setIdeas] = useState<Idea[]>([])
   const [problem, setProblem] = useState('')
 
   const show = useCallback((all: Contents) => {
@@ -28,6 +29,7 @@ export function useWardrobe(store: Store) {
     setPlans(all.plans)
     setWears(all.wears)
     setProfile(all.profile)
+    setIdeas(all.ideas)
   }, [])
 
   /** Gives whether it worked. */
@@ -49,8 +51,8 @@ export function useWardrobe(store: Store) {
     void reload().then((ok) => (loaded = ok))
   }, [store, show, reload])
   useEffect(() => {
-    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile })
-  }, [store, items, custom, outfits, settings, plans, wears, profile])
+    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile, ideas })
+  }, [store, items, custom, outfits, settings, plans, wears, profile, ideas])
 
   // Photo links last a day, and another device may have changed things.
   useEffect(() => {
@@ -71,6 +73,7 @@ export function useWardrobe(store: Store) {
     plans,
     wears,
     profile,
+    ideas,
     problem,
     reload,
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
@@ -101,6 +104,14 @@ export function useWardrobe(store: Store) {
     },
     async saveProfile(next: Profile, photo: PhotoChange) {
       setProfile(await store.saveProfile(next, photo))
+    },
+    async saveIdea(idea: Idea, photo?: Blob) {
+      const saved = await store.saveIdea(idea, photo)
+      setIdeas((all) => upsert(all, saved))
+    },
+    async removeIdea(idea: Idea) {
+      await store.removeIdea(idea)
+      setIdeas((all) => all.filter((i) => i.id !== idea.id))
     },
     async setFavorite(id: string, favorite: boolean) {
       await store.setFavorite(id, favorite)

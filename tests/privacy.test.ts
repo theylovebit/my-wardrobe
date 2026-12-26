@@ -38,11 +38,12 @@ beforeAll(async () => {
   await as(OWNER, `insert into items (id, name, kind) values ('${TEE}', 'White tee', 'tee')`)
   await as(OWNER, save(FIT, 'Weekend', TEE))
   await as(OWNER, `insert into clothing_types (name, slot) values ('Cardigan', 'outer')`)
+  await as(OWNER, `insert into ideas (name, photo) values ('Rainy day', '${OWNER}/b.jpg')`)
   await as(OWNER, `insert into profiles (settings) values ('{"region":"EU"}')`)
   await as(OWNER, `insert into storage.objects (bucket_id, name) values ('clothes', '${OWNER}/a.webp')`)
 })
 
-const TABLES = ['items', 'clothing_types', 'outfits', 'storage.objects']
+const TABLES = ['items', 'clothing_types', 'outfits', 'ideas', 'storage.objects']
 
 test('people see their own things', async () => {
   for (const t of TABLES) expect((await as(OWNER, `select * from ${t}`)).rows).toHaveLength(1)

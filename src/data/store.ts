@@ -23,6 +23,16 @@ export interface Profile {
 }
 export const NO_PROFILE: Profile = { name: '', about: '' }
 
+/** A photo of a whole fit that the person likes. */
+export interface Idea {
+  id: string
+  name: string
+  note: string
+  photo: string
+  /** A link to the photo, made when loading. */
+  photoUrl?: string
+}
+
 export interface Contents {
   items: Item[]
   types: ClothingType[]
@@ -31,6 +41,7 @@ export interface Contents {
   plans: Plans
   wears: Wears
   profile: Profile
+  ideas: Idea[]
 }
 
 export interface Store {
@@ -53,5 +64,8 @@ export interface Store {
   saveWorn(day: string, pieces: string[]): Promise<void>
   setFavorite(outfitId: string, favorite: boolean): Promise<void>
   saveProfile(profile: Profile, photo: PhotoChange): Promise<Profile>
+  /** Without a photo, the idea keeps the one it has. */
+  saveIdea(idea: Idea, photo?: Blob): Promise<Idea>
+  removeIdea(idea: Idea): Promise<void>
   saveSettings(settings: Settings): Promise<void>
 }

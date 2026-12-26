@@ -23,6 +23,9 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [picked, setPicked] = useState<'want' | 'own'>()
   const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
+  const idea = data.ideas.find((i) => i.id === draft.idea)
+  /** How the photo of the idea shows: small in the corner, in full, or behind the pieces. */
+  const [photo, setPhoto] = useState<'small' | 'full' | 'behind'>('small')
   const saved = outfits.find((o) => o.id === draft.id)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '')
   const { choices } = STEPS[step]!
@@ -72,11 +75,20 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
       </header>
 
       <div className="stage">
+        {idea?.photoUrl && photo === 'behind' && <img className="behind" src={idea.photoUrl} alt="" />}
         <Flat pieces={draft.pieces} items={items} types={types} frontOff={frontOff} hints onTapFront={() => setFrontOff(true)} />
         {front && (
           <button className="quiet" onClick={() => setFrontOff(!frontOff)}>
             {frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}
           </button>
+        )}
+        {idea?.photoUrl && photo === 'small' && <button className="corner" aria-label={`Look at ${idea.name}`} onClick={() => setPhoto('full')}><img src={idea.photoUrl} alt="" /></button>}
+        {idea?.photoUrl && photo === 'full' && <img className="full" src={idea.photoUrl} alt={idea.name} onClick={() => setPhoto('small')} />}
+        {idea?.photoUrl && photo !== 'small' && (
+          <div className="views">
+            {photo === 'full' && <button className="quiet" onClick={() => setPhoto('behind')}>Put behind my fit</button>}
+            <button className="quiet" onClick={() => setPhoto('small')}>Make small</button>
+          </div>
         )}
       </div>
 
@@ -166,7 +178,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           first={draft.name}
           onClose={() => setAsking(undefined)}
           onSave={async (name) => {
-            await data.saveOutfit({ ...draft, name })
+            const { idea: _idea, ...fit } = draft
+            await data.saveOutfit({ ...fit, name })
             onDone()
           }}
         >

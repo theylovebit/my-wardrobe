@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 import { Shelf } from './shelf'
-import { type Contents, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
+import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -47,13 +47,14 @@ export class SupabaseStore implements Store {
   remember = (all: Contents) => this.shelf.keepContents(all)
 
   async load() {
-    const [items, types, outfits, profile, plans, worn] = await Promise.all([
+    const [items, types, outfits, profile, plans, worn, ideas] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
       this.db.from('outfits').select('id, name, future, favorite, outfit_items (item_id, position)').order('created_at', { ascending: false }),
       this.db.from('profiles').select('settings, name, about, photo').maybeSingle(),
       this.db.from('plans').select('day, outfit_id').order('day', { ascending: false }),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
+      this.db.from('ideas').select('id, name, note, photo').order('created_at', { ascending: false }),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
@@ -61,15 +62,17 @@ export class SupabaseStore implements Store {
     if (profile.error) throw profile.error
     if (plans.error) throw plans.error
     if (worn.error) throw worn.error
+    if (ideas.error) throw ideas.error
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
-    const [shown, me] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([person as Profile])])
-    void this.shelf.tidy([...shown, me[0]!].flatMap((x) => x.photo ?? []))
+    const [shown, me, looks] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([person as Profile]), this.withLinks(ideas.data as Idea[])])
+    void this.shelf.tidy([...shown, me[0]!, ...looks].flatMap((x) => x.photo ?? []))
     return {
       items: shown,
       profile: me[0]!,
       wears,
+      ideas: looks,
       types: types.data as ClothingType[],
       settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
       plans: Object.fromEntries(plans.data.map((p) => [p.day as string, p.outfit_id as string])),
@@ -175,6 +178,27 @@ export class SupabaseStore implements Store {
     }
     if (old !== row.photo) await this.discard([old])
     return (await this.withLinks([row as Profile]))[0]!
+  }
+
+  async saveIdea({ photoUrl: _url, ...idea }: Idea, photo?: Blob) {
+    const row = { ...idea }
+    if (photo) {
+      row.photo = await this.upload(photo)
+      await this.shelf.keepPhoto(row.photo, photo)
+    }
+    const { error } = await this.db.from('ideas').upsert(row)
+    if (error) {
+      if (photo) await this.discard([row.photo])
+      throw error
+    }
+    if (photo) await this.discard([idea.photo])
+    return (await this.withLinks<Idea>([row]))[0]!
+  }
+
+  async removeIdea(idea: Idea) {
+    const { error } = await this.db.from('ideas').delete().eq('id', idea.id)
+    if (error) throw error
+    await this.discard([idea.photo])
   }
 
   async savePlan(day: string, outfitId: string | null) {

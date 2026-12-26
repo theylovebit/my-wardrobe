@@ -8,6 +8,8 @@ export interface Outfit {
   /** Ids of the pieces. Where each one goes follows from its type. */
   pieces: string[]
   favorite?: boolean
+  /** Only while building: the idea that this follows, by its id. */
+  idea?: string
 }
 
 interface Choice {
