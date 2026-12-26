@@ -155,6 +155,7 @@ dialog:has(> .full) { height: var(--seen, 100dvh); max-height: none; border-radi
 /* the same height for every tool, so that the photo above does not jump */
 .option { min-height: 92px; display: grid; align-content: center; gap: 4px; }
 .window { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: crosshair; background: var(--bg); border: 1.5px solid var(--line); border-radius: 20px; }
+.window .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; cursor: default; }
 .window.moving { cursor: grab; }
 .window canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
 .toolbar { display: flex; align-items: center; gap: 8px; }

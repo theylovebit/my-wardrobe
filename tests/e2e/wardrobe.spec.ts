@@ -1461,3 +1461,45 @@ test('build a fit around a dress, and get swapped bottoms back', async ({ page }
   await button('Save fit').click()
   await expect(page.getByLabel('Outfit: Red dress, White blazer').first()).toBeVisible()
 })
+
+test('touch up says when the photo cannot be shown, and tries again', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Add piece').click()
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(await cutOutPicture(page), 'base64') })
+  await expect(button('Touch up')).toBeVisible()
+  // Browsers can refuse to decode ahead of time when memory is short. That alone must not matter.
+  await page.evaluate(() => {
+    HTMLImageElement.prototype.decode = () => Promise.reject(new Error('Out of memory'))
+  })
+  const canvas = page.locator('.window canvas[data-ready]')
+  await button('Touch up').click()
+  await expect(canvas).toBeVisible()
+  await page.getByRole('dialog', { name: 'Touch up' }).getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog', { name: 'Touch up' })).toHaveCount(0)
+
+  await page.evaluate(() => {
+    const real = window.createImageBitmap
+    let broken = true
+    window.createImageBitmap = ((...a: Parameters<typeof real>) => (broken ? Promise.reject(new Error('Broken')) : real(...a))) as typeof real
+    addEventListener('mend', () => (broken = false))
+  })
+  await button('Touch up').click()
+  await expect(page.getByRole('alert')).toContainText('couldn’t be shown')
+  await page.evaluate(() => dispatchEvent(new Event('mend')))
+  await button('Try again').click()
+  await expect(canvas).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('an open app offers to reload when a new version is there', async ({ page }) => {
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Add piece' })).toBeVisible()
+  await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  await expect(page.getByText('A new version of the app is ready.')).toBeVisible()
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
+})

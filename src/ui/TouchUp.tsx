@@ -78,6 +78,9 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
   const [faint, setFaint] = useState(30)
   /** Shows only the piece, as it will be saved. */
   const [result, setResult] = useState(false)
+  /** Whether the picture is there to work on. */
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [tries, setTries] = useState(0)
   const frame = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const work = useRef<{ photo: HTMLImageElement; layer: ReturnType<typeof canvasOf>; before: ReturnType<typeof canvasOf> }>(undefined)
@@ -91,7 +94,8 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
   function draw() {
     const { photo, layer } = work.current!
     const { width, height } = layer.canvas
-    const ctx = canvas.current!.getContext('2d')!
+    // Kept off the graphics card, where Firefox on Windows can lose the first picture.
+    const ctx = canvas.current!.getContext('2d', { willReadFrequently: true })!
     ctx.clearRect(0, 0, width, height)
     if (!result) {
       ctx.globalAlpha = faint / 100
@@ -114,16 +118,35 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
       work.current = { photo, layer, before: canvasOf(width, height) }
       shown.current = cut.picture
       draw()
-      canvas.current.dataset.ready = 'true'
+      setState('ready')
+    }).catch((err) => {
+      console.error(err)
+      // The picture before this one can still be there, but it is not what would be saved.
+      if (!gone) setState('failed')
     })
     return () => {
       gone = true
     }
-  }, [base, cut])
+  }, [base, cut, tries])
 
+  const redraw = useRef(draw)
+  redraw.current = draw
   useEffect(() => {
     if (work.current) draw()
   }, [faint, result])
+
+  // Firefox on Windows can show nothing of a picture that was drawn while the sheet was still sliding in,
+  // until it is drawn once more. So it is, right away and after the sheet has come to rest.
+  useEffect(() => {
+    if (state !== 'ready') return
+    const again = () => work.current && canvas.current && redraw.current()
+    const frame = requestAnimationFrame(again)
+    const timers = [120, 400, 1000].map((ms) => setTimeout(again, ms))
+    return () => {
+      cancelAnimationFrame(frame)
+      timers.forEach(clearTimeout)
+    }
+  }, [state])
 
   // The page must not scroll while the wheel enlarges the picture, and React cannot stop that.
   useEffect(() => {
@@ -182,7 +205,7 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
   }
 
   function down(e: PointerEvent) {
-    if (!work.current || e.button) return
+    if (state !== 'ready' || !work.current || e.button) return
     e.currentTarget.setPointerCapture(e.pointerId)
     fingers.current.set(e.pointerId, place(e))
     if (fingers.current.size > 1) {
@@ -252,7 +275,14 @@ function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStro
   return (
     <div className="touchup">
       <div ref={frame} className={['window', (tool === 'move' || tool === 'turn') && 'moving', result && 'result'].filter(Boolean).join(' ')} aria-busy={busy} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <canvas ref={canvas} role="img" aria-label="Your piece, to paint on" style={style(view)} />
+        <canvas ref={canvas} role="img" aria-label="Your piece, to paint on" data-ready={state === 'ready' || undefined} style={{ ...style(view), visibility: state === 'failed' ? 'hidden' : undefined }} />
+        {state === 'loading' && <p className="cover soft">Getting the photo…</p>}
+        {state === 'failed' && (
+          <div className="cover" role="alert">
+            <p>The photo couldn’t be shown. Your piece is still safe.</p>
+            <button type="button" className="quiet" onClick={() => { setState('loading'); setTries(tries + 1) }}>Try again</button>
+          </div>
+        )}
       </div>
       <div className="controls">
         <div className="toolbar">

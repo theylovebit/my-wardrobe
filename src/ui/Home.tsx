@@ -14,6 +14,7 @@ import { Ideas } from './Ideas'
 import { Outfits, type OutfitsTab } from './Outfits'
 import { Avatar, Profile } from './Profile'
 import { PostPage } from './Posts'
+import { useUpdate } from './useUpdate'
 import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
@@ -75,6 +76,7 @@ export function Home({ store, social, account }: { store: Store; social: Social;
   const theme = data.items && (data.settings.theme ?? 'berry')
   useEffect(() => applyColors({ theme }), [theme])
   const batch = useBatch()
+  const update = useUpdate()
   const friends = useCircle(social, !!data.profile.username)
   useEffect(() => {
     document.title = `${TITLES[view]} · My Wardrobe`
@@ -190,6 +192,13 @@ export function Home({ store, social, account }: { store: Store; social: Social;
           {friendsButton}
           {accountButton}
         </div>
+        {/* Photos that wait to be added live only in this page, so a reload would lose them. */}
+        {update && online && !batch.rows.length && (
+          <p className="note-box swap" role="status">
+            <span>A new version of the app is ready.</span>
+            <button className="link" onClick={() => location.reload()}>Reload</button>
+          </p>
+        )}
         {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
         {online && data.problem && (
           <p className="problem" role="alert">

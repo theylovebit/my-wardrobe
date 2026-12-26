@@ -33,8 +33,14 @@ export async function readImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file)
   try {
     const img = new Image()
-    img.src = url
-    await img.decode()
+    await new Promise((ok, fail) => {
+      img.onload = ok
+      img.onerror = () => fail(new Error('That is not a picture this browser can open'))
+      img.src = url
+    })
+    // A browser that is short on memory can refuse to decode ahead of time, although drawing the picture still works.
+    // A picture that is really broken fails the second way too.
+    await img.decode().catch(async () => (await createImageBitmap(file)).close())
     return img
   } finally {
     // The decoded image stays usable after its link is gone.
@@ -137,6 +143,86 @@ const SIDE = 320
 /** Removes what the model finds unlikely, and keeps soft edges only where it is in doubt. */
 export const certainty = (v: number) => Math.min(255, Math.max(0, ((v - 50) / 90) * 255))
 
+/** The color all around the edge of a photo, or null if the background is not plain. */
+function plainBackground(pixels: Uint8ClampedArray, width: number, height: number) {
+  const edge: number[] = []
+  for (let x = 0; x < width; x++) edge.push(x, (height - 1) * width + x)
+  for (let y = 0; y < height; y++) edge.push(y * width, y * width + width - 1)
+  const middle = (c: number) => edge.map((i) => pixels[i * 4 + c]!).sort((a, b) => a - b)[edge.length >> 1]!
+  const color = [middle(0), middle(1), middle(2)] as const
+  const same = edge.filter((i) => apart(pixels, i, color) < 12).length
+  return same > edge.length * 0.8 ? color : null
+}
+const apart = (px: Uint8ClampedArray, i: number, [r, g, b]: readonly [number, number, number]) => Math.hypot(px[i * 4]! - r, px[i * 4 + 1]! - g, px[i * 4 + 2]! - b)
+
+/**
+ * Clears background that was left between two parts of the clothes, such as between the legs of pants.
+ * It only touches areas in exactly the color of a plain background that have clothes on both sides and
+ * are open to the outside, so a white print, a white sole or a white shirt stays.
+ */
+export function clearGaps(pixels: Uint8ClampedArray, width: number, height: number) {
+  const color = plainBackground(pixels, width, height)
+  if (!color) return
+  const size = width * height
+  const kept = (i: number) => pixels[i * 4 + 3]! > 127
+  const plain = new Uint8Array(size)
+  let clothes = 0
+  let plains = 0
+  for (let i = 0; i < size; i++) {
+    if (!kept(i)) continue
+    if (apart(pixels, i, color) < 12) plains += plain[i] = 1
+    else clothes++
+  }
+  // Clothes in the color of the background cannot be told apart from it.
+  if (!plains || plains > clothes * 0.4) return
+
+  // Only runs with clothes to the left and to the right can be a gap.
+  const gap = new Uint8Array(size)
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    let first = -1
+    let last = -1
+    for (let x = 0; x < width; x++)
+      if (kept(row + x) && !plain[row + x]) {
+        if (first < 0) first = x
+        last = x
+      }
+    for (let x = first + 1; x < last; x++) gap[row + x] = plain[row + x]!
+  }
+
+  const seen = new Uint8Array(size)
+  for (let start = 0; start < size; start++) {
+    if (!gap[start] || seen[start]) continue
+    const area = [start]
+    seen[start] = 1
+    let open = false
+    for (let n = 0; n < area.length; n++) {
+      const i = area[n]!
+      const x = i % width
+      for (const j of [x ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
+        if (j < 0 || j >= size || (!kept(j) && apart(pixels, j, color) < 12)) open = true
+        else if (gap[j] && !seen[j]) {
+          seen[j] = 1
+          area.push(j)
+        }
+      }
+    }
+    if (!open || area.length < clothes * 0.004) continue
+    // The rim is a blend of the background and the clothes, so two more pixels go too.
+    let edge = area
+    for (let step = 0; step < 3; step++) {
+      const next: number[] = []
+      for (const i of edge) {
+        pixels[i * 4 + 3] = 0
+        if (step < 2)
+          for (const j of [i - 1, i + 1, i - width, i + width])
+            if (j >= 0 && j < size && pixels[j * 4 + 3] && apart(pixels, j, color) < 150) next.push(j)
+      }
+      edge = next
+    }
+  }
+}
+
 async function removeBackground(photo: Blob, onProgress: (share: number) => void): Promise<HTMLCanvasElement> {
   const img = await readImage(photo)
   const small = canvasOf(SIDE, SIDE)
@@ -155,6 +241,7 @@ async function removeBackground(photo: Blob, onProgress: (share: number) => void
   full.ctx.drawImage(img, 0, 0)
   const out = full.ctx.getImageData(0, 0, width, height)
   for (let i = 3; i < soft.length; i += 4) out.data[i] = certainty(soft[i]!)
+  clearGaps(out.data, width, height)
   full.ctx.putImageData(out, 0, 0)
   return full.canvas
 }
