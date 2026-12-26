@@ -1,8 +1,74 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { layOut, type Outfit } from '../outfit'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { layOut, type Outfit, STAGE } from '../outfit'
+import type { Post } from '../post'
 import { type Plan, planScan, type Rect, shownPart } from '../scan'
 import type { ClothingType, Item } from '../wardrobe'
-import { Flat } from './Flat'
+import { Flat, place } from './Flat'
+
+interface ScannerProps {
+  /** Which piece is shown, counted in the order they lie. */
+  index: number
+  aligns?: ('top' | 'center' | 'bottom')[]
+  name: string
+  tag?: ReactNode
+  facts: [string, string][]
+  /** Something that changes whenever the pieces lie differently. */
+  layout: unknown
+  onLeave: () => void
+  /** The fit, with a button for every piece. */
+  children: ReactNode
+}
+
+/** Shows what a piece is in a panel beside it, like a scanner in a game. */
+function Scanner({ index, aligns, name, tag, facts, layout, onLeave, children }: ScannerProps) {
+  const stage = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [plan, setPlan] = useState<Plan>()
+  const on = index >= 0
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!stage.current || !panel.current) return setPlan(undefined)
+      const at = stage.current.getBoundingClientRect()
+      const boxes = [...stage.current.querySelectorAll<HTMLElement>('button.piece:not(.gone)')].map((b, i): Rect => {
+        const r = b.getBoundingClientRect()
+        const box = { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height }
+        const img = b.querySelector('img')
+        return img?.naturalWidth ? shownPart(box, img.naturalWidth / img.naturalHeight, aligns?.[i] ?? 'center') : box
+      })
+      setPlan(planScan({ w: at.width, h: at.height }, { w: panel.current.offsetWidth, h: panel.current.offsetHeight }, boxes, index))
+    }
+    measure()
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+    // The places of the pieces follow from these.
+  }, [index, layout])
+
+  return (
+    <div
+      ref={stage}
+      className="big tall scan"
+      onPointerLeave={(e) => e.pointerType === 'mouse' && onLeave()}
+      onClick={(e) => !(e.target as Element).closest('button') && onLeave()}
+    >
+      {children}
+      {on && plan && (
+        <svg className="beam" key={`beam ${index}`} aria-hidden="true">
+          <circle cx={plan.line[0].x} cy={plan.line[0].y} r="10" />
+          <circle className="dot" cx={plan.line[0].x} cy={plan.line[0].y} r="3" />
+          <polyline pathLength="1" points={plan.line.map((p) => `${p.x},${p.y}`).join(' ')} />
+        </svg>
+      )}
+      {on && (
+        <div ref={panel} className="readout" role="status" key={index} style={plan ? { left: plan.panel.x, top: plan.panel.y } : { visibility: 'hidden' }}>
+          <strong>{name}</strong>
+          {tag}
+          {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 interface Props {
   outfit: Outfit
@@ -14,59 +80,42 @@ interface Props {
   onShow: (id?: string) => void
 }
 
-/** A fit whose pieces can be tapped or pointed at. What a piece is pops up beside it, like a scanner in a game. */
+/** A fit whose pieces can be tapped or pointed at. */
 export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onShow }: Props) {
-  const stage = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const [plan, setPlan] = useState<Plan>()
   const placed = layOut(outfit.pieces, items, types, { frontOff, layout: outfit.layout })
   const index = placed.findIndex((p) => p.item.id === shownId)
   const spot = placed[index]
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      if (!stage.current || !panel.current) return setPlan(undefined)
-      const at = stage.current.getBoundingClientRect()
-      const boxes = [...stage.current.querySelectorAll<HTMLElement>('button.piece:not(.gone)')].map((b, i): Rect => {
-        const r = b.getBoundingClientRect()
-        const box = { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height }
-        const img = b.querySelector('img')
-        return img?.naturalWidth ? shownPart(box, img.naturalWidth / img.naturalHeight, placed[i]!.align) : box
-      })
-      setPlan(planScan({ w: at.width, h: at.height }, { w: panel.current.offsetWidth, h: panel.current.offsetHeight }, boxes, index))
-    }
-    measure()
-    addEventListener('resize', measure)
-    return () => removeEventListener('resize', measure)
-    // The places of the pieces follow from these.
-  }, [shownId, frontOff, outfit, index])
-
+  const facts: [string, string][] = !spot
+    ? []
+    : [['Type', spot.type.name], ...Object.entries(spot.item.details), ['In fits', String(outfits.filter((o) => o.pieces.includes(spot.item.id)).length)], ...(spot.item.to_buy ? [['To buy', 'On your list'] as [string, string]] : [])]
   return (
-    <div
-      ref={stage}
-      className="big tall scan"
-      onPointerLeave={(e) => e.pointerType === 'mouse' && onShow(undefined)}
-      onClick={(e) => !(e.target as Element).closest('button') && onShow(undefined)}
+    <Scanner
+      index={index}
+      aligns={placed.map((p) => p.align)}
+      name={spot?.item.name ?? ''}
+      tag={outfit.future && spot && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Not owned yet'}</span>}
+      facts={facts}
+      layout={outfit}
+      onLeave={() => onShow(undefined)}
     >
       <Flat pieces={outfit.pieces} layout={outfit.layout} items={items} types={types} frontOff={frontOff} shownId={shownId} onShow={onShow} />
-      {spot && plan && (
-        <svg className="beam" key={`beam ${shownId}`} aria-hidden="true">
-          <circle cx={plan.line[0].x} cy={plan.line[0].y} r="10" />
-          <circle className="dot" cx={plan.line[0].x} cy={plan.line[0].y} r="3" />
-          <polyline pathLength="1" points={plan.line.map((p) => `${p.x},${p.y}`).join(' ')} />
-        </svg>
-      )}
-      {spot && (
-        <div ref={panel} className="readout" role="status" key={spot.item.id} style={plan ? { left: plan.panel.x, top: plan.panel.y } : { visibility: 'hidden' }}>
-          <strong>{spot.item.name}</strong>
-          {outfit.future && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Not owned yet'}</span>}
-          <dl>
-            {[['Type', spot.type.name], ...Object.entries(spot.item.details), ['In fits', String(outfits.filter((o) => o.pieces.includes(spot.item.id)).length)], ...(spot.item.to_buy ? [['To buy', 'On your list']] : [])].map(([k, v]) => (
-              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-            ))}
-          </dl>
-        </div>
-      )}
-    </div>
+    </Scanner>
+  )
+}
+
+/** The picture of a post, with the little that it tells about each piece. */
+export function ScanPost({ post }: { post: Post }) {
+  const [shown, setShown] = useState(-1)
+  const piece = post.pieces[shown]
+  const facts = [['Color', piece?.color], ['Brand', piece?.brand]].filter((f): f is [string, string] => !!f[1])
+  return (
+    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={facts} layout={post} onLeave={() => setShown(-1)}>
+      <div className="flat" role="group" aria-label={`Fit: ${post.name}`} style={{ aspectRatio: `${STAGE.width} / ${STAGE.height}` }}>
+        <img className="whole" src={post.photoUrl} alt="" />
+        {post.pieces.map((p, i) => (
+          <button key={i} type="button" className="piece" style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => setShown(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && setShown(i)} />
+        ))}
+      </div>
+    </Scanner>
   )
 }

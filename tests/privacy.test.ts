@@ -1,40 +1,16 @@
-import { PGlite } from '@electric-sql/pglite'
-import { readdirSync, readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
+import { start } from './database'
 
-// Runs the real migrations in a small Postgres, with stand-ins for the parts Supabase provides.
-const SUPABASE = `
-create role anon; create role authenticated;
-create schema auth; create schema storage;
-grant usage on schema auth, storage, public to anon, authenticated;
-create table auth.users (id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.user', true), '')::uuid $$;
-create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
-alter table storage.objects enable row level security;
-grant all on storage.objects to anon, authenticated;
-create function storage.foldername(name text) returns text[] language sql as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-`
 const OWNER = '00000000-0000-0000-0000-000000000001'
 const FRIEND = '00000000-0000-0000-0000-000000000002'
 const TEE = '00000000-0000-0000-0000-00000000000a'
 const FIT = '00000000-0000-0000-0000-00000000000b'
-const db = new PGlite()
 const save = (id: string, name: string, ...pieces: string[]) => `select save_outfit('${id}', '${name}', false, array[${pieces.map((p) => `'${p}'`)}]::uuid[])`
 
-const as = (user: string | null, sql: string) =>
-  db.transaction(async (tx) => {
-    await tx.query(`select set_config('test.user', $1, true)`, [user ?? ''])
-    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`)
-    return tx.query<Record<string, unknown>>(sql)
-  })
+let as: Awaited<ReturnType<typeof start>>
 
 beforeAll(async () => {
-  await db.exec(SUPABASE)
-  const dir = 'supabase/migrations/'
-  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(dir + f, 'utf8'))
-  await db.exec(`insert into auth.users values ('${OWNER}'), ('${FRIEND}')`)
+  as = await start([OWNER, FRIEND])
   await as(OWNER, `insert into items (id, name, kind) values ('${TEE}', 'White tee', 'tee')`)
   await as(OWNER, save(FIT, 'Weekend', TEE))
   await as(OWNER, `insert into clothing_types (name, slot) values ('Cardigan', 'outer')`)

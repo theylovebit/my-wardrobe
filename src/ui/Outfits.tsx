@@ -89,7 +89,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
         <button className="icon heart" aria-label="Favorite" aria-pressed={!!outfit.favorite} onClick={() => data.setFavorite(outfit.id, !outfit.favorite).catch((e) => setProblem(messageOf(e)))}>
           <Icon name="heart" />
         </button>
-        <Menu actions={fitActions(outfit, data, onEdit, onClose).filter((a) => !/favorites|Edit/.test(a.name))} />
+        <Menu actions={fitActions(outfit, data, onEdit, onClose).filter((a) => !/favorites|Edit|Post/.test(a.name))} />
         </>
       }
     >
@@ -101,6 +101,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
         {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
+        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}>Post</button>}
         <button className="main" onClick={() => onEdit(outfit)}>Edit</button>
       </div>
       </div>

@@ -12,8 +12,11 @@ interface Props {
   items: Item[]
   types: ClothingType[]
   onChange: (layout: Arranged[] | null) => void
-  onDone: () => void
+  /** Goes back to choosing pieces. Without it, there is no button for that. */
+  onDone?: () => void
   onSave: () => void
+  /** What the main button says. */
+  save?: string
   children?: ReactNode
 }
 
@@ -32,7 +35,7 @@ const half = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y })
 
 /** Lets the person put the pieces of a fit where they like. */
-export function Arrange({ fit, items, types, onChange, onDone, onSave, children }: Props) {
+export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'Name and save', children }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const start = (layout = fit.layout) => layOut(fit.pieces, items, types, { layout })
   const [placed, setPlaced] = useState(start)
@@ -179,8 +182,8 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, children 
         </div>
         <div className="btns">
           <button type="button" className="quiet back" disabled={!fit.layout} onClick={() => { setChosen(undefined); onChange(null); setList(undefined); setPlaced(start(null)) }}>Reset</button>
-          <button type="button" className="quiet back" onClick={onDone}>Pieces</button>
-          <button type="button" className="main" onClick={onSave}>Name and save</button>
+          {onDone && <button type="button" className="quiet back" onClick={onDone}>Pieces</button>}
+          <button type="button" className="main" onClick={onSave}>{save}</button>
         </div>
       </div>
     </>

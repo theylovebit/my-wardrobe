@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
+import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, findByName, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -19,6 +20,7 @@ export function useWardrobe(store: Store) {
   const [wears, setWears] = useState<Wears>({})
   const [profile, setProfile] = useState<Profile>(NO_PROFILE)
   const [ideas, setIdeas] = useState<Idea[]>([])
+  const [posts, setPosts] = useState<Post[]>([])
   const [problem, setProblem] = useState('')
 
   const show = useCallback((all: Contents) => {
@@ -31,6 +33,7 @@ export function useWardrobe(store: Store) {
     setWears(all.wears)
     setProfile(all.profile)
     setIdeas(all.ideas)
+    setPosts(all.posts)
   }, [])
 
   /** Gives whether it worked. */
@@ -52,8 +55,8 @@ export function useWardrobe(store: Store) {
     void reload().then((ok) => (loaded = ok))
   }, [store, show, reload])
   useEffect(() => {
-    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile, ideas })
-  }, [store, items, custom, outfits, settings, plans, wears, profile, ideas])
+    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile, ideas, posts })
+  }, [store, items, custom, outfits, settings, plans, wears, profile, ideas, posts])
 
   // Photo links last a day, and another device may have changed things.
   useEffect(() => {
@@ -76,6 +79,7 @@ export function useWardrobe(store: Store) {
     wears,
     profile,
     ideas,
+    posts,
     problem,
     reload,
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
@@ -114,6 +118,14 @@ export function useWardrobe(store: Store) {
     async removeIdea(idea: Idea) {
       await store.removeIdea(idea)
       setIdeas((all) => all.filter((i) => i.id !== idea.id))
+    },
+    async addPost(post: Omit<Post, 'photo'>, picture: Blob) {
+      const saved = await store.addPost(post, picture)
+      setPosts((all) => [saved, ...all])
+    },
+    async removePost(post: Post) {
+      await store.removePost(post)
+      setPosts((all) => all.filter((p) => p.id !== post.id))
     },
     async setFavorite(id: string, favorite: boolean) {
       await store.setFavorite(id, favorite)

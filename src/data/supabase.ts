@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Outfit } from '../outfit'
+import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -29,8 +30,11 @@ export function storedUser(): { id: string; email?: string } | null {
 }
 
 const BUCKET = 'clothes'
+/** Holds the copies that others can see. */
+const SHARED = 'shared'
 const LINK_SECONDS = 60 * 60 * 24
 const COLUMNS = 'id, name, kind, owned, details, photo, source, to_buy, favorite, bought'
+const POST = 'id, name, caption, photo, pieces, created_at'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {
@@ -47,7 +51,7 @@ export class SupabaseStore implements Store {
   remember = (all: Contents) => this.shelf.keepContents(all)
 
   async load() {
-    const [items, types, outfits, profile, plans, worn, ideas] = await Promise.all([
+    const [items, types, outfits, profile, plans, worn, ideas, card, posts] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
       this.db.from('outfits').select('id, name, future, favorite, layout, outfit_items (item_id, position)').order('created_at', { ascending: false }),
@@ -55,6 +59,9 @@ export class SupabaseStore implements Store {
       this.db.from('plans').select('day, outfit_id').order('day', { ascending: false }),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
       this.db.from('ideas').select('id, name, note, photo').order('created_at', { ascending: false }),
+      // Others can be seen in these two, so they ask for one person.
+      this.db.from('people').select('username, shared:photo, open:is_public').eq('user_id', this.userId).maybeSingle(),
+      this.db.from('posts').select(POST).eq('user_id', this.userId).order('created_at', { ascending: false }),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
@@ -63,16 +70,19 @@ export class SupabaseStore implements Store {
     if (plans.error) throw plans.error
     if (worn.error) throw worn.error
     if (ideas.error) throw ideas.error
+    if (card.error) throw card.error
+    if (posts.error) throw posts.error
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
-    const [shown, me, looks] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([person as Profile]), this.withLinks(ideas.data as Idea[])])
-    void this.shelf.tidy([...shown, me[0]!, ...looks].flatMap((x) => x.photo ?? []))
+    const [shown, me, looks, posted] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withLinks(posts.data as Post[], SHARED)])
+    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted].flatMap((x) => x.photo ?? []))
     return {
       items: shown,
       profile: me[0]!,
       wears,
       ideas: looks,
+      posts: posted,
       types: types.data as ClothingType[],
       settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
       plans: Object.fromEntries(plans.data.map((p) => [p.day as string, p.outfit_id as string])),
@@ -83,13 +93,13 @@ export class SupabaseStore implements Store {
     }
   }
 
-  private async withLinks<T extends { photo?: string | null; photoUrl?: string }>(items: T[]): Promise<T[]> {
+  private async withLinks<T extends { photo?: string | null; photoUrl?: string }>(items: T[], bucket = BUCKET): Promise<T[]> {
     const paths = items.flatMap((i) => i.photo ?? [])
     if (!paths.length) return items
     const links = new Map(await Promise.all(paths.map(async (p) => [p, await this.shelf.link(p)] as const)))
     const missing = paths.filter((p) => !links.get(p))
     if (missing.length) {
-      const { data, error } = await this.db.storage.from(BUCKET).createSignedUrls(missing, LINK_SECONDS)
+      const { data, error } = await this.db.storage.from(bucket).createSignedUrls(missing, LINK_SECONDS)
       if (error) throw error
       const found = new Map(data.flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [])))
       found.forEach((link, path) => links.set(path, link))
@@ -98,17 +108,17 @@ export class SupabaseStore implements Store {
     return items.map((i) => ({ ...i, photoUrl: (i.photo && links.get(i.photo)) || undefined }))
   }
 
-  private async upload(photo: Blob): Promise<string> {
+  private async upload(photo: Blob, bucket = BUCKET): Promise<string> {
     const path = `${this.userId}/${crypto.randomUUID()}.${EXTENSION[photo.type] ?? 'jpg'}`
-    const { error } = await this.db.storage.from(BUCKET).upload(path, photo, { contentType: photo.type, cacheControl: '31536000' })
+    const { error } = await this.db.storage.from(bucket).upload(path, photo, { contentType: photo.type, cacheControl: '31536000' })
     if (error) throw error
     return path
   }
 
   /** Leftover files are harmless, so a failure here is ignored. */
-  private async discard(paths: (string | null | undefined)[]) {
+  private async discard(paths: (string | null | undefined)[], bucket = BUCKET) {
     const gone = paths.filter((p) => !!p) as string[]
-    if (gone.length) await this.db.storage.from(BUCKET).remove(gone)
+    if (gone.length) await this.db.storage.from(bucket).remove(gone)
   }
 
   async openPhoto(path: string) {
@@ -164,20 +174,43 @@ export class SupabaseStore implements Store {
   }
 
   async saveProfile({ photoUrl: _url, ...profile }: Profile, photo: PhotoChange) {
-    const old = profile.photo
     const row = { ...profile }
-    if (photo) {
-      row.photo = await this.upload(photo)
-      await this.shelf.keepPhoto(row.photo, photo)
+    try {
+      if (photo) {
+        row.photo = await this.upload(photo)
+        await this.shelf.keepPhoto(row.photo, photo)
+      } else if (photo === null) row.photo = null
+      // Others get a copy, because the bucket with the original stays closed to them.
+      if (photo === null) row.shared = null
+      else if (row.username && row.photo && (photo || !row.shared)) row.shared = await this.upload(photo ?? (await this.openPhoto(row.photo)), SHARED)
+      const { error } = await this.db.rpc('save_profile', { new_name: row.name, new_about: row.about, new_photo: row.photo ?? null, new_username: row.username ?? null, new_shared: row.shared ?? null, new_public: !!row.open })
+      if (error) throw error.code === '23505' ? new Error('This username is taken. Try another one.') : error
+    } catch (e) {
+      if (row.photo !== profile.photo) await this.discard([row.photo])
+      if (row.shared !== profile.shared) await this.discard([row.shared], SHARED)
+      throw e
     }
-    else if (photo === null) row.photo = null
-    const { error } = await this.db.from('profiles').upsert({ ...row, user_id: this.userId })
+    if (row.photo !== profile.photo) await this.discard([profile.photo])
+    if (row.shared !== profile.shared) await this.discard([profile.shared], SHARED)
+    return (await this.withLinks([row as Profile]))[0]!
+  }
+
+  async addPost(post: Omit<Post, 'photo'>, picture: Blob) {
+    const photo = await this.upload(picture, SHARED)
+    await this.shelf.keepPhoto(photo, picture)
+    const { photoUrl: _url, created_at: _now, ...row } = post
+    const { data, error } = await this.db.from('posts').insert({ ...row, photo }).select(POST).single()
     if (error) {
-      if (photo) await this.discard([row.photo])
+      await this.discard([photo], SHARED)
       throw error
     }
-    if (old !== row.photo) await this.discard([old])
-    return (await this.withLinks([row as Profile]))[0]!
+    return (await this.withLinks([data as Post], SHARED))[0]!
+  }
+
+  async removePost(post: Post) {
+    const { error } = await this.db.from('posts').delete().eq('id', post.id)
+    if (error) throw error
+    await this.discard([post.photo], SHARED)
   }
 
   async saveIdea({ photoUrl: _url, ...idea }: Idea, photo?: Blob) {

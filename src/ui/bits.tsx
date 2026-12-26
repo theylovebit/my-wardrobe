@@ -23,6 +23,8 @@ const ICONS = {
   right: 'M20 4V9H15M19.4 9A8 8 0 1 0 20 13.5',
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
   pencil: 'M4 20L5 15.5 16.5 4 20 7.5 8.5 19ZM13.5 7L17 10.5',
+  lock: 'M6 11H18V20.5H6ZM8.5 11V8A3.5 3.5 0 0 1 15.5 8V11',
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12H20.5M12 3.5Q7.5 8 7.5 12T12 20.5Q16.5 16 16.5 12T12 3.5',
   close: 'M6 6L18 18M18 6L6 18',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */

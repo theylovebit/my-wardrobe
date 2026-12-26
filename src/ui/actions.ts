@@ -9,6 +9,8 @@ const favorite = (on: boolean | undefined, run: () => unknown): Action => ({ nam
 export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) => void, done?: () => void): Action[] => [
   { name: 'Arrange', run: () => onEdit({ ...o, arranging: true }) },
   { name: 'Edit', run: () => onEdit(o) },
+  // Future pieces are only for the person themselves.
+  ...(o.future || !o.pieces.length ? [] : [{ name: 'Post', run: () => onEdit({ ...o, posting: true }) }]),
   {
     name: 'Copy',
     run: async () => {

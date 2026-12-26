@@ -13,6 +13,8 @@ export interface Outfit {
   layout?: Arranged[] | null
   /** Only while building: whether the pieces are being arranged. */
   arranging?: boolean
+  /** Only on the way to a post: whether the person wants to post this fit. */
+  posting?: boolean
   /** Only while building: the idea that this follows, by its id. */
   idea?: string
 }

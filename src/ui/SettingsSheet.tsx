@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { PhotoChange, Profile } from '../data/store'
 import { CUTS, REGIONS, type Settings } from '../sizes'
 import { THEMES } from '../theme'
 import { Chip, Icon, messageOf, Sheet } from './bits'
@@ -7,13 +8,15 @@ import { NewPassword } from './NewPassword'
 interface Props {
   settings: Settings
   onSave: (s: Settings) => Promise<void>
+  profile: Profile
+  onSaveProfile: (p: Profile, photo: PhotoChange) => Promise<void>
   look: string
   onSwitchLook: () => void
   account?: { email?: string; signOut: () => void }
   onClose: () => void
 }
 
-export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, onClose }: Props) {
+export function SettingsSheet({ settings, onSave, profile, onSaveProfile, look, onSwitchLook, account, onClose }: Props) {
   const [problem, setProblem] = useState('')
   const [password, setPassword] = useState<'closed' | 'open' | 'saved'>('closed')
   const save = (s: Settings) => {
@@ -22,6 +25,24 @@ export function SettingsSheet({ settings, onSave, look, onSwitchLook, account, o
   }
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <section>
+        <h3>Who can see your profile</h3>
+        {profile.username ? (
+          <>
+            <div className="wrap">
+              {[false, true].map((open) => (
+                <Chip key={String(open)} on={!!profile.open === open} onClick={() => {
+                  setProblem('')
+                  if (!!profile.open !== open) onSaveProfile({ ...profile, open }, undefined).catch((e) => setProblem(messageOf(e)))
+                }}>{open ? 'Public' : 'Private'}</Chip>
+              ))}
+            </div>
+            <p className="soft small">{profile.open ? 'Everyone signed in to the app can see your posts and your description.' : 'Only followers you accept can see your posts and your description. Everyone signed in can find your name and picture.'} Your wardrobe, measurements and lists are never shown.</p>
+          </>
+        ) : (
+          <p className="soft small">Only you. To post fits and be found by friends, choose a username with the pencil on your profile.</p>
+        )}
+      </section>
       <section>
         <h3>Look</h3>
         <div className="wrap">

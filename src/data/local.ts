@@ -1,5 +1,6 @@
 import { type Plans, withoutOutfit } from '../calendar'
 import type { Outfit } from '../outfit'
+import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -43,10 +44,10 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
-  private async withPicture<T extends Profile | Idea>(x: T): Promise<T> {
+  private async withPicture<T extends Profile | Idea | Post>(x: T): Promise<T> {
     const blob: Blob | undefined = x.photo ? await done((await this.table('photos')).get(x.photo)) : undefined
     return { ...x, photoUrl: blob && URL.createObjectURL(blob) }
   }
@@ -81,6 +82,21 @@ export class LocalStore implements Store {
   async removeIdea(idea: Idea) {
     this.ideas = this.ideas.filter((i) => i.id !== idea.id)
     await this.discard([idea.photo])
+  }
+
+  private get posts(): Post[] {
+    return JSON.parse(localStorage.getItem('posts') ?? '[]')
+  }
+
+  async addPost(post: Omit<Post, 'photo'>, picture: Blob) {
+    const row: Post = { ...post, photo: await this.keep(picture) }
+    localStorage.setItem('posts', JSON.stringify([row, ...this.posts]))
+    return this.withPicture(row)
+  }
+
+  async removePost(post: Post) {
+    localStorage.setItem('posts', JSON.stringify(this.posts.filter((p) => p.id !== post.id)))
+    await this.discard([post.photo])
   }
 
   private get plans(): Plans {

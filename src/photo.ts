@@ -103,6 +103,17 @@ async function toCanvas(file: Blob) {
   return canvas
 }
 
+/** Saves a see-through picture. Safari gets a smaller PNG. */
+export async function savePicture(full: HTMLCanvasElement): Promise<Blob> {
+  const webp = await toBlob(full, 'image/webp', 0.86)
+  if (webp.type === 'image/webp') return webp
+  const k = Math.min(1, (MAX_PNG * 1.5) / Math.max(full.width, full.height))
+  const { canvas, ctx } = canvasOf(full.width * k, full.height * k)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(full, 0, 0, canvas.width, canvas.height)
+  return toBlob(canvas, 'image/png')
+}
+
 /** Cuts away the empty space around the clothes, and makes the picture small enough to store. */
 export async function trim(full: HTMLCanvasElement): Promise<Cut> {
   const { width, height } = full

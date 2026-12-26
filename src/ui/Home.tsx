@@ -11,17 +11,18 @@ import { Future, type FutureTab } from './Future'
 import { Ideas } from './Ideas'
 import { Outfits, type OutfitsTab } from './Outfits'
 import { Avatar, Profile } from './Profile'
+import { PostPage } from './Posts'
 import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit'
-const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post'
+const viewNow = (): View => (['wardrobe', 'outfits', 'ideas', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -31,8 +32,7 @@ function useLook() {
 
 const blank = (future: boolean, pieces: string[] = []): Outfit => ({ id: crypto.randomUUID(), name: '', future, pieces })
 
-function useDraft(future: boolean) {
-  const key = future ? 'future-draft' : 'draft'
+function useDraft(key: string, future = false) {
   const [draft, setDraft] = useState<Outfit>(() => JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? blank(future))
   useEffect(() => sessionStorage.setItem(key, JSON.stringify(draft)), [key, draft])
   return [draft, setDraft] as const
@@ -65,8 +65,9 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   const [piece, setPiece] = useState<string>()
   const [futureTab, setFutureTab] = useState<FutureTab>('pieces')
   // Kept here so that the phone's back button or a refresh does not lose an unfinished outfit.
-  const [draft, setDraft] = useDraft(false)
-  const [futureDraft, setFutureDraft] = useDraft(true)
+  const [draft, setDraft] = useDraft('draft')
+  const [futureDraft, setFutureDraft] = useDraft('future-draft', true)
+  const [posting, setPosting] = useDraft('post-draft')
   const online = useOnline(data.reload)
   // The theme belongs to the person, so it is the same on the phone and the computer.
   const theme = data.items && (data.settings.theme ?? 'berry')
@@ -88,6 +89,10 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
   }, [])
 
   const build = (outfit: Outfit) => {
+    if (outfit.posting) {
+      setPosting(outfit)
+      return go('post')
+    }
     if (outfit.future) setFutureDraft(outfit)
     else setDraft(outfit)
     go(outfit.future ? 'future-fit' : 'fit')
@@ -112,6 +117,19 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
       />
     )
   }
+
+  if (view === 'post' && data.items && posting.pieces.length)
+    return (
+      <PostPage
+        data={data}
+        fit={posting}
+        onChange={setPosting}
+        onDone={(posted) => {
+          setPosting(blank(false))
+          go(posted ? 'profile' : 'outfits')
+        }}
+      />
+    )
 
   const tab = (v: View, icon: 'hanger' | 'shirt' | 'star' | 'bag', name: string, short = name) => (
     <button aria-label={name} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
@@ -182,7 +200,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
               go('outfits')
             }}
           />
-        ) : view === 'outfits' ? (
+        ) : view === 'outfits' || view === 'post' ? (
           <Outfits data={data} tab={outfitsTab} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />

@@ -1,6 +1,7 @@
 import type { Plans } from '../calendar'
 import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
+import type { Post } from '../post'
 import type { Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -20,6 +21,12 @@ export interface Profile {
   photo?: string | null
   /** A link to the picture, made when loading. */
   photoUrl?: string
+  /** What friends find the person by. Without one, nobody else can see that they are here. */
+  username?: string
+  /** The copy of the picture that others see. */
+  shared?: string | null
+  /** Whether everyone who is signed in can see the posts, and not only followers. */
+  open?: boolean
 }
 export const NO_PROFILE: Profile = { name: '', about: '' }
 
@@ -42,6 +49,8 @@ export interface Contents {
   wears: Wears
   profile: Profile
   ideas: Idea[]
+  /** The person's own posts, newest first. */
+  posts: Post[]
 }
 
 export interface Store {
@@ -67,5 +76,8 @@ export interface Store {
   /** Without a photo, the idea keeps the one it has. */
   saveIdea(idea: Idea, photo?: Blob): Promise<Idea>
   removeIdea(idea: Idea): Promise<void>
+  /** Shows a fit to others, with a picture made for them. */
+  addPost(post: Omit<Post, 'photo'>, picture: Blob): Promise<Post>
+  removePost(post: Post): Promise<void>
   saveSettings(settings: Settings): Promise<void>
 }
