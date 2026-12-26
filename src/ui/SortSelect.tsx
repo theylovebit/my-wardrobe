@@ -1,9 +1,4 @@
 import { type Sort, SORTS } from '../sort'
+import { Choice } from './Menu'
 
-export function SortSelect({ value, onChange }: { value: Sort; onChange: (s: Sort) => void }) {
-  return (
-    <select className="sort" aria-label="Sort by" value={value} onChange={(e) => onChange(e.target.value as Sort)}>
-      {SORTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-    </select>
-  )
-}
+export const SortSelect = ({ value, onChange }: { value: Sort; onChange: (s: Sort) => void }) => <Choice label="Sort by" value={value} options={SORTS} onChange={onChange} />

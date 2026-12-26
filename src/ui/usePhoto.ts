@@ -23,7 +23,7 @@ interface Step extends Cut {
   /** Set if this step turned the picture, together with the step that it started from. */
   turned?: { degrees: number; from: Step }
 }
-interface State {
+export interface PhotoState {
   /** The photo as taken. */
   original?: Blob
   /** Every step can be undone. */
@@ -34,35 +34,61 @@ interface State {
   status: string
   problem: string
 }
-const EMPTY: State = { steps: [], useCut: true, degrees: 0, status: '', problem: '' }
+export const NO_PHOTO: PhotoState = { steps: [], useCut: true, degrees: 0, status: '', problem: '' }
+
+/** What the form shows of a photo. */
+export function shownPhoto({ original, steps, useCut }: PhotoState): Blob | undefined {
+  const step = steps.at(-1)
+  // Without the original, a saved picture is all there is.
+  return useCut && step ? step.picture : original ? (step?.base ?? original) : undefined
+}
+
+/** What to save, or undefined if there is no new picture. */
+export function photoToSave(s: PhotoState): NewPhoto | undefined {
+  const last = s.useCut ? s.steps.at(-1) : undefined
+  if (!last) return s.original && { picture: s.steps.at(-1)?.base ?? s.original }
+  return { picture: last.picture, source: s.original ? { photo: last.path ?? last.base, box: last.box } : undefined }
+}
+
+/** A photo that is kept outside of the form, so that it outlives it. */
+export interface HeldPhoto {
+  state: PhotoState
+  change: (part: Partial<PhotoState>) => void
+  pick: (file: File) => void
+}
 
 /** The photo in the form: picking one, cutting it out, and touching it up. All of it runs beside the form, which stays usable. */
-export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
-  const [state, setState] = useState(EMPTY)
+export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>, held?: HeldPhoto) {
+  const [own, setOwn] = useState(NO_PHOTO)
+  const state = held?.state ?? own
   // Saving can start before the last change is drawn, so the newest state is also kept here.
   const now = useRef(state)
-  const change = (part: Partial<State>) => setState((now.current = { ...now.current, ...part }))
+  if (held) now.current = held.state
+  const change = (part: Partial<PhotoState>) => {
+    now.current = { ...now.current, ...part }
+    if (held) held.change(part)
+    else setOwn(now.current)
+  }
   const latest = useRef(0)
   const work = useRef<Promise<unknown>>(Promise.resolve())
   /** Whether the first step is the saved picture itself. */
   const fromSaved = useRef(false)
   const turning = useRef(false)
   /** How everything was before touching up, and the picture that started with. */
-  const before = useRef<{ state: State; first?: Step }>(undefined)
+  const before = useRef<{ state: PhotoState; first?: Step }>(undefined)
 
   const { original, steps, useCut, status, problem } = state
   const step = steps.at(-1)
-  // Without the original, a saved picture is all there is.
   const hasOriginal = !!original
-  const url = useBlobUrl(useCut && step ? step.picture : hasOriginal ? (step?.base ?? original) : undefined)
+  const url = useBlobUrl(shownPhoto(state))
   const isSaved = !original && !step && !!saved.photoUrl
   const add = (next: Step) => change({ problem: '', steps: [...now.current.steps, next], degrees: next.turned?.degrees ?? 0 })
 
   async function prepare(file: File) {
     const turn = ++latest.current
-    const mine = (part: Partial<State>) => turn === latest.current && change(part)
+    const mine = (part: Partial<PhotoState>) => turn === latest.current && change(part)
     fromSaved.current = false
-    change({ ...EMPTY, original: undefined, status: 'Getting the photo ready…' })
+    change({ ...NO_PHOTO, original: undefined, status: 'Getting the photo ready…' })
     try {
       const small = await shrink(file)
       mine({ original: small, status: 'Cutting out the background. You can fill in the rest meanwhile.' })
@@ -115,7 +141,7 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
     /** Whether lost parts can come back from the photo as it was taken. */
     keptOriginal: isSaved ? !!saved.source : hasOriginal,
     canUndo: steps.length > 1,
-    pick: (file: File) => void (work.current = prepare(file)),
+    pick: (file: File) => void (held ? held.pick(file) : (work.current = prepare(file))),
     undo() {
       const rest = now.current.steps.slice(0, -1)
       change({ steps: rest, degrees: rest.at(-1)?.turned?.degrees ?? 0 })
@@ -190,10 +216,7 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
     async ready(): Promise<NewPhoto | undefined> {
       await work.current
       const s = now.current
-      const last = s.useCut ? s.steps.at(-1) : undefined
-      if (!last) return s.original && { picture: s.steps.at(-1)?.base ?? s.original }
-      if (fromSaved.current && s.steps.length === 1) return undefined
-      return { picture: last.picture, source: s.original ? { photo: last.path ?? last.base, box: last.box } : undefined }
+      return fromSaved.current && s.useCut && s.steps.length === 1 ? undefined : photoToSave(s)
     },
   }
 }

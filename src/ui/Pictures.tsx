@@ -130,10 +130,12 @@ interface FieldProps {
   onPick: (file: File) => void
   /** Takes several pictures at once, if the form can hand them on. */
   onSeveral?: (files: File[]) => void
+  /** On a page, where dropped pictures are for the page. */
+  inPage?: boolean
 }
 
 /** Takes a photo from the camera, the files, the clipboard or a drag. */
-export function PhotoField({ text, dropText, onPick, onSeveral }: FieldProps) {
+export function PhotoField({ text, dropText, onPick, onSeveral, inPage }: FieldProps) {
   const form = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState('')
   function take(files: File[]) {
@@ -141,7 +143,7 @@ export function PhotoField({ text, dropText, onPick, onSeveral }: FieldProps) {
     if (files.length > 1 && onSeveral) onSeveral(files)
     else if (files[0]) onPick(files[0])
   }
-  useTaker({ text: dropText, take, form })
+  useTaker(inPage ? undefined : { text: dropText, take, form })
   return (
     <div className="photofield" ref={form}>
       <div className="btns">
@@ -159,7 +161,7 @@ export function PhotoField({ text, dropText, onPick, onSeveral }: FieldProps) {
         </label>
         {canPaste() && <button type="button" className="quiet" onClick={() => void pastedPictures().then(take, (e) => setProblem(messageOf(e)))}>Paste</button>}
       </div>
-      <p className="soft small mouse">You can also drag a picture in, or press Ctrl+V.</p>
+      {!inPage && <p className="soft small mouse">You can also drag a picture in, or press Ctrl+V.</p>}
       {problem && <p className="problem" role="alert">{problem}</p>}
     </div>
   )

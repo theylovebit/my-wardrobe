@@ -48,6 +48,17 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('Your wardrobe is empty')).toBeVisible()
 })
 
+/** A sheet that just closed still takes back its step in the history, which would cancel a reload. */
+async function reload(page: Page) {
+  await page.waitForFunction(() => !history.state?.sheet || document.querySelector('dialog[open]'))
+  await page.reload()
+}
+
+async function sortBy(page: Page, name: string) {
+  await page.getByRole('button', { name: /^Sort by/ }).click()
+  await page.getByRole('group', { name: 'Options' }).getByRole('button', { name, exact: true }).click()
+}
+
 test('add, filter, edit and remove clothes', async ({ page }) => {
   await add(page, 'Swoosh tee', 'T-shirt', { Brand: 'Nike', Material: 'Cotton' })
   await add(page, 'Plain tee', 'T-shirt', { Brand: 'Uniqlo', Material: 'cotton' })
@@ -65,7 +76,7 @@ test('add, filter, edit and remove clothes', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill('Blue tee')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.reload()
+  await reload(page)
   await expect(card(page, 'Blue tee')).toBeVisible()
 
   await menu(card(page, 'Winter hat'), 'Delete')
@@ -87,7 +98,7 @@ test('add your own type and your own detail', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // The step that the sheet had in the browser history is undone first.
   await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBeFalsy()
-  await page.reload()
+  await reload(page)
   await add(page, 'Second one', 'Cardigan', { Season: 'Autumn' })
   await expect(page.locator('.card')).toHaveCount(2)
 })
@@ -100,7 +111,7 @@ test('a photo is trimmed and kept', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Cut out' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.reload()
+  await reload(page)
   const img = page.locator('.card img')
   await expect(img).toBeVisible()
   expect(await img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([100, 60])
@@ -121,7 +132,7 @@ test('light mode is remembered and nothing scrolls sideways', async ({ page }) =
   await page.getByRole('button', { name: 'Profile' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Light', exact: true }).click()
-  await page.reload()
+  await reload(page)
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })
@@ -163,7 +174,7 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await button('Save fit').click()
   await expect(card(page, 'Weekend')).toBeVisible()
 
-  await page.reload()
+  await reload(page)
   await menu(card(page, 'Weekend'), 'Copy')
   await expect(page.locator('.card')).toHaveCount(2)
   await card(page, 'Weekend copy').click()
@@ -266,7 +277,7 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   // The last one leaves the list and keeps its picture.
   await tick('Black boots').click()
   await expect(tick('Black boots')).toBeChecked()
-  await page.reload()
+  await reload(page)
   await row('Black boots').getByRole('button', { name: 'Move to wardrobe' }).click()
   await save('Add to wardrobe')
   await expect(row('Black boots')).toHaveCount(0)
@@ -354,7 +365,7 @@ test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
   await settings()
   await page.getByRole('button', { name: 'US', exact: true }).click()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.reload()
+  await reload(page)
   await page.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await card(page, 'Boots').click()
   await page.getByRole('button', { name: 'Edit' }).click()
@@ -425,7 +436,7 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
   await expect.poll(() => alpha(big)).toEqual([0, 255])
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.reload()
+  await reload(page)
   await expect.poll(() => alpha(page.locator('.card img'))).toEqual([0, 255])
 
   // A photo that was saved before can be cleaned up as well.
@@ -503,7 +514,7 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
   await button('Add to wardrobe').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.reload()
+  await reload(page)
   await nav('Future pieces').click()
     await page.getByRole('button', { name: /^Future fits/ }).click()
   await expect(card(page, 'Concert')).toContainText('You own everything')
@@ -570,7 +581,7 @@ test('measurements are saved and used by the size guide', async ({ page }) => {
   await button('Settings').click()
   await page.getByRole('dialog').getByRole('button', { name: 'US', exact: true }).click()
   await button('Close').click()
-  await page.reload()
+  await reload(page)
   await button('Measurements').click()
   await expect(page.locator('.body')).toContainText('Chest98.5 cm')
   await button('Edit measurements').click()
@@ -632,7 +643,7 @@ test('plan fits for days, change them, and see them in the calendar', async ({ p
   await expect(dialog).toContainText('Planned for: Saturday 2 January 2027')
   await button('Close').click()
 
-  await page.reload()
+  await reload(page)
   await button('Calendar').click()
   await expect(button('Today: Gym')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -683,7 +694,7 @@ test('a profile keeps a picture and a description, and collects favorites', asyn
   await button('Save').click()
   await expect(dialog).toHaveCount(0)
 
-  await page.reload()
+  await reload(page)
   await expect(page.getByRole('heading', { name: 'Sam' })).toBeVisible()
   await expect(page.getByText('Old football shirts')).toBeVisible()
   expect(await page.locator('.person .avatar img').evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([200, 200])
@@ -722,14 +733,14 @@ test('back closes one sheet at a time, and an unfinished fit survives a refresh'
   await button('Close').click()
   await expect(dialog).toHaveCount(0)
   // Closing with the button leaves nothing behind for the back button.
-  await page.waitForFunction(() => !history.state?.sheet)
+  await page.waitForFunction(() => !history.state?.sheet || document.querySelector('dialog[open]'))
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Outfits' })).toBeVisible()
 
   await button('New fit').click()
   await button('Top').click()
   await page.locator('.pick', { hasText: 'White tee' }).click()
-  await page.reload()
+  await reload(page)
   await expect(page.getByLabel('Outfit: White tee')).toBeVisible()
   await button('Close').click()
   await button('Leave').click()
@@ -776,7 +787,7 @@ test('a lost part is brought back with the brush, also after saving', async ({ p
   await button('Add to wardrobe').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.reload()
+  await reload(page)
   await page.locator('.card').click()
   await button('Edit').click()
   await expect.poll(shape).toBeLessThan(1.4)
@@ -864,23 +875,57 @@ test('several photos are added at once, and wait while you look around', async (
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByLabel('Add several photos at once').click()])
   await chooser.setFiles([{ name: '1.png', ...picture }, { name: '2.png', ...picture }, { name: '3.png', ...picture }, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('no') }])
   await expect(page.getByRole('heading', { name: 'New photos' })).toBeVisible()
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true })
+  const photos = page.getByRole('list', { name: 'Your photos' })
+  await button('Photo 4, could not be opened').click()
   await expect(page.getByText('This picture could not be opened.')).toBeVisible()
-  await page.getByRole('listitem', { name: 'Photo 4' }).getByRole('button', { name: 'Remove this photo' }).click()
+  await button('Remove this photo').click()
+  await button('Really remove it?').click()
 
-  await page.getByLabel('Set all of them to').selectOption({ label: 'T-shirt' })
-  await page.getByRole('listitem', { name: 'Photo 2' }).getByLabel('What is it?').selectOption({ label: 'Pants' })
-  await page.getByRole('listitem', { name: 'Photo 2' }).getByLabel('Name').fill('Red pants')
-  await page.getByRole('listitem', { name: 'Photo 3' }).getByLabel('What is it?').selectOption('')
-  await page.getByRole('button', { name: 'Add 2 pieces' }).click()
-  await expect(page.getByRole('listitem')).toHaveCount(1)
+  // Each photo has the whole form, and what was filled in stays while moving between them.
+  await button(/^Photo 1/).click()
+  await choose(page, 'T-shirt')
+  await page.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'M', exact: true }).click()
+  await button('Are other photos “T-shirt” too?').click()
+  await button('Photo 3 is “T-shirt” too').click()
+  await button('Next photo').click()
+  await expect(button(/^Photo 2/)).toHaveAttribute('aria-current', 'true')
+  await button('Bottoms').click()
+  await button('+ New type').click()
+  await page.getByLabel('Name of the new type').fill('Culottes')
+  await button('Add this type').click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Red culottes')
+  await button('Touch up').click()
+  await button('Rotate').click()
+  await button('Turn right').click()
+  await button('Save photo').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const shape = () => page.locator('.big img').evaluate((i: HTMLImageElement) => i.naturalWidth < i.naturalHeight)
+  await expect.poll(shape).toBe(true)
+  await button('Photo 3, T-shirt').click()
+  await button('Head').click()
+  await expect(button('Photo 3, not filled in yet')).toBeVisible()
+
+  // Also while looking at other pages.
+  await page.getByRole('button', { name: 'Wardrobe', exact: true }).click()
+  await expect(page.getByText('3 new photos are waiting.')).toBeVisible()
+  await button('Continue').click()
+  await button('Photo 2, Red culottes').click()
+  await expect.poll(shape).toBe(true)
+  await button('Add 2 pieces').click()
+  await expect(photos.getByRole('button', { name: /^Photo/ })).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await expect(page.getByText('One new photo is waiting.')).toBeVisible()
   await expect(page.locator('.card img')).toHaveCount(2)
-  await expect(card(page, 'Red pants')).toBeVisible()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByLabel('What is it?').selectOption({ label: 'Beanie' })
-  await page.getByRole('button', { name: 'Add 1 piece' }).click()
+  await expect(card(page, 'Red culottes')).toContainText('Culottes')
+  await card(page, 'T-shirt').click()
+  await expect(page.getByRole('dialog').getByText('M', { exact: true })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button('Continue').click()
+  await choose(page, 'Beanie')
+  await button('Add 1 piece').click()
   await expect(card(page, 'Beanie')).toBeVisible()
   await expect(page.getByText('waiting.')).toHaveCount(0)
 })
@@ -905,7 +950,7 @@ test('worn fits count for their pieces, and show what is never worn', async ({ p
   await button('Close').click()
 
   // It shows in the calendar, where it can be taken back.
-  await page.reload()
+  await reload(page)
   await button('Calendar').click()
   await expect(button('Today: Easy day, worn')).toBeVisible()
   await button('✓ Worn').click()
@@ -914,7 +959,7 @@ test('worn fits count for their pieces, and show what is never worn', async ({ p
   await expect(button('Today: Easy day, worn')).toBeVisible()
 
   await button('Wardrobe').click()
-  await page.getByLabel('Sort by').selectOption({ label: 'Worn least' })
+  await sortBy(page, 'Worn least')
   await expect(page.locator('.card').first()).toContainText('Black boots')
   await expect(page.locator('.card').first()).toContainText('Not worn yet')
   await card(page, 'White tee').click()
@@ -927,7 +972,7 @@ test('worn fits count for their pieces, and show what is never worn', async ({ p
   await button('Clear the day').click()
   await expect(page.locator('.day[aria-current]')).toBeVisible()
   await button('Wardrobe').click()
-  await page.getByLabel('Sort by').selectOption({ label: 'Worn most' })
+  await sortBy(page, 'Worn most')
   await expect(card(page, 'White tee')).toContainText('Not worn yet')
 })
 
@@ -963,7 +1008,7 @@ test('shuffle makes a fit around what was picked, and fits can be searched and s
   await button('I’m wearing this today').click()
   await button('Close').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByLabel('Sort by').selectOption({ label: 'Worn most' })
+  await sortBy(page, 'Worn most')
   await expect(page.locator('.card').first()).toContainText('Zoo trip')
   await expect(page.locator('.card').first()).toContainText('Worn once')
   await page.getByLabel('Search your fits').fill('all')
@@ -984,7 +1029,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await button('Save idea').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.reload()
+  await reload(page)
   await button('Ideas').click()
   await card(page, 'Rainy day').click()
   const sheet = page.getByRole('dialog')
@@ -1026,7 +1071,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await button('Put behind my fit').click()
   await expect(page.locator('.behind')).toBeVisible()
   await button('Bring photo to front').click()
-  await page.reload()
+  await reload(page)
   await expect(photo).toBeVisible()
   await still()
   expect((await box()).x).toBeCloseTo(kept.x, 0)
@@ -1079,7 +1124,7 @@ test('every color theme is readable in dark and light, and the choice is remembe
       expect(worst.ratio, `${theme} ${look}: ${worst.pair}`).toBeGreaterThan(4.5)
     }
   await page.getByRole('button', { name: 'Ocean', exact: true }).click()
-  await page.reload()
+  await reload(page)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean')
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
 })
@@ -1140,7 +1185,7 @@ test('names are suggested from the photo and the details, and only used when tap
 test('the first page shows what to wear today, an idea and the newest pieces', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('')
-  await page.reload()
+  await reload(page)
   await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible()
   await button('Add your first piece').click()
   await add(page, 'White tee', 'T-shirt')
@@ -1230,7 +1275,7 @@ test('arrange a fit with mouse, fingers and buttons, keep it, and go back to the
 
   // It survives a refresh, and shows the same everywhere.
   const kept = await styleOf()
-  await page.reload()
+  await reload(page)
   await expect(board).toHaveAttribute('aria-busy', 'false')
   expect((await styleOf()).turn).toBe(kept.turn)
   await button('Name and save').click()
@@ -1258,7 +1303,7 @@ test('pieces can be favorites, from the three dots or the heart, and are found t
   await menu(card(page, 'Blue jeans'), 'Add to favorites')
   await chip.click()
   await expect(page.locator('.card')).toHaveText([/Blue jeans/])
-  await page.reload()
+  await reload(page)
   await chip.click()
   await card(page, 'Blue jeans').click()
   await page.getByRole('button', { name: 'Favorite', exact: true }).click()
@@ -1299,7 +1344,7 @@ test('post an arranged fit, see the profile as others do, and make it public', a
   await button('Post').click()
 
   await expect(page.getByText('@sam_fits')).toBeVisible()
-  await page.reload()
+  await reload(page)
   await card(page, 'Sunday').getByRole('button').first().click()
   await expect(dialog.getByText('Match day')).toBeVisible()
   // The picture is really drawn, and tells nothing but type, color and brand.
@@ -1355,7 +1400,7 @@ test('follow friends, answer a request, like, save and block', async ({ page }) 
   await page.goto('/')
   await page.evaluate((w) => localStorage.setItem('friends', JSON.stringify(w)), { people: [friend('alex', true, '2026-12-20'), friend('robin', false, '2026-12-21'), friend('kim', true, '2026-12-22')], followers: { kim: false } })
   await page.goto('/#friends')
-  await page.reload()
+  await reload(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog').last()
   const human = (name: string) => page.locator('.human', { hasText: name })
@@ -1493,9 +1538,9 @@ test('touch up says when the photo cannot be shown, and tries again', async ({ p
 
 test('an open app offers to reload when a new version is there', async ({ page }) => {
   await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.reload()
+  await reload(page)
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
-  await page.reload()
+  await reload(page)
   await expect(page.getByRole('button', { name: 'Add piece' })).toBeVisible()
   await expect(page.getByText('A new version of the app is ready.')).toHaveCount(0)
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
@@ -1510,7 +1555,7 @@ test('every page says which version it is', async ({ page }) => {
   await expect(line).toContainText('Latest version')
   // A newer one is out.
   await page.route('**/version.json*', (r) => r.fulfill({ json: { number: 1e9, date: '2099-01-01' } }))
-  await page.reload()
+  await reload(page)
   await expect(line.getByRole('button', { name: 'Update' })).toBeVisible()
   await expect(line).not.toContainText('Latest version')
   // Photos that still wait to be added would be lost, so they come first.
@@ -1582,7 +1627,7 @@ test('paste and drag pictures in', async ({ page }) => {
   await send('drop', { count: 2 })
   await expect(page.getByRole('heading', { name: 'New photos' })).toBeVisible()
   await send('paste')
-  await expect(page.locator('.batch li')).toHaveCount(3)
+  await expect(page.locator('.batch .strip button')).toHaveCount(3)
 
   for (const [menuName, dialog] of [['To buy', 'Add to your list'], ['Future pieces', 'Add a piece you don’t own'], ['Ideas', 'Add an idea']] as const) {
     await page.getByRole('navigation').getByRole('button', { name: menuName, exact: true }).or(page.locator('.topbar').getByRole('button', { name: menuName, exact: true })).filter({ visible: true }).first().click()

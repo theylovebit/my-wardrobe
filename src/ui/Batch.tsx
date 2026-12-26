@@ -1,120 +1,194 @@
-import { useCallback, useRef, useState } from 'react'
-import type { NewPhoto } from '../data/store'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { type Draft, draftOf, itemFrom } from '../draft'
 import { cutOut, shrink } from '../photo'
-import { blankItem, type ClothingType, findType, PARTS, partOf } from '../wardrobe'
-import { pieceNames } from '../names'
-import { Icon, messageOf } from './bits'
+import { blankItem, findType, type Item, partOf } from '../wardrobe'
+import { Chip, Icon, messageOf } from './bits'
 import type { WardrobeData } from './data'
-import { NameIdeas } from './NameIdeas'
+import { PieceFields } from './PieceFields'
 import { usePictures } from './Pictures'
-import { useColors } from './useColors'
-import { useBlobUrl } from './usePhoto'
+import { NO_PHOTO, type PhotoState, photoToSave, shownPhoto, useBlobUrl, usePhoto } from './usePhoto'
 
 interface Row {
   id: string
-  kind: string
-  name: string
-  photo?: NewPhoto
-  status: 'waiting' | 'cutting' | 'done' | 'failed'
-  note?: string
+  start: Item
+  draft: Draft
+  photo: PhotoState
 }
 
-/** Several new photos, cut out one after the other. It lives above the pages, so it goes on while the person looks around. */
+const WAITING = 'Waiting for its turn. You can fill in the rest meanwhile.'
+const CUTTING = 'Cutting out the background. You can fill in the rest meanwhile.'
+
+const failed = (r: Row) => !!r.photo.problem && !r.photo.original
+/** Whether it can go into the wardrobe. */
+const isReady = (r: Row) => !!r.draft.kind && !r.draft.newType && !r.photo.status && !!r.photo.original
+
+/** Several new photos, cut out one after the other. It lives above the pages, so nothing is lost while the person looks around. */
 export function useBatch() {
   const [rows, setRows] = useState<Row[]>([])
+  const [current, setCurrent] = useState<string>()
   const queue = useRef<Promise<unknown>>(Promise.resolve())
-  const gone = useRef(new Set<string>())
+  /** The file that each photo is made from now. One that was removed or replaced meanwhile is left out. */
+  const files = useRef(new Map<string, File>())
 
-  const change = useCallback((id: string, part: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...part } : r))), [])
+  const changeDraft = useCallback(
+    (id: string, part: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => setRows((all) => all.map((r) => (r.id === id ? { ...r, draft: { ...r.draft, ...(typeof part === 'function' ? part(r.draft) : part) } } : r))),
+    [],
+  )
+  const changePhoto = useCallback((id: string, part: Partial<PhotoState>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, photo: { ...r.photo, ...part } } : r))), [])
+
+  const pick = useCallback(
+    (id: string, file: File) => {
+      files.current.set(id, file)
+      changePhoto(id, { ...NO_PHOTO, original: undefined, status: WAITING })
+      const mine = (part: Partial<PhotoState>) => files.current.get(id) === file && changePhoto(id, part)
+      queue.current = queue.current.then(async () => {
+        if (files.current.get(id) !== file) return
+        mine({ status: CUTTING })
+        try {
+          const original = await shrink(file)
+          mine({ original })
+          try {
+            const cut = await cutOut(file, original, () => {})
+            mine({ steps: [{ ...cut, base: original }] })
+          } catch {
+            mine({ problem: 'The background could not be removed, so the photo stays as it is.' })
+          }
+        } catch {
+          mine({ problem: 'This picture could not be opened. Try a JPG or PNG.' })
+        }
+        mine({ status: '' })
+      })
+    },
+    [changePhoto],
+  )
+
+  const start = useCallback(
+    (added: File[]) => {
+      const fresh = added.map((file) => {
+        const item = blankItem()
+        return { file, row: { id: item.id, start: item, draft: draftOf(item, []), photo: { ...NO_PHOTO, status: WAITING } } }
+      })
+      setRows((all) => [...all, ...fresh.map((f) => f.row)])
+      fresh.forEach((f) => pick(f.row.id, f.file))
+    },
+    [pick],
+  )
+
   const remove = useCallback((id: string) => {
-    gone.current.add(id)
+    files.current.delete(id)
     setRows((all) => all.filter((r) => r.id !== id))
   }, [])
 
-  const start = useCallback(
-    (files: File[]) => {
-      const added = files.map((file) => ({ file, row: { id: crypto.randomUUID(), kind: '', name: '', status: 'waiting' } as Row }))
-      setRows((all) => [...all, ...added.map((a) => a.row)])
-      for (const { file, row } of added)
-        queue.current = queue.current.then(async () => {
-          if (gone.current.has(row.id)) return
-          change(row.id, { status: 'cutting' })
-          try {
-            const original = await shrink(file)
-            change(row.id, { photo: { picture: original } })
-            try {
-              const { picture, box } = await cutOut(file, original, () => {})
-              change(row.id, { status: 'done', photo: { picture, source: { photo: original, box } } })
-            } catch {
-              change(row.id, { status: 'done', note: 'The background could not be removed.' })
-            }
-          } catch {
-            change(row.id, { status: 'failed', note: 'This picture could not be opened. Try a JPG or PNG.' })
-          }
-        })
-    },
-    [change],
-  )
-  return { rows, change, remove, start }
+  return { rows, current: rows.find((r) => r.id === current) ?? rows[0], show: setCurrent, changeDraft, changePhoto, pick, start, remove }
 }
 export type Batch = ReturnType<typeof useBatch>
 
-function TypeSelect({ label, first, value, types, onChange }: { label: string; first: string; value: string; types: ClothingType[]; onChange: (kind: string) => void }) {
+function Thumb({ row }: { row: Row }) {
+  const url = useBlobUrl(shownPhoto(row.photo))
+  return <span className="pic" aria-busy={!!row.photo.status}>{url && <img src={url} alt="" />}</span>
+}
+
+/** One photo in the normal form. */
+function OnePhoto({ row, batch, data }: { row: Row; batch: Batch; data: WardrobeData }) {
+  const { rows, changeDraft, changePhoto, pick, remove, show } = batch
+  const { id, draft } = row
+  const photo = usePhoto(row.start, data.openPhoto, { state: row.photo, change: (part) => changePhoto(id, part), pick: (file) => pick(id, file) })
+  const [asking, setAsking] = useState(false)
+  const [same, setSame] = useState(false)
+  // A type that was chosen for another photo already is not changed from here.
+  const others = rows.filter((r) => r.id !== id && !failed(r) && (!r.draft.kind || r.draft.kind === draft.kind))
+  const left = others.filter((r) => !r.draft.kind)
+  const type = findType(data.types, draft.kind)
+  const give = (r: Row, on: boolean) => changeDraft(r.id, on ? { kind: draft.kind, part: partOf(type), newType: undefined } : { kind: '' })
+
+  function takeAway() {
+    const at = rows.findIndex((r) => r.id === id)
+    show((rows[at + 1] ?? rows[at - 1])?.id)
+    remove(id)
+  }
+
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{first}</option>
-      {PARTS.map((p) => (
-        <optgroup key={p.id} label={p.name}>
-          {types.filter((t) => partOf(t) === p.id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </optgroup>
-      ))}
-    </select>
+    <PieceFields
+      id={id}
+      draft={draft}
+      onChange={(part) => changeDraft(id, part)}
+      photo={photo}
+      data={data}
+      inPage
+      photoExtra={
+        <div className="wrap">
+          <Chip onClick={asking ? takeAway : () => setAsking(true)}>{asking ? 'Really remove it?' : 'Remove this photo'}</Chip>
+          {asking && <Chip onClick={() => setAsking(false)}>Keep it</Chip>}
+        </div>
+      }
+    >
+      {others.length > 0 && (
+        <div className="same">
+          <button type="button" className="link" aria-expanded={same} onClick={() => setSame(!same)}>Are other photos “{type.name}” too?</button>
+          {same && (
+            <div className="box">
+              <p className="soft small">Tap the ones that are.</p>
+              <div className="strip">
+                {others.map((r) => {
+                  const on = r.draft.kind === draft.kind
+                  return (
+                    <button key={r.id} type="button" aria-pressed={on} aria-label={`Photo ${rows.indexOf(r) + 1} is “${type.name}” too`} onClick={() => give(r, !on)}>
+                      <Thumb row={r} />
+                      {on && <i className="mark"><Icon name="check" /></i>}
+                    </button>
+                  )
+                })}
+              </div>
+              {left.length > 1 && <button type="button" className="quiet" onClick={() => left.forEach((r) => give(r, true))}>All of them</button>}
+            </div>
+          )}
+        </div>
+      )}
+    </PieceFields>
   )
 }
 
-function Thumb({ row }: { row: Row }) {
-  const url = useBlobUrl(row.photo?.picture)
-  return <span className="pic" aria-busy={row.status !== 'done' && row.status !== 'failed'}>{url && <img src={url} alt="" />}</span>
-}
-
-function RowNames({ row, data, onPick }: { row: Row; data: WardrobeData; onPick: (name: string) => void }) {
-  const { photo: colors = [] } = useColors({ photo: useBlobUrl(row.photo?.picture) })
-  return <NameIdeas names={pieceNames({ kind: row.kind, details: {} }, data.types, colors, (data.items ?? []).map((i) => i.name)).slice(0, 2)} value={row.name} onPick={onPick} />
-}
-
-const STATUS = { waiting: 'Waiting…', cutting: 'Cutting out the background…', done: '', failed: '' }
-
+/** Goes through several new photos one at a time, each in the normal form. */
 export function BatchPage({ batch, data, onDone }: { batch: Batch; data: WardrobeData; onDone: () => void }) {
-  const { rows, change, remove, start } = batch
+  const { rows, current, show, remove, start } = batch
   const [saving, setSaving] = useState(0)
   const [problem, setProblem] = useState('')
-  const ready = rows.filter((r) => r.kind && r.status === 'done')
-  const working = rows.filter((r) => r.status === 'waiting' || r.status === 'cutting').length
+  const ready = rows.filter(isReady)
+  const working = rows.filter((r) => r.photo.status).length
+  usePictures('Drop more pictures here', start)
+
+  function next() {
+    const at = rows.indexOf(current!)
+    const after = [...rows.slice(at + 1), ...rows.slice(0, at)]
+    // One that still needs a type comes first, and otherwise simply the next.
+    show((after.find((r) => !r.draft.kind && !failed(r)) ?? after[0])?.id)
+    scrollTo({ top: 0 })
+  }
 
   async function save() {
     setProblem('')
     try {
       for (const [n, r] of ready.entries()) {
         setSaving(n + 1)
-        await data.saveItem({ ...blankItem(), id: r.id, kind: r.kind, name: r.name.trim() || findType(data.types, r.kind).name }, r.photo)
+        await data.saveItem(itemFrom(r.draft, r.start, data.items ?? [], data.types), photoToSave(r.photo))
         remove(r.id)
       }
       if (ready.length === rows.length) onDone()
+      else scrollTo({ top: 0 })
     } catch (e) {
       setProblem(messageOf(e))
     }
     setSaving(0)
   }
 
-  usePictures('Drop more pictures here', start)
-
-  const picker = (text: string) => (
-    <label className="file">
-      {text}
+  const picker = (className: string, text: string, inside: ReactNode = text) => (
+    <label className={className}>
+      {inside}
       <input
         type="file"
         accept="image/*"
         multiple
+        aria-label={text}
         onChange={(e) => {
           start([...(e.target.files ?? [])])
           e.target.value = ''
@@ -124,45 +198,44 @@ export function BatchPage({ batch, data, onDone }: { batch: Batch; data: Wardrob
   )
 
   return (
-    <div className="page narrow">
+    <div className="page batch">
       <header className="top">
         <h1>New photos</h1>
         <button className="quiet" onClick={onDone}>{rows.length ? 'Later' : 'Back'}</button>
       </header>
-      {!rows.length ? (
+      {!current ? (
         <div className="stack">
           <p className="soft">Choose one photo for each piece.</p>
-          {picker('Choose photos')}
+          {picker('file', 'Choose photos')}
         </div>
       ) : (
         <>
-          <p className="soft">Say what each one is. You can add names, sizes and other details now or later.</p>
-          {rows.length > 1 && (
-            <div className="same">
-              <TypeSelect label="Set all of them to" first="Set all of them to…" value="" types={data.types} onChange={(kind) => rows.forEach((r) => change(r.id, { kind }))} />
-            </div>
-          )}
-          <ul className="batch">
+          <ul className="strip" aria-label="Your photos">
             {rows.map((r, n) => (
-              <li key={r.id} aria-label={`Photo ${n + 1}`}>
-                <Thumb row={r} />
-                <div>
-                  <TypeSelect label="What is it?" first="What is it?" value={r.kind} types={data.types} onChange={(kind) => change(r.id, { kind })} />
-                  <input aria-label="Name" maxLength={120} placeholder={r.kind ? findType(data.types, r.kind).name : 'Name, if you like'} value={r.name} onChange={(e) => change(r.id, { name: e.target.value })} />
-                  <RowNames row={r} data={data} onPick={(name) => change(r.id, { name })} />
-                  {(STATUS[r.status] || r.note) && <p className="soft small">{r.note ?? STATUS[r.status]}</p>}
-                </div>
-                <button className="icon bare" aria-label="Remove this photo" disabled={saving > 0} onClick={() => remove(r.id)}><Icon name="close" /></button>
+              <li key={r.id}>
+                <button type="button" aria-current={r === current ? 'true' : undefined} aria-label={`Photo ${n + 1}, ${failed(r) ? 'could not be opened' : r.draft.kind ? r.draft.name.trim() || findType(data.types, r.draft.kind).name : 'not filled in yet'}`} onClick={() => show(r.id)}>
+                  <Thumb row={r} />
+                  {failed(r) ? <i className="mark bad">!</i> : r.draft.kind && <i className="mark"><Icon name="check" /></i>}
+                </button>
               </li>
             ))}
+            <li>{picker('more', 'Add more photos', <Icon name="plus" />)}</li>
           </ul>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (rows.length > 1) next()
+            }}
+          >
+            <OnePhoto key={current.id} row={current} batch={batch} data={data} />
+          </form>
           {problem && <p className="problem" role="alert">{problem}</p>}
-          <div className="stack stick">
-            <button className="main" disabled={!ready.length || saving > 0} onClick={() => void save()}>
-              {saving ? `Saving ${saving} of ${saving + ready.length - 1}…` : ready.length ? `Add ${ready.length} ${ready.length === 1 ? 'piece' : 'pieces'}` : working ? `${working} still being cut out…` : 'Choose what they are first'}
+          <div className="btns stick">
+            {rows.length > 1 && <button type="button" className="quiet" disabled={saving > 0} onClick={next}>{current.draft.kind ? 'Next photo' : 'Skip for now'}</button>}
+            <button type="button" className="main" disabled={!ready.length || saving > 0} onClick={() => void save()}>
+              {saving ? `Saving ${saving}…` : ready.length ? `Add ${ready.length} ${ready.length === 1 ? 'piece' : 'pieces'}` : working && rows.some((r) => r.draft.kind) ? 'Finishing the photos…' : 'Choose what it is first'}
             </button>
           </div>
-          {picker('Add more photos')}
         </>
       )}
     </div>

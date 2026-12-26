@@ -10,6 +10,8 @@ export interface Action {
   ask?: string
   /** Says yes to that, "Delete for good" unless it is something else. */
   yes?: string
+  /** Marks the one that is chosen now. Only for a list to choose from. */
+  on?: boolean
 }
 
 /** Three dots that open a small list of things to do. describedBy is the id of the name they belong to. */
@@ -22,6 +24,19 @@ export function Menu({ actions, describedBy }: { actions: Action[]; describedBy?
         <Icon name="dots" />
       </button>
       {open && <List button={button.current!} actions={actions} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** A button that says what is chosen, and opens a small list to choose something else. */
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; name: string }[]; onChange: (id: T) => void }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const name = options.find((o) => o.id === value)!.name
+  return (
+    <>
+      <button ref={button} type="button" className="choice" aria-label={`${label}: ${name}`} aria-expanded={open} onClick={() => setOpen(!open)}>{name}<Icon name="down" /></button>
+      {open && <List button={button.current!} actions={options.map((o) => ({ name: o.name, on: o.id === value, run: () => onChange(o.id) }))} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -95,7 +110,7 @@ function List({ button, actions, onClose }: { button: HTMLElement; actions: Acti
           <button type="button" className="main" disabled={busy} onClick={() => void run(asking)}>{asking.yes ?? 'Delete for good'}</button>
         </>
       ) : (
-        actions.map((a) => <button key={a.name} type="button" disabled={busy} onClick={() => (a.ask ? setAsking(a) : void run(a))}>{a.name}</button>)
+        actions.map((a) => <button key={a.name} type="button" aria-pressed={a.on} disabled={busy} onClick={() => (a.ask ? setAsking(a) : void run(a))}>{a.name}{a.on && <Icon name="check" />}</button>)
       )}
     </div>
   )
