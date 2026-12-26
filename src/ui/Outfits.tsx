@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react'
 import { comingDays, dayKey, dayName } from '../calendar'
 import { frontOf, type Outfit, topsOf } from '../outfit'
 import { findType } from '../wardrobe'
+import { timesText, wornFits } from '../worn'
 import { Chip, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
 import { FitGrid } from './Cards'
@@ -88,22 +89,23 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
   )
 }
 
-/** Picks a day for a fit, and lists the days it is planned for. */
+/** Marks a fit as worn, picks a day for it, and lists the days it is planned for. */
 function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
   const today = dayKey(new Date())
   const [day, setDay] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const days = comingDays(data.plans, outfit.id, today)
+  const worn = wornFits(data.plans, data.wears).get(outfit.id)
+  const wornToday = worn?.last === today
+  const planned = data.outfits.find((o) => o.id === data.plans[today] && o.id !== outfit.id)
   const other = day && data.plans[day] !== outfit.id ? data.outfits.find((o) => o.id === data.plans[day]) : undefined
 
-  async function save() {
-    if (!day) return
+  async function run(job: () => Promise<void>) {
     setBusy(true)
     setProblem('')
     try {
-      await data.savePlan(day, outfit.id)
-      setDay(undefined)
+      await job()
     } catch (e) {
       setProblem(messageOf(e))
     }
@@ -113,6 +115,9 @@ function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
   return (
     <>
       {days.length > 0 && <p>Planned for: {days.map((d) => dayName(d, today)).join(', ')}.</p>}
+      <p>{timesText(worn)}{worn && `, last ${wornToday ? 'today' : `on ${dayName(worn.last, today)}`}`}.</p>
+      <button className={wornToday ? 'quiet on' : 'quiet'} aria-pressed={wornToday} disabled={busy || !outfit.pieces.length} onClick={() => void run(() => data.saveWorn(today, wornToday ? null : outfit))}>{wornToday ? '✓ Worn today' : 'I’m wearing this today'}</button>
+      {planned && <p className="soft small">Today is planned with {planned.name}. Wearing this one replaces it.</p>}
       {day === undefined ? (
         <button className="quiet" onClick={() => setDay(today)}>Plan for a day</button>
       ) : (
@@ -124,7 +129,7 @@ function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
           {other && <p className="soft small">This replaces {other.name} on that day.</p>}
           <div className="btns">
             <button className="quiet" onClick={() => setDay(undefined)}>Cancel</button>
-            <button className="main" disabled={busy || !day} onClick={() => void save()}>Save the day</button>
+            <button className="main" disabled={busy || !day} onClick={() => void run(async () => { await data.savePlan(day, outfit.id); setDay(undefined) })}>Save the day</button>
           </div>
         </div>
       )}

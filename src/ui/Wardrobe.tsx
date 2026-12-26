@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react'
 import { blankItem, filterCount, type Filters, findType, type Item, PARTS, type Search, searchItems, toggleFilter, TYPE_FILTER } from '../wardrobe'
+import { dayKey, dayName } from '../calendar'
+import { type Sort, sorted } from '../sort'
+import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
+import { SortSelect } from './SortSelect'
 import { Chip } from './bits'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
@@ -24,7 +28,10 @@ export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
   const [open, setOpen] = useState<Open>(null)
 
   const owned = useMemo(() => (items ?? []).filter((i) => i.owned), [items])
-  const shown = useMemo(() => searchItems(owned, types, search), [owned, types, search])
+  const worn = useMemo(() => wornPieces(data.wears), [data.wears])
+  const [sort, setSort] = useState<Sort>('new')
+  const shown = useMemo(() => sorted(searchItems(owned, types, search), sort, worn), [owned, types, search, sort, worn])
+  const today = dayKey(new Date())
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
   const count = filterCount(search.filters)
   const close = () => setOpen(null)
@@ -75,7 +82,8 @@ export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
         </>
       )}
 
-      <PieceGrid shown={shown} types={types} onOpen={(id) => setOpen({ sheet: 'item', id })} />
+      {owned.length > 1 && <SortSelect value={sort} onChange={setSort} />}
+      <PieceGrid shown={shown} types={types} inOrder={sort !== 'new'} note={sort === 'most' || sort === 'least' ? (i) => timesText(worn.get(i.id)) : undefined} onOpen={(id) => setOpen({ sheet: 'item', id })} />
 
       {items && !owned.length && (
         <div className="center">
@@ -105,6 +113,7 @@ export function Wardrobe({ data, onBuild, waiting, onSeveral }: Props) {
         <ItemSheet
           item={current}
           type={findType(types, current.kind)}
+          worn={worn.has(current.id) ? `${timesText(worn.get(current.id)).replace('Worn ', '')}, last ${worn.get(current.id)!.last === today ? 'today' : dayName(worn.get(current.id)!.last, today)}` : 'Not yet'}
           onClose={close}
           onEdit={() => setOpen({ sheet: 'edit', item: current, start: current })}
           outfits={outfits.filter((o) => o.pieces.includes(current.id)).map((o) => o.name)}

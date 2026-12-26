@@ -120,3 +120,16 @@ test('the photo behind a picture is stored in full or not at all', async () => {
   await set('{"photo":"a.jpg","x":0,"y":0.1,"w":1,"h":0.5}')
   await expect(set('{"photo":"a.jpg"}')).rejects.toThrow(/items_source/)
 })
+
+test('what was worn is private, replaced as a whole, and outlives the outfit', async () => {
+  const count = async (user: string) => (await as(user, 'select * from wears')).rows.length
+  await as(OWNER, `select save_worn('2026-12-20', array['${TEE}']::uuid[])`)
+  await as(OWNER, `select save_worn('2026-12-20', array['${TEE}', '${TEE}']::uuid[])`)
+  expect([await count(OWNER), await count(FRIEND)]).toEqual([1, 0])
+  await as(FRIEND, `select save_worn('2026-12-20', array[]::uuid[])`)
+  await expect(as(FRIEND, `select save_worn('2026-12-20', array['${TEE}']::uuid[])`)).rejects.toThrow(/foreign key/)
+  await expect(as(null, `select save_worn('2026-12-20', array[]::uuid[])`)).rejects.toThrow(/permission denied/)
+  expect(await count(OWNER)).toBe(1)
+  await as(OWNER, `select save_worn('2026-12-20', array[]::uuid[])`)
+  expect(await count(OWNER)).toBe(0)
+})

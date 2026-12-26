@@ -3,6 +3,7 @@ import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
 import type { Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
+import type { Wears } from '../worn'
 
 /** A new photo to upload, null to remove the photo, undefined to leave it as it is. */
 export type PhotoChange = Blob | null | undefined
@@ -28,11 +29,15 @@ export interface Contents {
   outfits: Outfit[]
   settings: Settings
   plans: Plans
+  wears: Wears
   profile: Profile
 }
 
 export interface Store {
   load(): Promise<Contents>
+  /** The copy kept on this device, if there is one. */
+  recall(): Promise<Contents | undefined>
+  remember(all: Contents): Promise<void>
   /** Without a new photo, the piece keeps the one it has. */
   saveItem(item: Item, photo?: NewPhoto): Promise<Item>
   openPhoto(path: string): Promise<Blob>
@@ -44,6 +49,8 @@ export interface Store {
   removeOutfit(id: string): Promise<void>
   /** Plans an outfit for a day, or clears the day with null. */
   savePlan(day: string, outfitId: string | null): Promise<void>
+  /** Replaces what was worn on a day. An empty list clears it. */
+  saveWorn(day: string, pieces: string[]): Promise<void>
   setFavorite(outfitId: string, favorite: boolean): Promise<void>
   saveProfile(profile: Profile, photo: PhotoChange): Promise<Profile>
   saveSettings(settings: Settings): Promise<void>

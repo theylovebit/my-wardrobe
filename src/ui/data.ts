@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
-import { type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
+import { type Contents, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
+import type { Wears } from '../worn'
 import { messageOf } from './bits'
 
 const upsert = <T extends { id: string }>(list: T[], x: T) => (list.some((i) => i.id === x.id) ? list.map((i) => (i.id === x.id ? x : i)) : [x, ...list])
@@ -15,24 +16,41 @@ export function useWardrobe(store: Store) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [plans, setPlans] = useState<Plans>({})
+  const [wears, setWears] = useState<Wears>({})
   const [profile, setProfile] = useState<Profile>(NO_PROFILE)
   const [problem, setProblem] = useState('')
 
+  const show = useCallback((all: Contents) => {
+    setItems(all.items)
+    setCustom(all.types)
+    setOutfits(all.outfits)
+    setSettings({ ...DEFAULT_SETTINGS, ...all.settings })
+    setPlans(all.plans)
+    setWears(all.wears)
+    setProfile(all.profile)
+  }, [])
+
+  /** Gives whether it worked. */
   const reload = useCallback(async () => {
     try {
-      const all = await store.load()
-      setItems(all.items)
-      setCustom(all.types)
-      setOutfits(all.outfits)
-      setSettings(all.settings)
-      setPlans(all.plans)
-      setProfile(all.profile)
+      show(await store.load())
       setProblem('')
+      return true
     } catch (e) {
       setProblem(messageOf(e))
+      return false
     }
-  }, [store])
-  useEffect(() => void reload(), [reload])
+  }, [store, show])
+
+  // What this device remembers shows first, until the newest version is here.
+  useEffect(() => {
+    let loaded = false
+    void store.recall().then((kept) => kept && !loaded && show(kept))
+    void reload().then((ok) => (loaded = ok))
+  }, [store, show, reload])
+  useEffect(() => {
+    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, profile })
+  }, [store, items, custom, outfits, settings, plans, wears, profile])
 
   // Photo links last a day, and another device may have changed things.
   useEffect(() => {
@@ -51,6 +69,7 @@ export function useWardrobe(store: Store) {
     outfits,
     settings,
     plans,
+    wears,
     profile,
     problem,
     reload,
@@ -96,7 +115,21 @@ export function useWardrobe(store: Store) {
       setOutfits((all) => all.filter((o) => o.id !== id))
       setPlans((all) => withoutOutfit(all, id))
     },
+    /** Notes that a fit was worn on a day, or takes that back with null. */
+    async saveWorn(day: string, outfit: Outfit | null) {
+      if (outfit && plans[day] !== outfit.id) {
+        await store.savePlan(day, outfit.id)
+        setPlans((all) => ({ ...all, [day]: outfit.id }))
+      }
+      await store.saveWorn(day, outfit?.pieces ?? [])
+      setWears(({ [day]: _before, ...rest }) => (outfit ? { ...rest, [day]: outfit.pieces } : rest))
+    },
     async savePlan(day: string, outfitId: string | null) {
+      // What was worn belonged to the fit before.
+      if (wears[day] && plans[day] !== outfitId) {
+        await store.saveWorn(day, [])
+        setWears(({ [day]: _before, ...rest }) => rest)
+      }
       await store.savePlan(day, outfitId)
       setPlans(({ [day]: _before, ...rest }) => (outfitId ? { ...rest, [day]: outfitId } : rest))
     },

@@ -69,4 +69,9 @@ export function Sheet({ title, action, onClose, children }: { title: string; act
   )
 }
 
-export const messageOf = (e: unknown) => (navigator.onLine ? (e instanceof Error || (e && typeof e === 'object' && 'message' in e) ? String((e as Error).message) : 'Something went wrong') : 'You are offline. Try again when you are back online.')
+export function messageOf(e: unknown): string {
+  if (!navigator.onLine) return 'You are offline. Try again when you are back online.'
+  const text = e && typeof e === 'object' && 'message' in e ? String(e.message) : 'Something went wrong.'
+  // What Chrome, Firefox and Safari say when nothing answers.
+  return /failed to fetch|networkerror|load failed/i.test(text) ? 'The connection is too weak right now.' : text
+}

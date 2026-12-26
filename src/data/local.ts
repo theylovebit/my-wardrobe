@@ -2,7 +2,8 @@ import { type Plans, withoutOutfit } from '../calendar'
 import type { Outfit } from '../outfit'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
-import { type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
+import type { Wears } from '../worn'
+import { type Contents, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
 
 const done = <T>(r: IDBRequest<T>) =>
   new Promise<T>((ok, fail) => {
@@ -32,13 +33,17 @@ export class LocalStore implements Store {
     return (await this.db).transaction(name, mode).objectStore(name)
   }
 
+  // Everything is on this device already.
+  recall = () => Promise.resolve(undefined)
+  remember = (_all: Contents) => Promise.resolve()
+
   async load() {
     const rows: Row[] = await done((await this.table('items')).getAll())
     const types: ClothingType[] = await done((await this.table('types')).getAll())
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
   private async withPicture(profile: Profile): Promise<Profile> {
@@ -63,6 +68,15 @@ export class LocalStore implements Store {
   }
   private set plans(plans: Plans) {
     localStorage.setItem('plans', JSON.stringify(plans))
+  }
+
+  private get wears(): Wears {
+    return JSON.parse(localStorage.getItem('wears') ?? '{}')
+  }
+
+  async saveWorn(day: string, pieces: string[]) {
+    const { [day]: _before, ...rest } = this.wears
+    localStorage.setItem('wears', JSON.stringify(pieces.length ? { ...rest, [day]: pieces } : rest))
   }
 
   private async show({ created: _created, ...item }: Row): Promise<Item> {

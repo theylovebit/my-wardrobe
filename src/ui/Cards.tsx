@@ -9,20 +9,23 @@ export const tint = (id: string) => `var(--t${hue(id) % 6})`
 interface Pieces {
   shown: Item[]
   types: ClothingType[]
+  /** Shows the pieces row by row, so that their order is clear. */
+  inOrder?: boolean
+  note?: (i: Item) => string
   onOpen: (id: string) => void
 }
-export function PieceGrid({ shown, types, onOpen }: Pieces) {
+export function PieceGrid({ shown, types, inOrder, note, onOpen }: Pieces) {
   return (
-    <div className="grid">
+    <div className={inOrder ? 'grid rows' : 'grid'}>
       {shown.map((i) => {
         const type = findType(types, i.kind)
         return (
           <button key={i.id} className="card" onClick={() => onOpen(i.id)}>
-            <span className="pic" style={{ background: tint(i.id), aspectRatio: RATIOS[hue(i.id + 'r') % 4] }}>
+            <span className="pic" style={{ background: tint(i.id), aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
               <Picture {...pictureOf(i, type)} />
             </span>
             <strong>{i.name}</strong>
-            <span className="soft small">{[i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')}</span>
+            <span className="soft small">{note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')}</span>
           </button>
         )
       })}
@@ -39,7 +42,7 @@ interface Fits {
 }
 export function FitGrid({ fits, items, types, note, onOpen }: Fits) {
   return (
-    <div className="grid">
+    <div className="grid rows">
       {fits.map((o) => (
         <button key={o.id} className="card" onClick={() => onOpen(o.id)}>
           <span className="pic fit" style={{ background: tint(o.id) }}>

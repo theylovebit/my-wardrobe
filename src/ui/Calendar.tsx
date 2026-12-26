@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateOf, dayKey, dayName, monthDays, WEEKDAYS } from '../calendar'
-import { messageOf, Sheet } from './bits'
+import { Icon, messageOf, Sheet } from './bits'
 import { FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
@@ -23,17 +23,21 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
     setMonth({ year: first.getFullYear(), month: first.getMonth() })
   }
 
-  async function plan(outfitId: string | null) {
+  const worn = !!data.wears[day]
+
+  async function run(job: () => Promise<void>) {
     setChoosing(false)
     setBusy(true)
     setProblem('')
     try {
-      await data.savePlan(day, outfitId)
+      await job()
     } catch (e) {
       setProblem(messageOf(e))
     }
     setBusy(false)
   }
+
+  const plan = (outfitId: string | null) => run(() => data.savePlan(day, outfitId))
 
   return (
     <div className="calendar">
@@ -49,9 +53,10 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
             if (!d) return <span key={i} />
             const planned = fitOn(d)
             return (
-              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: tint(planned.id) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: tint(planned.id) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
                 <b>{Number(d.slice(8))}</b>
                 {planned && <Flat pieces={planned.pieces} items={items} types={data.types} />}
+                {planned && data.wears[d] && <i className="done"><Icon name="check" /></i>}
               </button>
             )
           })}
@@ -65,9 +70,12 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
               <span className="big"><Flat pieces={fit.pieces} items={items} types={data.types} /></span>
               <strong>{fit.name}</strong>
             </button>
+            {day <= today && (
+              <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void run(() => data.saveWorn(day, worn ? null : fit))}>{worn ? '✓ Worn' : 'I wore this'}</button>
+            )}
             <div className="btns">
               <button className="quiet" disabled={busy} onClick={() => void plan(null)}>Clear the day</button>
-              <button className="main" disabled={busy} onClick={() => setChoosing(true)}>Change fit</button>
+              <button className="quiet" disabled={busy} onClick={() => setChoosing(true)}>Change fit</button>
             </div>
           </>
         ) : fits.length ? (

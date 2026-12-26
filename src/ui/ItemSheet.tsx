@@ -11,10 +11,11 @@ interface Props {
   onClose: () => void
   onEdit: () => void
   onRemove: () => Promise<void>
+  worn?: string
   children?: ReactNode
 }
 
-export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove, children }: Props) {
+export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove, worn, children }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -41,6 +42,12 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRem
             <dd>{v}</dd>
           </div>
         ))}
+        {worn && (
+          <>
+            <dt>Worn</dt>
+            <dd>{worn}</dd>
+          </>
+        )}
         {outfits.length > 0 && (
           <>
             <dt>Outfits</dt>

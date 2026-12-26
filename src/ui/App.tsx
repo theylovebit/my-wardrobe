@@ -1,34 +1,41 @@
-import type { Session } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState } from 'react'
 import { LocalStore } from '../data/local'
-import { cameToReset, supabase, SupabaseStore } from '../data/supabase'
-import { SignIn } from './SignIn'
+import { clearShelves } from '../data/shelf'
+import { cameToReset, storedUser, supabase, SupabaseStore } from '../data/supabase'
 import { Home } from './Home'
 import { NewPassword } from './NewPassword'
+import { SignIn } from './SignIn'
 
 const local = supabase ? null : new LocalStore()
 
 export function App() {
-  const [session, setSession] = useState<Session | null>()
+  // Undefined until it is known. Someone who signed in before gets in at once, also without a connection.
+  const [user, setUser] = useState(() => storedUser() ?? undefined)
+  const [known, setKnown] = useState(false)
   const [resetting, setResetting] = useState(cameToReset)
 
   useEffect(() => {
     if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Without a connection there may be no session, although the person never signed out.
+      setUser(session?.user ?? storedUser() ?? undefined)
+      setKnown(true)
+      if (event === 'SIGNED_OUT') void clearShelves()
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  const userId = session?.user.id
+  const userId = user?.id
   const store = useMemo(() => (supabase && userId ? new SupabaseStore(supabase, userId) : local), [userId])
 
-  if (session && resetting)
+  if (user && resetting && known)
     return (
       <main className="signin">
         <h1>New password</h1>
-        <p className="soft">Choose a new password for {session.user.email}.</p>
+        <p className="soft">Choose a new password for {user.email}.</p>
         <NewPassword onDone={() => setResetting(false)} />
       </main>
     )
-  if (store) return <Home key={userId ?? 'local'} store={store} account={session ? { email: session.user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} />
-  return session === undefined ? <p className="center soft">Opening your wardrobe…</p> : <SignIn />
+  if (store && !resetting) return <Home key={userId ?? 'local'} store={store} account={user ? { email: user.email, signOut: () => void supabase!.auth.signOut({ scope: 'local' }) } : undefined} />
+  return known ? <SignIn /> : <p className="center soft">Opening your wardrobe…</p>
 }

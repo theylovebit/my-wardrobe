@@ -38,7 +38,7 @@ function useDraft(future: boolean) {
 }
 
 /** Whether there is a connection. Calls `back` once it returns. */
-function useOnline(back: () => Promise<void>) {
+function useOnline(back: () => Promise<unknown>) {
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const change = () => {
@@ -134,7 +134,7 @@ export function Home({ store, account }: { store: Store; account?: { email?: str
         {!online && <p className="problem" role="status">You’re offline. {data.items ? 'You can look around, but changes can’t be saved.' : 'Your pieces show up as soon as you’re back online.'}</p>}
         {online && data.problem && (
           <p className="problem" role="alert">
-            Your wardrobe could not be loaded. {data.problem} <button className="quiet" onClick={() => void data.reload()}>Try again</button>
+            {data.items ? 'The newest version could not be loaded.' : 'Your wardrobe could not be loaded.'} {data.problem} <button className="quiet" onClick={() => void data.reload()}>Try again</button>
           </p>
         )}
         {view === 'outfits' ? (
