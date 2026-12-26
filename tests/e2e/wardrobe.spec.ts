@@ -1,0 +1,96 @@
+import { expect, type Page, test } from '@playwright/test'
+
+const card = (page: Page, name: string) => page.locator('.card', { hasText: name })
+
+/** A red square on a see-through ground, like a cut-out shop picture. */
+const cutOutPicture = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 200
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#d8412f'
+    ctx.fillRect(50, 50, 100, 60)
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+
+async function add(page: Page, name: string, type: string, details: Record<string, string> = {}) {
+  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByLabel('What is it?').selectOption({ label: type })
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  for (const [k, v] of Object.entries(details)) {
+    if (!(await page.getByLabel(k, { exact: true }).count())) await page.getByRole('button', { name: `+ ${k}` }).click()
+    await page.getByLabel(k, { exact: true }).fill(v)
+  }
+  await page.getByRole('button', { name: 'Add to wardrobe' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('')
+  await expect(page.getByText('Your wardrobe is empty')).toBeVisible()
+})
+
+test('add, filter, edit and remove clothes', async ({ page }) => {
+  await add(page, 'Swoosh tee', 'T-shirt', { Brand: 'Nike', Material: 'Cotton' })
+  await add(page, 'Plain tee', 'T-shirt', { Brand: 'Uniqlo', Material: 'cotton' })
+  await add(page, 'Winter hat', 'Beanie', { Brand: 'nike', Material: 'Wool' })
+
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'T-shirt' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Nike' }).click()
+  await page.getByRole('button', { name: 'Show 1 piece' }).click()
+  await expect(page.locator('.card')).toHaveText([/Swoosh tee/])
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+
+  await card(page, 'Plain tee').click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Blue tee')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await expect(card(page, 'Blue tee')).toBeVisible()
+
+  await card(page, 'Winter hat').click()
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('button', { name: 'Remove for good' }).click()
+  await expect(page.locator('.card')).toHaveCount(2)
+})
+
+test('add your own type and your own detail', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.getByLabel('What is it?').selectOption('+')
+  await page.getByRole('textbox', { name: 'New type' }).fill('Cardigan')
+  await page.getByLabel('Where does it go?').selectOption('outer')
+  await page.getByRole('button', { name: 'Add this type' }).click()
+  await page.getByRole('button', { name: '+ Your own' }).click()
+  await page.getByLabel('Name of the detail').fill('Season')
+  await page.getByRole('button', { name: 'Add this detail' }).click()
+  await page.getByLabel('Season', { exact: true }).fill('Winter')
+  await page.getByRole('button', { name: 'Add to wardrobe' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await add(page, 'Second one', 'Cardigan', { Season: 'Autumn' })
+  await expect(page.locator('.card')).toHaveCount(2)
+})
+
+test('a photo is trimmed and kept', async ({ page }) => {
+  const buffer = Buffer.from(await cutOutPicture(page), 'base64')
+  await page.getByRole('button', { name: 'Add clothes' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer })
+  await expect(page.getByRole('button', { name: 'Cut out' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Add to wardrobe' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  const img = page.locator('.card img')
+  await expect(img).toBeVisible()
+  expect(await img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([100, 60])
+})
+
+test('light mode is remembered and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await add(page, 'A piece with quite a long name that has to wrap', 'Jacket', { Brand: 'Levi’s', Size: 'M' })
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})

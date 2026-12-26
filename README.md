@@ -1,0 +1,32 @@
+# My Wardrobe
+
+A personal wardrobe and outfit planner. It runs in the browser on phones and computers, and can be added to the home screen.
+
+**Working now:** add clothes with a photo, cut out the background, add details and your own clothing types, search and filter.
+
+**Next:** outfit builder, to-buy list, future fits, then a calendar with a fit for each day.
+
+## How it fits together
+
+- `src/wardrobe.ts`: clothing types, details, search and filters, with no screen or network code.
+- `src/ui/`: the screens, in React.
+- `src/photo.ts`, `src/cutout.ts`: shrink photos and cut out the background, all on the device.
+- `src/data/`: where things are saved. Supabase when it is set up, otherwise this browser only.
+- `supabase/migrations/`: the database. Row level security keeps each person's clothes and photos private.
+
+No clothes, photos or secret keys belong in this repository. The Supabase address and publishable key in `.env.production` are meant to be public.
+
+## Working on it
+
+```sh
+npm install
+npm run dev     # local mode: saves in this browser, no login
+npm test        # logic, and the privacy rules against a real Postgres
+npm run e2e     # taps through the app in a browser
+```
+
+Every push to `main` is tested and then put online with GitHub Pages.
+
+## License
+
+AGPL-3.0, because the background remover ([@imgly/background-removal](https://github.com/imgly/background-removal-js)) uses it.

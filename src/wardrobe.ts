@@ -1,0 +1,136 @@
+/** Where a piece goes on an outfit. */
+export type Slot = 'head' | 'base' | 'outer' | 'bottom' | 'extra' | 'shoes' | 'socks' | 'accessories'
+export type Part = 'head' | 'top' | 'bottoms' | 'shoes' | 'accessories'
+
+export interface ClothingType {
+  id: string
+  name: string
+  slot: Slot
+}
+
+export interface Item {
+  id: string
+  name: string
+  /** Id of a built-in or custom clothing type. */
+  kind: string
+  owned: boolean
+  details: Record<string, string>
+  /** Where the photo is stored, if there is one. */
+  photo: string | null
+  /** A link that can be shown right now. It expires, so it is never stored. */
+  photoUrl?: string
+}
+
+export const PARTS: { id: Part; name: string }[] = [
+  { id: 'head', name: 'Head' },
+  { id: 'top', name: 'Top' },
+  { id: 'bottoms', name: 'Bottoms' },
+  { id: 'shoes', name: 'Shoes' },
+  { id: 'accessories', name: 'Accessories' },
+]
+
+export const SLOTS: { id: Slot; name: string; part: Part }[] = [
+  { id: 'head', name: 'Head', part: 'head' },
+  { id: 'base', name: 'Top, first layer', part: 'top' },
+  { id: 'outer', name: 'Top, worn over it', part: 'top' },
+  { id: 'bottom', name: 'Bottoms', part: 'bottoms' },
+  { id: 'extra', name: 'Extra for bottoms', part: 'bottoms' },
+  { id: 'shoes', name: 'Shoes', part: 'shoes' },
+  { id: 'socks', name: 'Socks', part: 'shoes' },
+  { id: 'accessories', name: 'Accessories', part: 'accessories' },
+]
+
+const type = (id: string, name: string, slot: Slot): ClothingType => ({ id, name, slot })
+export const BUILT_IN_TYPES: ClothingType[] = [
+  type('cap', 'Hat or cap', 'head'),
+  type('beanie', 'Beanie', 'head'),
+  type('glasses', 'Glasses', 'head'),
+  type('scarf', 'Scarf', 'head'),
+  type('tee', 'T-shirt', 'base'),
+  type('shirt', 'Shirt', 'base'),
+  type('polo', 'Polo', 'base'),
+  type('pullover', 'Pullover', 'base'),
+  type('hoodie', 'Hoodie', 'base'),
+  type('jacket', 'Jacket', 'outer'),
+  type('coat', 'Coat', 'outer'),
+  type('pants', 'Pants', 'bottom'),
+  type('shorts', 'Shorts', 'bottom'),
+  type('belt', 'Belt', 'extra'),
+  type('keychain', 'Keychain', 'extra'),
+  type('sneakers', 'Sneakers', 'shoes'),
+  type('boots', 'Boots', 'shoes'),
+  type('clogs', 'Crocs or slippers', 'shoes'),
+  type('socks', 'Socks', 'socks'),
+  type('watch', 'Watch', 'accessories'),
+  type('ring', 'Ring', 'accessories'),
+  type('necklace', 'Necklace', 'accessories'),
+  type('bag', 'Bag', 'accessories'),
+]
+
+export const DEFAULT_DETAILS = ['Brand', 'Size', 'Material', 'Color']
+
+const UNKNOWN: ClothingType = { id: '', name: 'Other', slot: 'accessories' }
+export const findType = (types: ClothingType[], id: string) => types.find((t) => t.id === id) ?? UNKNOWN
+export const partOf = (t: ClothingType): Part => SLOTS.find((s) => s.id === t.slot)!.part
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+export const findByName = <T extends { name: string }>(list: T[], name: string) => list.find((x) => same(x.name, name))
+
+/** Default details plus every detail already used on a piece. */
+export function detailNames(items: Item[]): string[] {
+  const names = [...DEFAULT_DETAILS]
+  for (const key of items.flatMap((i) => Object.keys(i.details))) if (!names.some((n) => same(n, key))) names.push(key)
+  return names
+}
+
+/** Trims details, drops empty ones, and reuses the spelling of a value entered before ("nike" becomes "Nike"). */
+export function cleanDetails(details: Record<string, string>, items: Item[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, raw] of Object.entries(details)) {
+    const value = raw.trim()
+    if (value) out[key] = valuesOf(items, key).find((v) => same(v, value)) ?? value
+  }
+  return out
+}
+
+/** Values already used for a detail, most used first. */
+export function valuesOf(items: Item[], detail: string): string[] {
+  const count = new Map<string, number>()
+  for (const i of items) {
+    const v = i.details[detail]
+    if (v) count.set(v, (count.get(v) ?? 0) + 1)
+  }
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+}
+
+/** Chosen values by detail name. The key 'Type' holds clothing type ids. */
+export type Filters = Record<string, string[]>
+export interface Search {
+  text: string
+  part: Part | 'all'
+  filters: Filters
+}
+export const TYPE_FILTER = 'Type'
+export const filterCount = (f: Filters) => Object.values(f).reduce((n, v) => n + v.length, 0)
+
+export function toggleFilter(filters: Filters, key: string, value: string): Filters {
+  const now = filters[key] ?? []
+  const next = now.includes(value) ? now.filter((v) => v !== value) : [...now, value]
+  const { [key]: _old, ...rest } = filters
+  return next.length ? { ...rest, [key]: next } : rest
+}
+
+/** Values of one detail widen the result (Nike or Zara). Different details narrow it (Nike and cotton). */
+export function searchItems(items: Item[], types: ClothingType[], s: Search): Item[] {
+  const words = s.text.toLowerCase().split(/\s+/).filter(Boolean)
+  return items.filter((i) => {
+    const t = findType(types, i.kind)
+    if (s.part !== 'all' && partOf(t) !== s.part) return false
+    for (const [key, values] of Object.entries(s.filters)) {
+      const own = key === TYPE_FILTER ? i.kind : i.details[key]
+      if (values.length && (!own || !values.includes(own))) return false
+    }
+    const hay = [i.name, t.name, ...Object.values(i.details)].join(' ').toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}

@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest'
+import { visibleBox } from '../src/photo'
+import { BUILT_IN_TYPES, cleanDetails, detailNames, type Item, searchItems, toggleFilter, TYPE_FILTER, valuesOf } from '../src/wardrobe'
+
+const cardigan = { id: 'my-cardigan', name: 'Cardigan', slot: 'outer' as const }
+const types = [...BUILT_IN_TYPES, cardigan]
+const item = (name: string, kind: string, details: Record<string, string> = {}): Item => ({ id: name, name, kind, owned: true, details, photo: null })
+const items = [
+  item('Swoosh', 'tee', { Brand: 'Nike', Material: 'Cotton' }),
+  item('Plain', 'tee', { Brand: 'Uniqlo', Material: 'Cotton' }),
+  item('Runner', 'tee', { Brand: 'Nike', Material: 'Polyester' }),
+  item('Beanie', 'beanie', { Brand: 'Nike', Material: 'Cotton', Season: 'Winter' }),
+  item('Grey', 'my-cardigan'),
+]
+const find = (s: Partial<Parameters<typeof searchItems>[2]>) => searchItems(items, types, { text: '', part: 'all', filters: {}, ...s }).map((i) => i.name)
+
+test('filters combine across details and widen within one', () => {
+  expect(find({ filters: { [TYPE_FILTER]: ['tee'], Material: ['Cotton'] } })).toEqual(['Swoosh', 'Plain'])
+  expect(find({ filters: { [TYPE_FILTER]: ['tee'], Material: ['Cotton'], Brand: ['Nike'] } })).toEqual(['Swoosh'])
+  expect(find({ filters: { Brand: ['Nike', 'Uniqlo'] } })).toHaveLength(4)
+})
+
+test('custom types and details can be searched and filtered', () => {
+  expect(find({ part: 'top' })).toEqual(['Swoosh', 'Plain', 'Runner', 'Grey'])
+  expect(find({ text: 'cardigan' })).toEqual(['Grey'])
+  expect(find({ text: 'nike cotton' })).toEqual(['Swoosh', 'Beanie'])
+  expect(find({ filters: { Season: ['Winter'] } })).toEqual(['Beanie'])
+  expect(detailNames(items)).toEqual(['Brand', 'Size', 'Material', 'Color', 'Season'])
+})
+
+test('a filter goes away when its last value is removed', () => {
+  const on = toggleFilter({}, 'Brand', 'Nike')
+  expect(on).toEqual({ Brand: ['Nike'] })
+  expect(toggleFilter(on, 'Brand', 'Nike')).toEqual({})
+})
+
+test('details are tidied and keep one spelling', () => {
+  expect(cleanDetails({ Brand: ' nike ', Size: ' ', Material: 'Wool' }, items)).toEqual({ Brand: 'Nike', Material: 'Wool' })
+  expect(valuesOf(items, 'Brand')).toEqual(['Nike', 'Uniqlo'])
+})
+
+test('finds the visible part of a cut-out photo', () => {
+  const px = new Uint8ClampedArray(5 * 4 * 4)
+  for (const [x, y] of [[1, 1], [3, 2]] as const) px[(y * 5 + x) * 4 + 3] = 255
+  expect(visibleBox(px, 5, 4)).toEqual({ left: 1, top: 1, width: 3, height: 2 })
+  expect(visibleBox(new Uint8ClampedArray(16), 2, 2)).toBeNull()
+})
