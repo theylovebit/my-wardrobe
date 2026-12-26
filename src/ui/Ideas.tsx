@@ -4,6 +4,7 @@ import { PhotoField, usePictures } from './Pictures'
 import { shrink } from '../photo'
 import { splitNote } from '../tobuy'
 import { Drawn, messageOf, Sheet } from './bits'
+import { Board } from './Board'
 import { Card } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
@@ -47,13 +48,13 @@ export function Ideas({ data, onBuild }: Props) {
         <h1>Ideas</h1>
         {data.ideas.length > 0 && <button className="main" onClick={() => add()}>Add idea</button>}
       </header>
-      <div className="grid">
+      <Board>
         {data.ideas.map((i) => (
           <Card key={i.id} className="idea" name={i.name} actions={ideaActions(i)} onOpen={() => setOpenId(i.id)}>
             <span className="pic">{i.photoUrl && <img src={i.photoUrl} alt="" loading="lazy" decoding="async" />}</span>
           </Card>
         ))}
-      </div>
+      </Board>
       {data.items && !data.ideas.length && (
         <div className="center">
           <Drawn pieces={['coat', 'pullover', 'scarf']} />

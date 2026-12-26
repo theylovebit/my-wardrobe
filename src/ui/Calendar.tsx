@@ -71,7 +71,7 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
       </div>
       <section aria-label="Chosen day">
         <h2>{dayName(day, today)}</h2>
-        <DayEvents key={day} data={data} day={day} />
+        <DayEvents data={data} day={day} />
         {fit ? (
           <>
             <button className="planned" aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>

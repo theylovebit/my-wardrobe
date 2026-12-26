@@ -4,6 +4,7 @@ import type { Outfit } from '../outfit'
 import { type Post, postedFits } from '../post'
 import { type ClothingType, findType, type Item } from '../wardrobe'
 import { hue, Icon, Picture, pictureOf } from './bits'
+import { Board } from './Board'
 import { Flat } from './Flat'
 import { type Action, Menu } from './Menu'
 
@@ -82,20 +83,17 @@ interface Pieces {
 }
 export function PieceGrid({ shown, types, inOrder, note, actions, onOpen }: Pieces) {
   const tints = tintsFor(shown.map((i) => i.id))
-  return (
-    <div className={inOrder ? 'grid rows' : 'grid'}>
-      {shown.map((i, n) => {
-        const type = findType(types, i.kind)
-        return (
-          <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
-            <span className="pic" style={{ background: tints[n], aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
-              <Picture {...pictureOf(i, type)} />
-            </span>
-          </Card>
-        )
-      })}
-    </div>
-  )
+  const cards = shown.map((i, n) => {
+    const type = findType(types, i.kind)
+    return (
+      <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
+        <span className="pic" style={{ background: tints[n], aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
+          <Picture {...pictureOf(i, type)} />
+        </span>
+      </Card>
+    )
+  })
+  return inOrder ? <div className="grid rows">{cards}</div> : <Board>{cards}</Board>
 }
 
 interface Fits {

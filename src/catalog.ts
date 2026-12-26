@@ -481,8 +481,13 @@ export const isForOthers = (id: string, who: Wearer) => !!who && BY_ID.has(id) &
 export const isWomens = (id: string) => isForOthers(id, 'men') && !isOld(id)
 /** Worn below something else, such as tights. */
 export const isUnder = (kind: string) => has(kind, 'under')
+/** Words to search in, so that "t-shirt", "t shirt" and "tshirt" all find a T-shirt. */
+export function searchable(text: string): string {
+  const low = text.toLowerCase()
+  return `${low} ${low.replace(/[-’']/g, ' ')} ${low.replace(/[-’']/g, '')}`
+}
 /** Whether a type is what someone is looking for, by any of its names. */
 export function isCalled(id: string, name: string, text: string): boolean {
-  const names = `${name} ${BY_ID.get(id)?.also ?? ''} ${groupOf(id) ?? ''}`.toLowerCase().replace(/[-’']/g, ' ')
+  const names = searchable(`${name} ${BY_ID.get(id)?.also ?? ''} ${groupOf(id) ?? ''}`)
   return text.toLowerCase().replace(/[-’']/g, ' ').split(/\s+/).every((word) => names.includes(word))
 }

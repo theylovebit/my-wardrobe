@@ -1,6 +1,17 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 46,
+    date: '2026-12-26',
+    name: 'Even columns',
+    changes: [
+      'The columns in your wardrobe, future pieces and ideas now end close together, without big empty spots. The newest pieces are always at the top, from left to right.',
+      'A piece you delete leaves your posts right away too, and deleting a posted fit asks what to do with its post.',
+      'In the calendar, an event you are typing goes along when you tap another day, and today’s birthdays are easy to see on a phone.',
+      'Searching for “tshirt” finds T-shirts.',
+    ],
+  },
+  {
     version: 45,
     date: '2026-12-26',
     name: 'Birthdays, events and future pieces in order',

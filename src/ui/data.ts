@@ -90,13 +90,20 @@ export function useWardrobe(store: Store) {
     setPosts(now.current.posts)
   }
 
+  async function dropPost(post: Post) {
+    await store.removePost(post)
+    now.current.posts = now.current.posts.filter((p) => p.id !== post.id)
+    setPosts(now.current.posts)
+  }
+
   /** Makes the pictures of these posted fits again, one after the other. A post keeps a name of its own, but follows the fit if both had the same old name. */
-  async function refreshPosts(fits: string[], oldName?: string) {
+  async function refreshPosts(fits: string[], oldName?: string, /** A piece that is about to be deleted. */ without?: string) {
     for (const id of fits.filter((f) => postOf(now.current.posts, f))) {
       behind.current.add(id)
       const work = queue.current.then(async () => {
         const { items, outfits, posts, types } = now.current
-        const fit = outfits.find((o) => o.id === id)
+        const whole = outfits.find((o) => o.id === id)
+        const fit = whole && { ...whole, pieces: whole.pieces.filter((p) => p !== without) }
         const post = postOf(posts, id)
         if (fit && post && items.some((i) => fit.pieces.includes(i.id))) {
           const { picture, pieces } = await pictureOfFit(fit, items, types, (path) => store.openPhoto(path))
@@ -106,7 +113,8 @@ export function useWardrobe(store: Store) {
       })
       queue.current = work.catch(() => {})
       await work.catch((e) => {
-        throw new Error(`Your change is saved, but the post of this fit still shows the old one. Save again to retry. ${messageOf(e)}`)
+        if (without) throw new Error(`Nothing is deleted yet, because a post with this piece could not be changed. Try again. ${messageOf(e)}`)
+        throw new Error(`Your change is saved, but the post of “${now.current.outfits.find((o) => o.id === id)?.name}” still shows the old one. Save that fit again to retry. ${messageOf(e)}`)
       })
     }
   }
@@ -136,9 +144,20 @@ export function useWardrobe(store: Store) {
       return saved
     },
     async removeItem(item: Item) {
+      const fits = now.current.outfits.filter((o) => o.pieces.includes(item.id))
+      // A post with only this piece has nothing left to show.
+      for (const o of fits.filter((f) => f.pieces.length === 1)) {
+        const post = postOf(now.current.posts, o.id)
+        if (post) await dropPost(post)
+      }
+      // Posts go first, so that others never see a piece that is gone here.
+      await refreshPosts(fits.map((o) => o.id), undefined, item.id)
       await store.removeItem(item)
+      const without = (all: Outfit[]) => all.map((o) => ({ ...o, pieces: o.pieces.filter((id) => id !== item.id) }))
+      now.current.items = now.current.items.filter((i) => i.id !== item.id)
+      now.current.outfits = without(now.current.outfits)
       setItems((all) => all?.filter((i) => i.id !== item.id))
-      setOutfits((all) => all.map((o) => ({ ...o, pieces: o.pieces.filter((id) => id !== item.id) })))
+      setOutfits(without)
     },
     async addType(name: string, slot: Slot) {
       const t = await store.addType(name, slot)
@@ -179,10 +198,7 @@ export function useWardrobe(store: Store) {
       if (post) putPost(await store.updatePost({ ...post, ...words, pieces: made.pieces }, made.picture, true))
       else putPost(await store.addPost({ id: crypto.randomUUID(), ...words, pieces: made.pieces, outfit_id: fit.id, created_at: new Date().toISOString() }, made.picture))
     },
-    async removePost(post: Post) {
-      await store.removePost(post)
-      setPosts((all) => all.filter((p) => p.id !== post.id))
-    },
+    removePost: dropPost,
     async setFavorite(id: string, favorite: boolean) {
       await store.setFavorite(id, favorite)
       setOutfits((all) => all.map((o) => (o.id === id ? { ...o, favorite } : o)))

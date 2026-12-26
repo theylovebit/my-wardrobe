@@ -87,6 +87,7 @@ test('the common types come first, and those made for others only with "Show all
   // Nothing is out of reach.
   expect(findTypes('full', allTypes([], 'men'), '').map((t) => t.id)).toContain('dress')
   expect(findTypes('tops', allTypes([], 'men'), 'heels').length).toBeGreaterThan(5)
+  for (const text of ['tshirt', 'T-shirt', 't shirt']) expect(findTypes('tops', allTypes([], 'men'), text)[0]!.name).toBe('T-shirt')
   expect(findTypes('tops', allTypes([], 'women'), 'pantyhose').map((t) => t.name)).toEqual(['Tights'])
   // A type of their own replaces the built-in one with that name.
   expect(allTypes([cardigan], 'men').map((t) => t.id)).not.toContain('cardigan')

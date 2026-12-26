@@ -12,6 +12,8 @@ export interface Action {
   ask?: string
   /** Says yes to that, "Delete for good" unless it is something else. */
   yes?: string
+  /** Another way to say yes, which does more or less. */
+  or?: { name: string; run: () => unknown }
   /** Marks the one that is chosen now. Only for a list to choose from. */
   on?: boolean
 }
@@ -124,6 +126,7 @@ function List({ button, actions, onClose }: { button: HTMLElement; actions: Acti
           <p>{asking.ask}</p>
           <button type="button" onClick={() => setAsking(undefined)}>Keep it</button>
           <button type="button" className="main" disabled={busy} onClick={() => void run(asking)}>{asking.yes ?? 'Delete for good'}</button>
+          {asking.or && <button type="button" disabled={busy} onClick={() => void run({ ...asking, ...asking.or })}>{asking.or.name}</button>}
         </>
       ) : (
         actions.map((a) => <button key={a.name} type="button" aria-pressed={a.on} disabled={busy} onClick={() => (a.ask ? setAsking(a) : void run(a))}>{(busy && a.name === running?.name && a.wait) || a.name}{a.on && <Icon name="check" />}</button>)

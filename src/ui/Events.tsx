@@ -11,12 +11,21 @@ export function DayEvents({ data, day }: { data: WardrobeData; day: string }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const known = !!form && data.events.some((e) => e.id === form.id)
+  const [at, setAt] = useState(day)
+  const saved = data.events.find((e) => e.id === form?.id)
+  const known = !!saved
   const change = (part: Partial<Event>) => form && setForm({ ...form, ...part })
   const show = (e?: Event) => {
     setForm(e)
     setAsking(false)
     setProblem('')
+  }
+
+  // Another day was tapped. What is being typed goes along, and an empty or unchanged form closes.
+  if (at !== day) {
+    setAt(day)
+    const changed = saved ? JSON.stringify(saved) !== JSON.stringify(form) : !!form?.name.trim()
+    show(form && changed ? (saved ? form : { ...form, day }) : undefined)
   }
 
   async function run(job: () => Promise<void>) {

@@ -8,34 +8,50 @@ import type { Action } from './Menu'
 const favorite = (on: boolean | undefined, run: () => unknown): Action => ({ name: on ? 'Remove from favorites' : 'Add to favorites', run })
 
 /** What the three dots of a fit offer. done runs after a copy or a delete. */
-export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) => void, done?: () => void): Action[] => [
-  { name: 'Arrange', run: () => onEdit({ ...o, arranging: true }) },
-  { name: 'Edit', run: () => onEdit(o) },
-  // Future pieces are only for the person themselves.
-  ...(o.future || !o.pieces.length ? [] : [{ name: postOf(data.posts, o.id) ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
-  {
-    name: 'Copy',
-    run: async () => {
-      await data.saveOutfit({ ...o, id: crypto.randomUUID(), name: `${o.name} copy`.slice(0, 120), favorite: false })
-      done?.()
+export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) => void, done?: () => void): Action[] => {
+  const post = postOf(data.posts, o.id)
+  const remove = async () => {
+    await data.removeOutfit(o.id)
+    done?.()
+  }
+  return [
+    { name: 'Arrange', run: () => onEdit({ ...o, arranging: true }) },
+    { name: 'Edit', run: () => onEdit(o) },
+    // Future pieces are only for the person themselves.
+    ...(o.future || !o.pieces.length ? [] : [{ name: post ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
+    {
+      name: 'Copy',
+      run: async () => {
+        await data.saveOutfit({ ...o, id: crypto.randomUUID(), name: `${o.name} copy`.slice(0, 120), favorite: false })
+        done?.()
+      },
     },
-  },
-  favorite(o.favorite, () => data.setFavorite(o.id, !o.favorite)),
-  {
-    name: 'Delete',
-    ask: `Delete “${o.name}”?`,
-    run: async () => {
-      await data.removeOutfit(o.id)
-      done?.()
+    favorite(o.favorite, () => data.setFavorite(o.id, !o.favorite)),
+    {
+      name: 'Delete',
+      ...(post
+        ? {
+            ask: `Delete “${o.name}”? You posted this fit, so others can still see the post if you keep it.`,
+            yes: 'Delete fit and post',
+            run: async () => {
+              await data.removePost(post)
+              await remove()
+            },
+            or: { name: 'Delete only the fit', run: remove },
+          }
+        : { ask: `Delete “${o.name}”?`, run: remove }),
     },
-  },
-]
+  ]
+}
 
 export const deletePiece = (i: Item, data: WardrobeData, done?: () => void): Action => {
-  const fits = data.outfits.filter((o) => o.pieces.includes(i.id)).map((o) => o.name)
+  const fits = data.outfits.filter((o) => o.pieces.includes(i.id))
+  const names = (all: Outfit[]) => all.map((o) => o.name).join(', ')
+  const posted = fits.filter((o) => postOf(data.posts, o.id))
+  const alone = posted.filter((o) => o.pieces.length === 1)
   return {
     name: 'Delete',
-    ask: `Delete “${i.name}”?${fits.length ? ` It also comes out of: ${fits.join(', ')}.` : ''}`,
+    ask: `Delete “${i.name}”?${fits.length ? ` It also comes out of: ${names(fits)}.` : ''}${posted.length > alone.length ? ' Your posts change too.' : ''}${alone.length ? ` Nothing is left to show in the post of: ${names(alone)}, so that is deleted too.` : ''}`,
     run: async () => {
       await data.removeItem(i)
       done?.()

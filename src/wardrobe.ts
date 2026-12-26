@@ -1,4 +1,4 @@
-import { CATALOG, commonness, groupOf, isCalled, isForOthers, isOld, isRare, type Wearer } from './catalog'
+import { CATALOG, commonness, groupOf, isCalled, isForOthers, isOld, isRare, searchable, type Wearer } from './catalog'
 import type { Frame } from './photo'
 import { tidySize } from './sizes'
 import type { ToBuy } from './tobuy'
@@ -177,7 +177,7 @@ export function searchItems(items: Item[], types: ClothingType[], s: Search): It
       const own = key === TYPE_FILTER ? [i.kind] : partsOf(i.details[key] ?? '')
       if (values.length && !own.some((v) => values.includes(v))) return false
     }
-    const hay = [i.name, t.name, PARTS.find((p) => p.id === partOf(t))?.name, ...Object.values(i.details)].join(' ').toLowerCase()
+    const hay = searchable([i.name, t.name, PARTS.find((p) => p.id === partOf(t))?.name, ...Object.values(i.details)].join(' '))
     return words.every((w) => hay.includes(w))
   })
 }

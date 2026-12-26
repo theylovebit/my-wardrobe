@@ -93,18 +93,20 @@ label input { font-weight: 400; font-size: 16px; }
 .row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px -16px 0; padding: 4px 16px; }
 .row > * { flex: none; }
 
-.grid { columns: 2; column-gap: 12px; margin-top: 16px; }
+.grid { margin-top: 16px; }
+.masonry { --across: 12px; --down: 16px; --least: 230px; position: relative; }
+.masonry > .card { position: absolute; margin: 0; }
 .new { margin-top: 12px; }
 .card.idea .pic { padding: 0; background: var(--tile); }
 .card.idea .pic img { height: auto; min-height: 80px; border-radius: 0; }
 .look { display: block; max-width: 100%; max-height: 56dvh; margin: auto; border-radius: 18px; }
-.rows { columns: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 12px; }
+.rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 12px; }
 .choice { display: flex; align-items: center; gap: 4px; min-height: 40px; margin-top: 10px; padding: 0 4px; font-weight: 500; color: var(--soft); }
 .choice .ico { width: 18px; height: 18px; }
 .menu [aria-pressed] { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .menu [aria-pressed='true'] { font-weight: 600; }
 .menu [aria-pressed] .ico { width: 18px; height: 18px; color: var(--go); }
-.card { display: block; width: 100%; padding: 0; text-align: left; border-radius: 18px; break-inside: avoid; margin-bottom: 16px; }
+.card { display: block; width: 100%; padding: 0; text-align: left; border-radius: 18px; margin-bottom: 16px; }
 .card .pic { display: block; padding: 16px; border-radius: 18px; overflow: hidden; }
 .card .tile { position: relative; display: block; width: 100%; min-height: 0; padding: 0; border-radius: 18px; text-align: left; }
 .card:hover .pic { filter: brightness(1.08); }
@@ -393,7 +395,7 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .day.past:not([aria-pressed='true']) { opacity: 0.6; }
 .day[aria-current] b, .day[aria-current]:has(.flat) b { background: var(--go); color: var(--on-go); }
 .day[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--ink); }
-.day .mark { position: absolute; right: 3px; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
+.day .mark { position: absolute; z-index: 1; left: 3px; bottom: 3px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
 .day .mark .ico { width: 14px; height: 14px; }
 .events { display: grid; gap: 8px; justify-items: start; }
 .events .box { width: 100%; }
@@ -561,10 +563,11 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   .calendar { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
   .days { gap: 8px; }
   .day { height: 108px; }
+  .day .mark { left: auto; right: 3px; top: 4px; bottom: auto; }
   .page { padding: 34px 36px; }
   .row { margin-inline: 0; padding-inline: 3px; }
-  .grid { columns: auto 230px; column-gap: 20px; }
-  .rows { columns: auto; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 20px; }
+  .masonry { --across: 20px; --down: 22px; }
+  .rows { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 20px; }
   dialog .rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   dialog:has(.split) { max-width: min(1000px, 92vw); }
   .split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 26px; align-items: start; }

@@ -1,4 +1,4 @@
-import { familyOf } from './catalog'
+import { familyOf, searchable } from './catalog'
 import type { Arranged } from './arrange'
 import type { Background } from './background'
 import { type ClothingType, findType, type Item, type Slot } from './wardrobe'
@@ -49,7 +49,7 @@ export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[],
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   return fits.filter((o) => {
     const pieces = items.filter((i) => o.pieces.includes(i.id))
-    const hay = [o.name, ...pieces.flatMap((i) => [i.name, findType(types, i.kind).name])].join(' ').toLowerCase()
+    const hay = searchable([o.name, ...pieces.flatMap((i) => [i.name, findType(types, i.kind).name])].join(' '))
     return words.every((w) => hay.includes(w))
   })
 }
