@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import type { NewPhoto } from '../data/store'
-import { sizeRows, usesCut } from '../sizes'
+import { isJeans, sizeRows, usesCut } from '../sizes'
 import { MOST, readPrice } from '../tobuy'
 import { cleanDetails, COMMON_VALUES, detailNames, findByName, findType, type Item, type Part, PARTS, partOf, type Slot, SLOTS, valuesOf } from '../wardrobe'
 import { pieceNames } from '../names'
@@ -9,7 +9,7 @@ import type { WardrobeData } from './data'
 import { NameIdeas } from './NameIdeas'
 import { SizeGuide } from './SizeGuide'
 import { Tags } from './Tags'
-import { TouchUp } from './TouchUp'
+import { TouchUpSheet } from './TouchUp'
 import { useColors } from './useColors'
 import { usePhoto } from './usePhoto'
 
@@ -35,6 +35,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   const [kind, setKind] = useState(start.kind)
   const [details, setDetails] = useState(start.details)
   const [toBuy, setToBuy] = useState(start.to_buy)
+  const [favorite, setFavorite] = useState(!!start.favorite)
   const [price, setPrice] = useState(start.to_buy?.price?.toString() ?? '')
   const [asking, setAsking] = useState(false)
   const [newType, setNewType] = useState<{ name: string; slot: Slot }>()
@@ -44,7 +45,6 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
 
   const photo = usePhoto(start, data.openPhoto)
   const [touching, setTouching] = useState(false)
-  const touchUp = touching && photo.useCut && photo.step
   const [guide, setGuide] = useState(false)
   const type = findType(types, kind)
   const { photo: colors = [] } = useColors({ photo: photo.url })
@@ -101,6 +101,7 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           ...start,
           name: name.trim() || type.name,
           kind,
+          favorite,
           details: cleanDetails(details, items.filter((i) => i.id !== start.id)),
           to_buy: toBuy && { ...toBuy, note: toBuy.note.trim(), price: cost },
         },
@@ -127,22 +128,16 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
   return (
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={save}>
-        {touchUp ? (
-          <TouchUp base={touchUp.base} cut={touchUp} busy={!!photo.status} turned={photo.degrees} onTurn={photo.turnTo} onUndo={photo.canUndo ? photo.undo : undefined} onStroke={photo.brushed} onPatch={photo.erase} />
-        ) : (
-          <div className="big" aria-busy={!!photo.status}>
-            {photo.url || kind ? <Picture url={photo.url} type={type} color={details.Color} /> : <p className="soft">Add a photo, or choose what it is first</p>}
-          </div>
-        )}
-        {touchUp && !photo.keptOriginal && <p className="soft small">The original of this photo wasn’t kept, so only what you rub out now can come back. Choose the photo again to bring back more.</p>}
+        <div className="big" aria-busy={!!photo.status}>
+          {photo.url || kind ? <Picture url={photo.url} type={type} color={details.Color} /> : <p className="soft">Add a photo, or choose what it is first</p>}
+        </div>
         {photo.status && <p className="soft small" role="status">{photo.status}</p>}
         {photo.problem && <p className="problem" role="alert">{photo.problem}</p>}
-        {(photo.hasBoth || photo.canTouchUp || photo.canUndo) && (
+        {(photo.hasBoth || photo.canTouchUp) && (
           <div className="wrap">
             {photo.hasBoth && <Chip on={photo.useCut} onClick={() => photo.setUseCut(true)}>Cut out</Chip>}
             {photo.hasBoth && <Chip on={!photo.useCut} onClick={() => photo.setUseCut(false)}>Original photo</Chip>}
-            {photo.canTouchUp && <Chip on={!!touchUp} onClick={() => { setTouching(!touchUp); if (!touchUp) photo.startTouchUp() }}>Touch up</Chip>}
-            {photo.canUndo && !touchUp && <Chip onClick={photo.undo}>Undo</Chip>}
+            {photo.canTouchUp && <Chip onClick={() => { photo.startTouchUp(); setTouching(true) }}>Touch up</Chip>}
           </div>
         )}
         <label className="file">
@@ -227,13 +222,14 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
               Note or link
               <input maxLength={500} placeholder="Shop link, or for rainy days" value={toBuy.note} onChange={(e) => setToBuy({ ...toBuy, note: e.target.value })} />
             </label>
+            <div className="wrap"><Chip on={favorite} onClick={() => setFavorite(!favorite)}>I want this most</Chip></div>
           </>
         )}
 
         {(sizes.length > 0 || 'Size' in details) && (
           <div>
             <Tags key={type.slot} name="Size" rows={sizes} value={details.Size ?? ''} onChange={(v) => setDetails({ ...details, Size: v })} />
-            {!settings.cut && usesCut(type) && <p className="soft small hint">Choose men’s or women’s sizes once in your profile’s settings to see the numbers.</p>}
+            {!settings.cut && usesCut(type) && !isJeans(type) && <p className="soft small hint">Choose men’s or women’s sizes once in your profile’s settings to see the numbers.</p>}
             {usesCut(type) && <button type="button" className="link" onClick={() => setGuide(true)}>What do these sizes mean?</button>}
           </div>
         )}
@@ -278,7 +274,8 @@ export function EditSheet({ title, submit, start, data, onClose, onSave, onSever
           <button className="main" disabled={busy || !kind || !!newType}>{busy ? (photo.status ? 'Finishing the photo…' : 'Saving…') : submit}</button>
         </div>
       </form>
-      {guide && <SizeGuide settings={settings} start={type.slot === 'shoes' ? 'shoes' : 'clothing'} onClose={() => setGuide(false)} />}
+      {guide && <SizeGuide settings={settings} start={type.slot === 'shoes' ? 'shoes' : isJeans(type) ? 'jeans' : 'clothing'} onClose={() => setGuide(false)} />}
+      {touching && <TouchUpSheet photo={photo} onClose={() => setTouching(false)} />}
     </Sheet>
   )
 }

@@ -144,7 +144,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
                 <Picture {...pictureOf(i, findType(types, i.kind))} />
                 {draft.pieces.includes(i.id) && <i className="done"><Icon name="check" /></i>}
               </span>
-              {i.name}
+              <span className="clamp">{i.name}</span>
             </button>
           ))}
           {!options.length && <p className="soft small">{from === 'own' ? 'Your wardrobe has nothing for this yet.' : 'Add a piece you’re thinking of buying, or switch to your wardrobe.'}</p>}

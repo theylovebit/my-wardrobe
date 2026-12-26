@@ -21,6 +21,8 @@ const ICONS = {
   behind: 'M9 9H20V20H9ZM5.5 15H4V4H15V5.5',
   left: 'M4 4V9H9M4.6 9A8 8 0 1 1 4 13.5',
   right: 'M20 4V9H15M19.4 9A8 8 0 1 0 20 13.5',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  pencil: 'M4 20L5 15.5 16.5 4 20 7.5 8.5 19ZM13.5 7L17 10.5',
   close: 'M6 6L18 18M18 6L6 18',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */
@@ -53,12 +55,23 @@ export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onCli
   return <button type="button" className="chip" aria-pressed={on} {...rest} />
 }
 
-export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
+interface SheetProps {
+  title: string
+  action?: ReactNode
+  /** Fills the whole phone screen, and most of a computer's. */
+  full?: boolean
+  /** Gives false to keep the sheet open, for example to ask about unsaved changes first. */
+  guard?: () => boolean
+  onClose: () => void
+  children: ReactNode
+}
+export function Sheet({ title, action, full, guard, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const leaving = useRef(false)
   /** Lets the sheet slide away first. A sheet that stays open, for example to ask something, comes back. */
   function leave() {
     if (leaving.current) return
+    if (guard && !guard()) return false
     if (calm()) return onClose()
     leaving.current = true
     const timing = { duration: 160, easing: 'ease-in', fill: 'forwards' } as const
@@ -91,7 +104,7 @@ export function Sheet({ title, action, onClose, children }: { title: string; act
         leave()
       }}
     >
-      <div className="sheet">
+      <div className={full ? 'sheet full' : 'sheet'}>
         <header>
           <h2>{title}</h2>
           {action}

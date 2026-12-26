@@ -1,6 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
 
 const card = (page: Page, name: string) => page.locator('.card', { hasText: name })
+/** Opens the three dots of a card, or of the open sheet, and picks something there. */
+async function menu(at: ReturnType<Page['locator']>, name: string) {
+  await at.getByRole('button', { name: 'More options' }).click()
+  await at.getByRole('group', { name: 'Options' }).getByRole('button', { name, exact: true }).click()
+}
 
 /** A red square on a see-through ground, like a cut-out shop picture. */
 const cutOutPicture = (page: Page, sleeves = false) =>
@@ -14,7 +19,7 @@ const cutOutPicture = (page: Page, sleeves = false) =>
     return c.toDataURL('image/png').split(',')[1]!
   }, sleeves)
 
-const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets' }
+const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
   await page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: type, exact: true }).click()
@@ -63,9 +68,8 @@ test('add, filter, edit and remove clothes', async ({ page }) => {
   await page.reload()
   await expect(card(page, 'Blue tee')).toBeVisible()
 
-  await card(page, 'Winter hat').click()
-  await page.getByRole('button', { name: 'Remove', exact: true }).click()
-  await page.getByRole('button', { name: 'Remove for good' }).click()
+  await menu(card(page, 'Winter hat'), 'Delete')
+  await page.getByRole('button', { name: 'Delete for good' }).click()
   await expect(page.locator('.card')).toHaveCount(2)
 })
 
@@ -160,8 +164,7 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await expect(card(page, 'Weekend')).toBeVisible()
 
   await page.reload()
-  await card(page, 'Weekend').click()
-  await button('Copy').click()
+  await menu(card(page, 'Weekend'), 'Copy')
   await expect(page.locator('.card')).toHaveCount(2)
   await card(page, 'Weekend copy').click()
   await button('Edit').click()
@@ -173,19 +176,27 @@ test('build a fit with layers and socks, then edit, copy and delete it', async (
   await button('Save fit').click()
   await card(page, 'No tee').click()
   await expect(page.getByRole('dialog').getByRole('group')).toHaveAccessibleName('Outfit: Blue jeans, Denim jacket, Red sneakers, White socks')
-  await button('Delete').click()
+  await menu(page.getByRole('dialog'), 'Delete')
   await button('Delete for good').click()
   await expect(page.locator('.card')).toHaveCount(1)
 
   // Removing a piece says which fits it comes out of.
   await button('Wardrobe').click()
   await card(page, 'White tee').click()
-  await button('Remove').click()
+  await menu(page.getByRole('dialog'), 'Delete')
   await expect(page.getByText('It also comes out of: Weekend.')).toBeVisible()
+  // Escape and the back button close the menu, and not the sheet below it.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBeTruthy()
+  await page.getByRole('dialog').getByRole('button', { name: 'More options' }).click()
+  await page.goBack()
+  await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
 
 test('keep a to-buy list and move what is bought to the wardrobe', async ({ page }) => {
-  const row = (name: string) => page.locator('.list li', { hasText: name })
+  const row = (name: string) => page.locator('.wish', { hasText: name })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const tick = (name: string) => page.getByRole('checkbox', { name: `Bought ${name}` })
   const save = async (name: string) => {
@@ -215,8 +226,23 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await expect(page.getByText('3 pieces to go')).toBeVisible()
-  await expect(row('Rain jacket')).toContainText('€59.90 each · 2 to buy · For autumn')
-  await expect(page.getByText('€119.80 plus 1 without a price')).toBeVisible()
+  await expect(row('Rain jacket')).toContainText(/€59.90 each.*2 to buy.*For autumn/)
+  const budget = page.getByRole('region', { name: 'Budget' })
+  await expect(budget).toContainText('€119.80')
+  await expect(budget).toContainText('plus 1 without a price')
+  await button('Set a budget').click()
+  await page.getByLabel('For everything on your list').fill('100')
+  await save('Save budget')
+  await expect(budget).toContainText('€19.80 over your budget')
+  await button('Change budget').click()
+  await page.getByLabel('For everything on your list').fill('150')
+  await save('Save budget')
+  await expect(budget).toContainText('€30.20 left in your budget')
+
+  // What is wanted most comes first.
+  await expect(page.locator('.board-groups h2')).toHaveText(['Jackets', 'Shoes'])
+  await menu(row('Black boots'), 'Want most')
+  await expect(page.locator('.board-groups h2')).toHaveText(['Want most', 'Jackets'])
   await expect(row('Rain jacket').getByRole('link')).toHaveAttribute('href', 'https://shop.example/jacket')
 
   // What is on the list is not in the wardrobe, and cannot be put in a normal fit.
@@ -249,10 +275,14 @@ test('keep a to-buy list and move what is bought to the wardrobe', async ({ page
   await expect(card(page, 'Black boots').locator('img')).toBeVisible()
 
   await button('To buy').click()
-  await row('Rain jacket').getByRole('button', { name: /Rain jacket/ }).first().click()
-  await button('Remove').click()
-  await save('Really remove?')
+  await menu(row('Rain jacket'), 'Take off the list')
+  await button('Take it off').click()
   await expect(page.getByText('Nothing to buy')).toBeVisible()
+
+  // What was bought is remembered with its price.
+  await page.getByText('Bought before').click()
+  await expect(page.getByText('You spent €59.90 on these.')).toBeVisible()
+  await expect(page.locator('.bought li')).toHaveCount(2)
 })
 
 test('the background is removed while the form stays usable', async ({ page }) => {
@@ -329,6 +359,10 @@ test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
   await card(page, 'Boots').click()
   await page.getByRole('button', { name: 'Edit' }).click()
   await expect(size.getByRole('button', { name: 'EU 43', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // Half sizes wait behind "Other".
+  await expect(size.getByRole('button', { name: '10', exact: true })).toBeVisible()
+  await expect(size.getByRole('button', { name: '10.5', exact: true })).toHaveCount(0)
+  await size.getByRole('button', { name: 'Other…' }).click()
   await expect(size.getByRole('button', { name: '10.5', exact: true })).toBeVisible()
 })
 
@@ -366,14 +400,28 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
   await canvas.click()
   const undo = page.getByRole('button', { name: 'Undo' })
   await undo.click()
-  await expect(undo).toHaveCount(0)
-  await touchUp.click()
+  await expect(undo).toBeDisabled()
+
+  // Leaving with changes asks first, also with the back button, and then nothing has changed.
+  await canvas.click()
+  await expect(undo).toBeEnabled()
+  const ask = page.getByRole('dialog', { name: 'Leave without saving?' })
+  await page.goBack()
+  await expect(ask).toBeVisible()
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(ask).toHaveCount(0)
+  await expect(undo).toBeEnabled()
+  await page.getByRole('dialog', { name: 'Touch up' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Leave', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect.poll(() => alpha(big)).toEqual([255, 255])
+  await expect(page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: 'Pants' })).toHaveAttribute('aria-pressed', 'true')
+
   await touchUp.click()
   await page.getByRole('button', { name: 'Patch', exact: true }).click()
   await canvas.click()
-  await expect(undo).toBeVisible()
-  await touchUp.click()
+  await expect(undo).toBeEnabled()
+  await page.getByRole('button', { name: 'Save photo' }).click()
   await expect.poll(() => alpha(big)).toEqual([0, 255])
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -442,9 +490,10 @@ test('plan a future fit, buy what is missing, and move it to outfits', async ({ 
     await expect(page.locator('.toget')).toContainText('On your list')
     await button('Close').click()
     await nav('To buy').click()
+    await expect(card(page, 'Leather jacket')).toContainText('For Concert')
   }
   await list()
-  await page.locator('.entry', { hasText: 'Leather jacket' }).click()
+  await card(page, 'Leather jacket').click()
   await button('Remove').click()
   await button('Really remove?').click()
   await expect(page.getByText('Nothing to buy')).toBeVisible()
@@ -599,7 +648,7 @@ test('plan fits for days, change them, and see them in the calendar', async ({ p
   await button('Previous month').click()
   await button('Today: Gym').click()
   await button('Open Gym').click()
-  await button('Delete').click()
+  await menu(page.getByRole('dialog'), 'Delete')
   await button('Delete for good').click()
   await expect(button('Today')).toBeVisible()
 })
@@ -722,7 +771,7 @@ test('a lost part is brought back with the brush, also after saving', async ({ p
   await button('Rub out').click()
   await page.getByLabel('Brush size').fill('20')
   await paint([0.7, 0.2], [0.7, 0.6])
-  await button('Touch up').click()
+  await button('Save photo').click()
   await expect.poll(shape).toBeLessThan(1.4)
   await button('Add to wardrobe').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -733,8 +782,8 @@ test('a lost part is brought back with the brush, also after saving', async ({ p
   await expect.poll(shape).toBeLessThan(1.4)
   await button('Touch up').click()
   await paint([0.68, 0.3], [0.68, 0.5])
-  await expect(button('Undo')).toBeVisible()
-  await button('Touch up').click()
+  await expect(button('Undo')).toBeEnabled()
+  await button('Save photo').click()
   await expect.poll(shape).toBeGreaterThan(1.4)
   await button('Save').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -781,26 +830,28 @@ test('zoom with buttons, wheel and two fingers, and turn a photo', async ({ page
   await send('touchMove', -20)
   await send('touchEnd')
   await expect(zoom).toHaveText('200%')
-  await expect(button('Undo')).toHaveCount(0)
+  await expect(button('Undo')).toBeDisabled()
   // One finger does paint.
   await send('touchStart', -40)
   await send('touchMove', 0)
   await send('touchEnd')
   await button('Undo').click()
-  await expect(button('Undo')).toHaveCount(0)
+  await expect(button('Undo')).toBeDisabled()
 
   // The red block is 100 by 60, so it is taller than wide after a quarter turn.
   const shape = () => page.locator('.big img').evaluate((i: HTMLImageElement) => Math.round((i.naturalWidth / i.naturalHeight) * 10) / 10)
+  await button('Rotate').click()
   await button('Turn right').click()
-  await expect(button('Undo')).toBeVisible()
-  await button('Touch up').click()
+  await expect(button('Undo')).toBeEnabled()
+  await button('Save photo').click()
   await expect.poll(shape).toBe(0.6)
   await button('Touch up').click()
+  await button('Rotate').click()
   await button('Turn left').click()
-  await expect(button('Undo')).toHaveCount(0)
+  await expect(button('Undo')).toBeDisabled()
   await page.getByLabel('Straighten').fill('30')
-  await expect(button('Undo')).toBeVisible()
-  await button('Touch up').click()
+  await expect(button('Undo')).toBeEnabled()
+  await button('Save photo').click()
   await expect.poll(shape).toBe(1.1)
   await button('Add to wardrobe').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -996,7 +1047,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await expect(page.getByRole('heading', { name: 'New future fit' })).toBeVisible()
   await button('Close').click()
   await card(page, 'Storm day').click()
-  await button('Delete').click()
+  await menu(page.getByRole('dialog'), 'Delete')
   await button('Delete for good').click()
   await expect(page.getByText('No ideas yet')).toBeVisible()
 })
@@ -1190,12 +1241,27 @@ test('arrange a fit with mouse, fingers and buttons, keep it, and go back to the
   expect(shown.turn).toBe(kept.turn)
   expect(shown.width).toBeCloseTo(kept.width, 0)
 
-  await card(page, 'Tilted').click()
-  await button('Arrange').click()
+  await menu(card(page, 'Tilted'), 'Arrange')
   await button('Reset').click()
   await expect.poll(async () => (await styleOf()).turn).toBe(0)
   await button('Name and save').click()
   await button('Save fit').click()
   await expect(card(page, 'Tilted')).toBeVisible()
   expect((await styleOf(card(page, 'Tilted').locator('.piece').first())).turn).toBe(0)
+})
+
+test('pieces can be favorites, from the three dots or the heart, and are found together', async ({ page }) => {
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Blue jeans', 'Jeans')
+  const chip = page.getByRole('button', { name: 'Favorites', exact: true })
+  await expect(chip).toHaveCount(0)
+  await menu(card(page, 'Blue jeans'), 'Add to favorites')
+  await chip.click()
+  await expect(page.locator('.card')).toHaveText([/Blue jeans/])
+  await page.reload()
+  await chip.click()
+  await card(page, 'Blue jeans').click()
+  await page.getByRole('button', { name: 'Favorite', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('.card')).toHaveCount(2)
 })

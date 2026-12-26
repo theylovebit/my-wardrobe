@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import type { ClothingType, Item } from '../wardrobe'
-import { messageOf, Picture, pictureOf, Sheet } from './bits'
+import { Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
+import { type Action, Menu } from './Menu'
 
 interface Props {
   item: Item
@@ -10,28 +11,27 @@ interface Props {
   onBuild: () => void
   onClose: () => void
   onEdit: () => void
-  onRemove: () => Promise<void>
+  onFavorite: () => Promise<unknown>
+  /** What the three dots offer. */
+  actions: Action[]
   worn?: string
   children?: ReactNode
 }
 
-export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRemove, worn, children }: Props) {
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
+export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFavorite, actions, worn, children }: Props) {
   const [problem, setProblem] = useState('')
 
-  async function remove() {
-    setBusy(true)
-    try {
-      await onRemove()
-    } catch (e) {
-      setProblem(messageOf(e))
-      setBusy(false)
-    }
-  }
-
   return (
-    <Sheet title={item.name} onClose={onClose}>
+    <Sheet
+      title={item.name}
+      onClose={onClose}
+      action={
+        <>
+          <button className="icon heart" aria-label="Favorite" aria-pressed={!!item.favorite} onClick={() => onFavorite().catch((e) => setProblem(messageOf(e)))}><Icon name="heart" /></button>
+          <Menu actions={actions} />
+        </>
+      }
+    >
       <div className="split">
       <div className="big"><Picture {...pictureOf(item, type)} /></div>
       <div className="stack">
@@ -58,22 +58,11 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onRem
         )}
       </dl>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {asking ? (
-        <>
-        {outfits.length > 0 && <p>It also comes out of: {outfits.join(', ')}.</p>}
-        <div className="btns">
-          <button className="quiet" onClick={() => setAsking(false)}>Keep it</button>
-          <button className="main" disabled={busy} onClick={remove}>Remove for good</button>
-        </div>
-        </>
-      ) : (
-        <div className="btns">
-          {children && <div className="wide more">{children}</div>}
-          <button className="quiet" onClick={() => setAsking(true)}>Remove</button>
-          <button className="quiet" onClick={onEdit}>Edit</button>
-          <button className="main wide" onClick={onBuild}>Build a fit with this</button>
-        </div>
-      )}
+      <div className="btns">
+        {children && <div className="wide more">{children}</div>}
+        <button className="quiet" onClick={onEdit}>Edit</button>
+        <button className="main" onClick={onBuild}>Build a fit with this</button>
+      </div>
       </div>
       </div>
     </Sheet>

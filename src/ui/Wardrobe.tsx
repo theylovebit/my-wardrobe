@@ -6,6 +6,7 @@ import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
 import { SortSelect } from './SortSelect'
 import { Chip, Drawn } from './bits'
+import { deletePiece, pieceActions } from './actions'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
@@ -32,7 +33,9 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
   const owned = useMemo(() => (items ?? []).filter((i) => i.owned), [items])
   const worn = useMemo(() => wornPieces(data.wears), [data.wears])
   const [sort, setSort] = useState<Sort>('new')
-  const shown = useMemo(() => sorted(searchItems(owned, types, search), sort, worn), [owned, types, search, sort, worn])
+  const [liked, setLiked] = useState(false)
+  const anyLiked = owned.some((i) => i.favorite)
+  const shown = useMemo(() => sorted(searchItems(owned, types, search).filter((i) => !liked || !anyLiked || i.favorite), sort, worn), [owned, types, search, liked, anyLiked, sort, worn])
   const today = dayKey(new Date())
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
   const count = filterCount(search.filters)
@@ -76,7 +79,8 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
             </div>
           )}
           <div className="row">
-            <Chip on={search.part === 'all'} onClick={() => setSearch({ ...search, part: 'all' })}>All</Chip>
+            <Chip on={search.part === 'all' && !(liked && anyLiked)} onClick={() => { setSearch({ ...search, part: 'all' }); setLiked(false) }}>All</Chip>
+            {anyLiked && <Chip on={liked} onClick={() => setLiked(!liked)}>Favorites</Chip>}
             {PARTS.map((p) => (
               <Chip key={p.id} on={search.part === p.id} onClick={() => setSearch({ ...search, part: p.id })}>{p.name}</Chip>
             ))}
@@ -85,7 +89,7 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
       )}
 
       {owned.length > 1 && <SortSelect value={sort} onChange={setSort} />}
-      <PieceGrid shown={shown} types={types} inOrder={sort !== 'new'} note={sort === 'most' || sort === 'least' ? (i) => timesText(worn.get(i.id)) : undefined} onOpen={(id) => setOpen({ sheet: 'item', id })} />
+      <PieceGrid shown={shown} types={types} inOrder={sort !== 'new'} note={sort === 'most' || sort === 'least' ? (i) => timesText(worn.get(i.id)) : undefined} actions={(i) => pieceActions(i, data, () => setOpen({ sheet: 'edit', item: i, start: i }), () => onBuild(i))} onOpen={(id) => setOpen({ sheet: 'item', id })} />
 
       {items && !owned.length && (
         <div className="center">
@@ -107,7 +111,10 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           onClose={close}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
-            if (!open.item) setSearch({ text: '', part: 'all', filters: {} })
+            if (!open.item) {
+              setSearch({ text: '', part: 'all', filters: {} })
+              setLiked(false)
+            }
             close()
           }}
         />
@@ -121,10 +128,8 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           onEdit={() => setOpen({ sheet: 'edit', item: current, start: current })}
           outfits={outfits.filter((o) => o.pieces.includes(current.id)).map((o) => o.name)}
           onBuild={() => onBuild(current)}
-          onRemove={async () => {
-            await data.removeItem(current)
-            close()
-          }}
+          onFavorite={() => data.saveItem({ ...current, favorite: !current.favorite })}
+          actions={[deletePiece(current, data, close)]}
         />
       )}
       {open?.sheet === 'filters' && <FilterSheet items={owned} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={close} />}

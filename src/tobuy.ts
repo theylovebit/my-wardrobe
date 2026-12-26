@@ -45,14 +45,20 @@ export function readPrice(text: string): number | undefined {
 export const tick = (i: Wanted): Wanted => ({ ...i, to_buy: { ...i.to_buy, got: i.to_buy.got < i.to_buy.amount ? i.to_buy.got + 1 : 0 } })
 
 /** One bought piece for the wardrobe, and what stays on the list when more are wanted. */
-export function moveOne(i: Wanted, newId: string): { piece: Item; rest?: Wanted } {
-  const { amount, got } = i.to_buy
-  const owned = { ...i, owned: true, to_buy: null }
+export function moveOne(i: Wanted, newId: string, today: string): { piece: Item; rest?: Wanted } {
+  const { amount, got, price } = i.to_buy
+  const owned = { ...i, owned: true, to_buy: null, favorite: false, bought: { on: today, ...(price !== undefined && { price }) } }
   if (amount === 1) return { piece: owned }
   return {
     piece: { ...owned, id: newId, photo: null, photoUrl: undefined, source: null },
     rest: { ...i, to_buy: { ...i.to_buy, amount: amount - 1, got: Math.max(0, got - 1) } },
   }
+}
+
+/** What came from the list, the newest first, and what that cost together. */
+export function history(items: Item[]) {
+  const list = items.flatMap((i) => (i.owned && i.bought ? [{ ...i, bought: i.bought }] : [])).sort((a, b) => b.bought.on.localeCompare(a.bought.on))
+  return { list, spent: list.reduce((n, i) => n + (i.bought.price ?? 0), 0) }
 }
 
 /** Splits the first web link out of a note. */

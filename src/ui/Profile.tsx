@@ -4,6 +4,7 @@ import type { Outfit } from '../outfit'
 import { squarePhoto } from '../photo'
 import { MEASURES, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
+import { fitActions } from './actions'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Measurements } from './Measurements'
@@ -41,13 +42,13 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
     <div className="page">
       <header className="person">
         <Avatar url={profile.photoUrl} />
-        <h1>{profile.name || 'Your profile'}</h1>
+        <div className="who">
+          <h1>{profile.name || 'Your profile'}</h1>
+          <button className="icon bare" aria-label="Edit profile" disabled={!data.items} onClick={() => setOpen('edit')}><Icon name="pencil" /></button>
+        </div>
         <button className="icon" aria-label="Settings" onClick={() => setOpen('settings')}><Icon name="gear" /></button>
-        <p className={profile.about ? 'about' : 'about soft'}>{profile.about || 'Add a picture and a few words about your style.'}</p>
+        {profile.about ? <p className="about">{profile.about}</p> : !profile.photoUrl && <p className="about soft">Add a picture and a few words about your style.</p>}
       </header>
-      <div className="btns tools">
-        <button className="quiet" disabled={!data.items} onClick={() => setOpen('edit')}>Edit profile</button>
-      </div>
       <div className="wrap">
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites</Chip>
@@ -63,7 +64,7 @@ export function Profile({ data, onEditFit, look, onSwitchLook, account }: Props)
           </div>
         </section>
       ) : (
-        <FitGrid fits={shown} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} onOpen={setFitId} />
+        <FitGrid fits={shown} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} actions={(o) => fitActions(o, data, onEditFit)} onOpen={setFitId} />
       )}
       {tab !== 'body' && data.items && !shown.length && (
         <div className="center">

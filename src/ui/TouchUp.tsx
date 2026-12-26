@@ -1,14 +1,16 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { canvasOf, type Cut, readImage, trim } from '../photo'
 import { FIT, type Point, type View, zoomTo } from '../zoom'
-import { Icon } from './bits'
+import { Icon, Sheet } from './bits'
+import type { usePhoto } from './usePhoto'
 
-export type Tool = 'back' | 'rub' | 'patch' | 'move'
+type Tool = 'back' | 'rub' | 'patch' | 'move' | 'turn'
 const TOOLS: { id: Tool; name: string; help: string }[] = [
   { id: 'back', name: 'Restore', help: 'Paint over the faint parts that belong to your piece.' },
   { id: 'rub', name: 'Rub out', help: 'Paint over what doesn’t belong to your piece.' },
   { id: 'patch', name: 'Patch', help: 'Tap a leftover patch of background to erase all of it.' },
-  { id: 'move', name: 'Move', help: 'Drag the picture around.' },
+  { id: 'move', name: 'Move', help: 'Drag to move the picture. Two fingers or the mouse wheel zoom.' },
+  { id: 'turn', name: 'Rotate', help: '' },
 ]
 
 /** The same angle between -179 and 180, however often the picture was turned around. */
@@ -27,10 +29,48 @@ interface Props {
   onStroke: (made: Promise<Cut>) => void
   /** x and y run from 0 to 1 across the cut out picture. */
   onPatch: (x: number, y: number) => void
+  /** Whether the photo as it was taken is still there to restore from. */
+  keptOriginal: boolean
+}
+
+/** A screen of its own for touching up a photo. Going back without saving puts the photo back as it was. */
+export function TouchUpSheet({ photo, onClose }: { photo: ReturnType<typeof usePhoto>; onClose: () => void }) {
+  const [asking, setAsking] = useState(false)
+  function guard() {
+    if (photo.touched) setAsking(true)
+    return !photo.touched
+  }
+  function leave() {
+    photo.cancelTouchUp()
+    onClose()
+  }
+  return (
+    <Sheet title="Touch up" full guard={guard} onClose={leave}>
+      {photo.step ? (
+        <TouchUp base={photo.step.base} cut={photo.step} busy={!!photo.status} turned={photo.degrees} keptOriginal={photo.keptOriginal} onTurn={photo.turnTo} onUndo={photo.canUndo ? photo.undo : undefined} onStroke={photo.brushed} onPatch={photo.erase} />
+      ) : (
+        <p className="center soft">{photo.problem || 'Getting the photo…'}</p>
+      )}
+      {photo.step && photo.problem && <p className="problem" role="alert">{photo.problem}</p>}
+      <div className="btns">
+        <button type="button" className="quiet" onClick={() => guard() && leave()}>Cancel</button>
+        <button type="button" className="main" disabled={!photo.step} onClick={onClose}>Save photo</button>
+      </div>
+      {asking && (
+        <Sheet title="Leave without saving?" onClose={() => setAsking(false)}>
+          <p>Your changes to this photo will be lost.</p>
+          <div className="btns">
+            <button type="button" className="quiet" onClick={leave}>Leave</button>
+            <button type="button" className="main" onClick={() => setAsking(false)}>Keep editing</button>
+          </div>
+        </Sheet>
+      )}
+    </Sheet>
+  )
 }
 
 /** The cut out piece on top of the faint photo, to paint on with a finger or a mouse. Two fingers move and enlarge it. */
-export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onPatch }: Props) {
+function TouchUp({ base, cut, busy, turned, keptOriginal, onTurn, onUndo, onStroke, onPatch }: Props) {
   const [tool, setTool] = useState<Tool>('back')
   const [size, setSize] = useState(8)
   const [view, setView] = useState(FIT)
@@ -154,7 +194,7 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
       doing.current = 'rest'
       return
     }
-    if (tool === 'move') doing.current = 'move'
+    if (tool === 'move' || tool === 'turn') doing.current = 'move'
     else if (busy) doing.current = 'rest'
     else if (tool === 'patch') doing.current = 'patch'
     else {
@@ -211,49 +251,56 @@ export function TouchUp({ base, cut, busy, turned, onTurn, onUndo, onStroke, onP
 
   return (
     <div className="touchup">
-      <div ref={frame} className={['window', tool === 'move' && 'moving', result && 'result'].filter(Boolean).join(' ')} aria-busy={busy} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div ref={frame} className={['window', (tool === 'move' || tool === 'turn') && 'moving', result && 'result'].filter(Boolean).join(' ')} aria-busy={busy} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <canvas ref={canvas} role="img" aria-label="Your piece, to paint on" style={style(view)} />
       </div>
-      <div className="toolbar">
-        <button type="button" className="icon" aria-label="Zoom out" disabled={view.k === 1} onClick={() => zoom(1 / 1.6)}><Icon name="minus" /></button>
-        <output aria-label="Zoom">{Math.round(view.k * 100)}%</output>
-        <button type="button" className="icon" aria-label="Zoom in" onClick={() => zoom(1.6)}><Icon name="plus" /></button>
-        {onUndo && <button type="button" className="quiet" onClick={onUndo}>Undo</button>}
-      </div>
-      <div className="switch" role="group" aria-label="Show">
-        <button type="button" aria-pressed={!result} onClick={() => setResult(false)}>Whole photo</button>
-        <button type="button" aria-pressed={result} onClick={() => setResult(true)}>Finished look</button>
-      </div>
-      {!result && (
-        <label>
-          How strong the removed parts show
+      <div className="controls">
+        <div className="toolbar">
+          <button type="button" className="icon" aria-label="Zoom out" disabled={view.k === 1} onClick={() => zoom(1 / 1.6)}><Icon name="minus" /></button>
+          <output aria-label="Zoom">{Math.round(view.k * 100)}%</output>
+          <button type="button" className="icon" aria-label="Zoom in" onClick={() => zoom(1.6)}><Icon name="plus" /></button>
+          <button type="button" className="quiet" disabled={!onUndo} onClick={onUndo}>Undo</button>
+        </div>
+        <div className="switch" role="group" aria-label="Show">
+          <button type="button" aria-pressed={!result} onClick={() => setResult(false)}>Whole photo</button>
+          <button type="button" aria-pressed={result} onClick={() => setResult(true)}>Finished look</button>
+        </div>
+        <label className="slider" style={{ visibility: result ? 'hidden' : undefined }}>
+          Removed parts
           <input type="range" min={5} max={75} value={faint} onChange={(e) => setFaint(Number(e.target.value))} />
         </label>
-      )}
-      <div className="switch" role="group" aria-label="Tool">
-        {TOOLS.map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>{t.name}</button>)}
-      </div>
-      <p className="soft small">{TOOLS.find((t) => t.id === tool)!.help} Two fingers zoom and move.</p>
-      {(tool === 'back' || tool === 'rub') && (
-        <label>
-          Brush size
-          <input type="range" min={2} max={20} value={size} onChange={(e) => setSize(Number(e.target.value))} />
-        </label>
-      )}
-      <div className="toolbar">
-        <button type="button" className="icon" aria-label="Turn left" onClick={() => { setView(FIT); onTurn(turned - 90) }}><Icon name="left" /></button>
-        <div className="straighten">
-          <label>
-            Straighten, now at {degrees(turned)}
-            <span className="slide"><input type="range" aria-label="Straighten" aria-valuetext={degrees(turned)} min={-45} max={45} value={turned - quarter} onChange={(e) => onTurn(quarter + Number(e.target.value))} /></span>
-          </label>
-          <div className="marks">
-            <span>{degrees(quarter - 45)}</span>
-            <button type="button" aria-label={`Back to ${degrees(quarter)}`} onClick={() => onTurn(quarter)}>{degrees(quarter)}</button>
-            <span>{degrees(quarter + 45)}</span>
-          </div>
+        <div className="switch" role="group" aria-label="Tool">
+          {TOOLS.map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>{t.name}</button>)}
         </div>
-        <button type="button" className="icon" aria-label="Turn right" onClick={() => { setView(FIT); onTurn(turned + 90) }}><Icon name="right" /></button>
+        <div className="option">
+          {tool === 'turn' ? (
+            <div className="toolbar">
+              <button type="button" className="icon" aria-label="Turn left" onClick={() => { setView(FIT); onTurn(turned - 90) }}><Icon name="left" /></button>
+              <div className="straighten">
+                <label>
+                  Straighten, now at {degrees(turned)}
+                  <span className="slide"><input type="range" aria-label="Straighten" aria-valuetext={degrees(turned)} min={-45} max={45} value={turned - quarter} onChange={(e) => onTurn(quarter + Number(e.target.value))} /></span>
+                </label>
+                <div className="marks">
+                  <span>{degrees(quarter - 45)}</span>
+                  <button type="button" aria-label={`Back to ${degrees(quarter)}`} onClick={() => onTurn(quarter)}>{degrees(quarter)}</button>
+                  <span>{degrees(quarter + 45)}</span>
+                </div>
+              </div>
+              <button type="button" className="icon" aria-label="Turn right" onClick={() => { setView(FIT); onTurn(turned + 90) }}><Icon name="right" /></button>
+            </div>
+          ) : (
+            <>
+              {(tool === 'back' || tool === 'rub') && (
+                <label className="slider">
+                  Brush size
+                  <input type="range" min={2} max={20} value={size} onChange={(e) => setSize(Number(e.target.value))} />
+                </label>
+              )}
+              <p className="soft small">{tool === 'back' && !keptOriginal ? 'The original photo wasn’t kept, so only what you rub out now can come back. Choose the photo again to restore more.' : TOOLS.find((t) => t.id === tool)!.help}</p>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

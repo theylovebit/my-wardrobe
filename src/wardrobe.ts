@@ -1,4 +1,5 @@
 import type { Frame } from './photo'
+import { tidySize } from './sizes'
 import type { ToBuy } from './tobuy'
 
 /** Where a piece goes on an outfit. */
@@ -26,6 +27,10 @@ export interface Item {
   source?: ({ photo: string } & Frame) | null
   /** Set while the piece is on the to-buy list. */
   to_buy?: ToBuy | null
+  /** On the to-buy list this means "want most". */
+  favorite?: boolean
+  /** The day it was moved here from the to-buy list, and what it cost if that is known. */
+  bought?: { on: string; price?: number } | null
 }
 
 export const blankItem = (): Item => ({ id: crypto.randomUUID(), name: '', kind: '', owned: true, details: {}, photo: null })
@@ -63,6 +68,7 @@ export const BUILT_IN_TYPES: ClothingType[] = [
   type('jacket', 'Jacket', 'outer'),
   type('coat', 'Coat', 'outer'),
   type('pants', 'Pants', 'bottom'),
+  type('jeans', 'Jeans', 'bottom'),
   type('shorts', 'Shorts', 'bottom'),
   type('sneakers', 'Sneakers', 'shoes'),
   type('boots', 'Boots', 'shoes'),
@@ -110,7 +116,8 @@ export function cleanDetails(details: Record<string, string>, items: Item[]): Re
   const out: Record<string, string> = {}
   for (const [key, raw] of Object.entries(details)) {
     const value = raw.trim()
-    if (value) out[key] = valuesOf(items, key).find((v) => same(v, value)) ?? value
+    if (!value) continue
+    out[key] = key === 'Size' ? tidySize(value) : valuesOf(items, key).find((v) => same(v, value)) ?? value
   }
   return out
 }

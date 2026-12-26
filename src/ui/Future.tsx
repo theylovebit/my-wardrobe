@@ -3,6 +3,7 @@ import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
+import { deletePiece, fitActions, pieceActions } from './actions'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -82,13 +83,23 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           items={items}
           types={types}
           onOpen={(id) => setOpen({ sheet: 'fit', id })}
+          actions={(o) => fitActions(o, data, onEdit)}
           note={(o) => {
             const n = missingFrom(o, items).length
             return n ? `${n} ${n === 1 ? 'piece' : 'pieces'} to get` : 'You own everything'
           }}
         />
       ) : (
-        <PieceGrid shown={pieces} types={types} onOpen={(id) => setOpen({ sheet: 'piece', id })} />
+        <PieceGrid
+          shown={pieces}
+          types={types}
+          actions={(i) => [
+            ...pieceActions(i, data, () => setOpen({ sheet: 'edit', isNew: false, start: i }), () => onNew([i.id])).slice(0, -1),
+            ...(i.to_buy ? [] : [{ name: 'Add to To buy', run: () => data.saveItem(wish(i)) }]),
+            deletePiece(i, data),
+          ]}
+          onOpen={(id) => setOpen({ sheet: 'piece', id })}
+        />
       )}
       {data.items && !(tab === 'fits' ? fits : pieces).length && (
         <div className="center">
@@ -130,10 +141,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           onBuild={() => onNew([piece.id])}
           onClose={close}
           onEdit={() => setOpen({ sheet: 'edit', isNew: false, start: piece })}
-          onRemove={async () => {
-            await data.removeItem(piece)
-            close()
-          }}
+          onFavorite={() => data.saveItem({ ...piece, favorite: !piece.favorite })}
+          actions={[deletePiece(piece, data, close)]}
         >
           {piece.to_buy ? (
             <p className="soft small">It is on your to-buy list.</p>

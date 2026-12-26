@@ -7,8 +7,10 @@ import { findType } from '../wardrobe'
 import { timesText, wornFits } from '../worn'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { Calendar } from './Calendar'
+import { fitActions } from './actions'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { Menu } from './Menu'
 import { ScanFit } from './Scan'
 import { SortSelect } from './SortSelect'
 
@@ -54,7 +56,7 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
               <SortSelect value={sort} onChange={setSort} />
             </>
           )}
-          <FitGrid fits={shown} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} onOpen={setOpenId} />
+          <FitGrid fits={shown} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
           {outfits.length > 0 && !shown.length && <p className="center soft">Nothing matches “{text}”.</p>}
         </>
       )}
@@ -73,33 +75,22 @@ export function Outfits({ data, tab, onTab, onEdit, onShuffle }: Props) {
 
 export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfit: Outfit; data: WardrobeData; onClose: () => void; onEdit: (o: Outfit) => void; children?: ReactNode }) {
   const [frontOff, setFrontOff] = useState(false)
-  const [asking, setAsking] = useState(false)
   const [shownId, setShownId] = useState<string>()
-  const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const items = data.items ?? []
   const front = frontOf(topsOf(outfit.pieces, items, data.types), data.types)
-
-  async function run(job: () => Promise<void>) {
-    setBusy(true)
-    setProblem('')
-    try {
-      await job()
-      onClose()
-    } catch (e) {
-      setProblem(messageOf(e))
-      setBusy(false)
-    }
-  }
 
   return (
     <Sheet
       title={outfit.name}
       onClose={onClose}
       action={
+        <>
         <button className="icon heart" aria-label="Favorite" aria-pressed={!!outfit.favorite} onClick={() => data.setFavorite(outfit.id, !outfit.favorite).catch((e) => setProblem(messageOf(e)))}>
           <Icon name="heart" />
         </button>
+        <Menu actions={fitActions(outfit, data, onEdit, onClose).filter((a) => !/favorites|Edit/.test(a.name))} />
+        </>
       }
     >
       <div className="split">
@@ -107,21 +98,11 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="stack">
       <p className="soft small">Tap a piece to see its details.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {asking ? (
-        <div className="btns">
-          <button className="quiet" onClick={() => setAsking(false)}>Keep it</button>
-          <button className="main" disabled={busy} onClick={() => run(() => data.removeOutfit(outfit.id))}>Delete for good</button>
-        </div>
-      ) : (
-        <div className="btns">
-          {children && <div className="wide more">{children}</div>}
-          {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
-          <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
-          <button className="quiet" disabled={busy} onClick={() => run(() => data.saveOutfit({ ...outfit, id: crypto.randomUUID(), name: `${outfit.name} copy`.slice(0, 120), favorite: false }))}>Copy</button>
-          <button className="quiet" onClick={() => onEdit({ ...outfit, arranging: true })}>Arrange</button>
-          <button className="main wide" onClick={() => onEdit(outfit)}>Edit</button>
-        </div>
-      )}
+      <div className="btns">
+        {children && <div className="wide more">{children}</div>}
+        {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
+        <button className="main" onClick={() => onEdit(outfit)}>Edit</button>
+      </div>
       </div>
       </div>
     </Sheet>

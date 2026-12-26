@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import type { Outfit } from '../outfit'
-import { DEFAULT_SETTINGS, type Settings } from '../sizes'
-import { BUILT_IN_TYPES, type ClothingType, type Item, type Slot } from '../wardrobe'
+import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
+import { BUILT_IN_TYPES, type ClothingType, findByName, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 import { messageOf } from './bits'
 
@@ -22,7 +22,8 @@ export function useWardrobe(store: Store) {
   const [problem, setProblem] = useState('')
 
   const show = useCallback((all: Contents) => {
-    setItems(all.items)
+    // A size typed as "m" and one tapped as "M" are the same.
+    setItems(all.items.map((i) => (i.details.Size ? { ...i, details: { ...i.details, Size: tidySize(i.details.Size) } } : i)))
     setCustom(all.types)
     setOutfits(all.outfits)
     setSettings({ ...DEFAULT_SETTINGS, ...all.settings })
@@ -67,7 +68,8 @@ export function useWardrobe(store: Store) {
 
   return {
     items,
-    types: useMemo(() => [...BUILT_IN_TYPES, ...custom], [custom]),
+    // Jeans became a type of their own late, so some people had already added them.
+    types: useMemo(() => [...BUILT_IN_TYPES.filter((t) => t.id !== 'jeans' || !findByName(custom, t.name)), ...custom], [custom]),
     outfits,
     settings,
     plans,

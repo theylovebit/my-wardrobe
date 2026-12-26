@@ -47,6 +47,8 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
   /** Whether the first step is the saved picture itself. */
   const fromSaved = useRef(false)
   const turning = useRef(false)
+  /** How everything was before touching up, and the picture that started with. */
+  const before = useRef<{ state: State; first?: Step }>(undefined)
 
   const { original, steps, useCut, status, problem } = state
   const step = steps.at(-1)
@@ -84,7 +86,9 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
     const { photo: path, ...box } = saved.source ?? { photo: undefined, ...WHOLE }
     const [picture, whole] = await Promise.all([fetch(saved.photoUrl!).then((r) => r.blob()), path ? open(path) : undefined])
     fromSaved.current = true
-    change({ original: whole, steps: [{ picture, box, base: whole ?? picture, path }] })
+    const first = { picture, box, base: whole ?? picture, path }
+    before.current = { state: before.current!.state, first }
+    change({ original: whole, steps: [first] })
   }
 
   /** Runs one job after the other. */
@@ -118,10 +122,23 @@ export function usePhoto(saved: Item, open: (path: string) => Promise<Blob>) {
     },
     /** Gets everything that touching up needs. */
     startTouchUp() {
+      before.current = { state: now.current, first: step }
       change({ useCut: true })
       if (isSaved) queue('Getting the photo…', 'The photo could not be opened. Try again.', openSaved)
       // The background could not be removed, so it is there to be rubbed out.
-      else if (!step && original) change({ steps: [{ picture: original, box: WHOLE, base: original }] })
+      else if (!step && original) {
+        const first = { picture: original, box: WHOLE, base: original }
+        before.current.first = first
+        change({ steps: [first] })
+      }
+    },
+    /** Whether there is something to lose by going back. */
+    touched: !!before.current?.first && (step !== before.current.first || state.degrees !== (step.turned?.degrees ?? 0)),
+    /** Puts everything back to how it was before touching up. */
+    cancelTouchUp() {
+      const { state: was } = before.current!
+      // Work that is still going on would add its result afterwards.
+      work.current = work.current.then(() => change(was))
     },
     /** Adds what the brush made. */
     brushed(made: Promise<Cut>) {

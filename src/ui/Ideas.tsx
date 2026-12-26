@@ -3,7 +3,9 @@ import type { Idea } from '../data/store'
 import { shrink } from '../photo'
 import { splitNote } from '../tobuy'
 import { Drawn, messageOf, Sheet } from './bits'
+import { Card } from './Cards'
 import type { WardrobeData } from './data'
+import { type Action, Menu } from './Menu'
 import { useBlobUrl } from './usePhoto'
 
 interface Props {
@@ -19,6 +21,20 @@ export function Ideas({ data, onBuild }: Props) {
   const open = data.ideas.find((i) => i.id === openId)
   const add = () => setEditing({ id: crypto.randomUUID(), name: '', note: '', photo: '' })
 
+  const ideaActions = (i: Idea): Action[] => [
+    { name: 'Build it with my pieces', run: () => onBuild(i, false) },
+    { name: 'Build it as a future fit', run: () => onBuild(i, true) },
+    { name: 'Edit', run: () => setEditing(i) },
+    {
+      name: 'Delete',
+      ask: `Delete “${i.name}”?`,
+      run: async () => {
+        await data.removeIdea(i)
+        setOpenId(undefined)
+      },
+    },
+  ]
+
   return (
     <div className="page">
       <header className="top">
@@ -27,10 +43,9 @@ export function Ideas({ data, onBuild }: Props) {
       </header>
       <div className="grid">
         {data.ideas.map((i) => (
-          <button key={i.id} className="card idea" onClick={() => setOpenId(i.id)}>
+          <Card key={i.id} className="idea" name={i.name} actions={ideaActions(i)} onOpen={() => setOpenId(i.id)}>
             <span className="pic">{i.photoUrl && <img src={i.photoUrl} alt="" loading="lazy" decoding="async" />}</span>
-            <strong>{i.name}</strong>
-          </button>
+          </Card>
         ))}
       </div>
       {data.items && !data.ideas.length && (
@@ -42,7 +57,7 @@ export function Ideas({ data, onBuild }: Props) {
         </div>
       )}
       {open && !editing && (
-        <IdeaSheet key={open.id} idea={open} onClose={() => setOpenId(undefined)} onEdit={() => setEditing(open)} onBuild={(future) => onBuild(open, future)} onRemove={() => data.removeIdea(open)} />
+        <IdeaSheet key={open.id} idea={open} onClose={() => setOpenId(undefined)} onEdit={() => setEditing(open)} onBuild={(future) => onBuild(open, future)} actions={ideaActions(open).slice(-1)} />
       )}
       {editing && (
         <EditIdea
@@ -58,42 +73,19 @@ export function Ideas({ data, onBuild }: Props) {
   )
 }
 
-function IdeaSheet({ idea, onClose, onEdit, onBuild, onRemove }: { idea: Idea; onClose: () => void; onEdit: () => void; onBuild: (future: boolean) => void; onRemove: () => Promise<void> }) {
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState('')
+function IdeaSheet({ idea, onClose, onEdit, onBuild, actions }: { idea: Idea; onClose: () => void; onEdit: () => void; onBuild: (future: boolean) => void; actions: Action[] }) {
   const { text, link } = splitNote(idea.note)
 
-  async function remove() {
-    setBusy(true)
-    try {
-      await onRemove()
-      onClose()
-    } catch (e) {
-      setProblem(messageOf(e))
-      setBusy(false)
-    }
-  }
-
   return (
-    <Sheet title={idea.name} onClose={onClose}>
+    <Sheet title={idea.name} action={<Menu actions={actions} />} onClose={onClose}>
       {idea.photoUrl && <img className="look" src={idea.photoUrl} alt={idea.name} />}
       {text && <p className="about">{text}</p>}
       {link && <a className="chip" href={link} target="_blank" rel="noreferrer">Open link</a>}
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      {asking ? (
-        <div className="btns">
-          <button className="quiet" onClick={() => setAsking(false)}>Keep it</button>
-          <button className="main" disabled={busy} onClick={() => void remove()}>Delete for good</button>
-        </div>
-      ) : (
-        <div className="btns">
-          <button className="main wide" onClick={() => onBuild(false)}>Build it with my pieces</button>
-          <button className="quiet wide" onClick={() => onBuild(true)}>Build it as a future fit</button>
-          <button className="quiet" onClick={() => setAsking(true)}>Delete</button>
-          <button className="quiet" onClick={onEdit}>Edit</button>
-        </div>
-      )}
+      <div className="btns">
+        <button className="main wide" onClick={() => onBuild(false)}>Build it with my pieces</button>
+        <button className="quiet wide" onClick={() => onBuild(true)}>Build it as a future fit</button>
+        <button className="quiet wide" onClick={onEdit}>Edit</button>
+      </div>
     </Sheet>
   )
 }

@@ -1,14 +1,16 @@
+import { type ReactNode, useId } from 'react'
 import type { Outfit } from '../outfit'
 import { type ClothingType, findType, type Item } from '../wardrobe'
-import { hue, Picture, pictureOf } from './bits'
+import { hue, Icon, Picture, pictureOf } from './bits'
 import { Flat } from './Flat'
+import { type Action, Menu } from './Menu'
 
 const RATIOS = ['1/1', '4/5', '1/1.12', '5/6']
 const TINTS = 6
 export const tint = (id: string) => `var(--t${hue(id) % TINTS})`
 
 /** A color for each tile, so that it differs from the five before it. The oldest gets its color first, so a new one changes nothing. */
-function tintsFor(ids: string[]): string[] {
+export function tintsFor(ids: string[]): string[] {
   const used: number[] = []
   for (const id of [...ids].reverse()) {
     let n = hue(id) % TINTS
@@ -18,28 +20,62 @@ function tintsFor(ids: string[]): string[] {
   return used.reverse().map((n) => `var(--t${n})`)
 }
 
+interface CardProps {
+  name: string
+  note?: ReactNode
+  /** Shows a small heart on the picture. */
+  liked?: boolean
+  actions?: Action[]
+  className?: string
+  onOpen: () => void
+  /** The picture. */
+  children: ReactNode
+  /** Goes below the name. */
+  more?: ReactNode
+}
+/** A tile with a picture that opens something, its name, and three dots with what else can be done. */
+export function Card({ name, note, liked, actions, className, onOpen, children, more }: CardProps) {
+  const id = useId()
+  return (
+    <div className={className ? `card ${className}` : 'card'}>
+      <button className="tile" aria-labelledby={id} onClick={onOpen}>
+        {children}
+        {liked && <i className="liked"><Icon name="heart" /></i>}
+      </button>
+      <div className="foot">
+        {/* The picture above is the button for keyboards and screen readers. */}
+        <div className="label" onClick={onOpen}>
+          <strong id={id}>{name}</strong>
+          {note && <span className="soft small">{note}</span>}
+        </div>
+        {actions && <Menu actions={actions} describedBy={id} />}
+      </div>
+      {more}
+    </div>
+  )
+}
+
 interface Pieces {
   shown: Item[]
   types: ClothingType[]
   /** Shows the pieces row by row, so that their order is clear. */
   inOrder?: boolean
   note?: (i: Item) => string
+  actions?: (i: Item) => Action[]
   onOpen: (id: string) => void
 }
-export function PieceGrid({ shown, types, inOrder, note, onOpen }: Pieces) {
+export function PieceGrid({ shown, types, inOrder, note, actions, onOpen }: Pieces) {
   const tints = tintsFor(shown.map((i) => i.id))
   return (
     <div className={inOrder ? 'grid rows' : 'grid'}>
       {shown.map((i, n) => {
         const type = findType(types, i.kind)
         return (
-          <button key={i.id} className="card" onClick={() => onOpen(i.id)}>
+          <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
             <span className="pic" style={{ background: tints[n], aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
               <Picture {...pictureOf(i, type)} />
             </span>
-            <strong>{i.name}</strong>
-            <span className="soft small">{note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')}</span>
-          </button>
+          </Card>
         )
       })}
     </div>
@@ -51,20 +87,19 @@ interface Fits {
   items: Item[]
   types: ClothingType[]
   note?: (o: Outfit) => string
+  actions?: (o: Outfit) => Action[]
   onOpen: (id: string) => void
 }
-export function FitGrid({ fits, items, types, note, onOpen }: Fits) {
+export function FitGrid({ fits, items, types, note, actions, onOpen }: Fits) {
   const tints = tintsFor(fits.map((o) => o.id))
   return (
     <div className="grid rows">
       {fits.map((o, n) => (
-        <button key={o.id} className="card" onClick={() => onOpen(o.id)}>
+        <Card key={o.id} name={o.name} liked={o.favorite} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
           <span className="pic fit" style={{ background: tints[n] }}>
             <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
           </span>
-          <strong>{o.name}</strong>
-          {note && <span className="soft small">{note(o)}</span>}
-        </button>
+        </Card>
       ))}
     </div>
   )

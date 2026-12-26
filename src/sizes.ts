@@ -10,6 +10,8 @@ export interface Settings {
   cut?: Cut
   /** Body measurements and usual sizes, by the ids below. Numbers are centimeters. */
   body?: Record<string, string>
+  /** For everything on the to-buy list, in the currency of the region. */
+  budget?: number
 }
 export const DEFAULT_SETTINGS: Settings = { region: 'EU' }
 export const REGIONS: { id: Region; name: string; adjective: string }[] = [
@@ -65,10 +67,26 @@ export interface SizeRow {
   options: Option[]
   /** Set if these are one half of a size, such as the W32 of W32 L34. */
   half?: 'W' | 'L'
+  /** Less common, so it only shows after a tap on "Other". */
+  extra?: boolean
+}
+
+/** Writes a typed size the way its tag does, such as "m" as "M" and "w32 l34" as "W32 L34". */
+export function tidySize(text: string): string {
+  const size = text.trim()
+  const up = size.toUpperCase()
+  const letter = { '2XL': 'XXL', XXXL: '3XL' }[up] ?? up
+  if (LETTERS.includes(letter)) return letter
+  return /^([WL]\d+\s*)+$/.test(up) || /^(EU|UK|US) ?\d/.test(up) ? up : size
 }
 
 const halves = (value: string): string[] => value.match(/\b[WL]\d+\b/g) ?? []
 export const isOn = (value: string, option: string, row: SizeRow) => (row.half ? halves(value).includes(option) : value === option)
+/** Whether the tags in these rows show all of a size. */
+export const covers = (rows: SizeRow[], value: string) => {
+  const on = (part: string) => rows.some((r) => r.options.some((o) => o.value === part))
+  return on(value) || (halves(value).length > 0 && halves(value).every(on))
+}
 /** The size after a tap. Waist and length go together, and everything else replaces what was there. */
 export function tapSize(value: string, option: string, row: SizeRow): string {
   if (isOn(value, option, row)) return row.half ? halves(value).filter((h) => h !== option).join(' ') : ''
@@ -76,27 +94,46 @@ export function tapSize(value: string, option: string, row: SizeRow): string {
   return [...halves(value).filter((h) => h[0] !== row.half), option].sort().reverse().join(' ')
 }
 
+/** Also true for a type that the person added, such as "Baggy jeans". */
+export const isJeans = (type: ClothingType) => type.id === 'jeans' || /jeans/i.test(type.name)
+
 /** The sizes to choose from, or an empty list for things that rarely have one, such as a bag. */
 export function sizeRows(type: ClothingType, { region, cut }: Settings): SizeRow[] {
+  const letters: SizeRow = {
+    title: cut ? `Letter, with ${region} number` : 'Letter',
+    options: LETTERS.map((v, i) => ({ value: v, label: cut ? `${v} (${NUMBERS[cut][region][i]})` : v })),
+  }
   switch (type.slot) {
     case 'base':
-    case 'outer': {
-      const letters = LETTERS.map((v, i) => ({ value: v, label: cut ? `${v} (${NUMBERS[cut][region][i]})` : v }))
-      return [{ title: cut ? `Letter, with ${region} number` : 'Letter', options: letters }]
-    }
+    case 'outer':
+      return [letters]
     case 'bottom': {
-      const inches = (half: 'W' | 'L', from: number, to: number, step = 1) => ({ half, options: plain(range(from, to, step).map((n) => half + n)) }) as const
+      const inches = (title: string, half: 'W' | 'L', sizes: string[], extra: boolean): SizeRow => ({ title, half, extra, options: plain(sizes.map((n) => half + n)) })
       const numbers = TROUSERS[region][cut ?? 'any']
+      const trousers: SizeRow[] = numbers.length ? [{ title: `${region} trouser size`, options: marked(region, numbers), extra: true }] : []
+      if (isJeans(type))
+        return [
+          inches('Waist', 'W', range(28, 38, 1), false),
+          inches('Length', 'L', range(30, 34, 2), false),
+          inches('More waists', 'W', ['26', '27', ...range(39, 42, 1)], true),
+          inches('More lengths', 'L', ['28', '36'], true),
+          ...trousers,
+          { ...letters, extra: true },
+        ]
       return [
-        { title: 'Waist, as on jeans', ...inches('W', 26, 42) },
+        letters,
+        ...trousers,
+        inches('Waist, as on jeans', 'W', range(26, 42, 1), true),
         // Shorts have no length on their label.
-        ...(type.id === 'shorts' ? [] : [{ title: 'Length, as on jeans', ...inches('L', 28, 36, 2) }]),
-        ...(numbers.length ? [{ title: `${region} trouser size`, options: marked(region, numbers) }] : []),
-        { title: 'Letter, as on joggers', options: plain(LETTERS) },
+        ...(type.id === 'shorts' ? [] : [inches('Length, as on jeans', 'L', range(28, 36, 2), true)]),
       ]
     }
     case 'shoes':
-      return [{ title: `${region} size`, options: marked(region, SHOES[region][cut ?? 'any']) }]
+      return [false, true].map((half) => ({
+        title: half ? 'Half sizes' : `${region} size`,
+        options: marked(region, SHOES[region][cut ?? 'any'].filter((n) => n.includes('.') === half)),
+        extra: half,
+      }))
     case 'socks':
       return [{ title: 'EU shoe size', options: marked('EU', ['35–38', '39–42', '43–46', '47–50']) }]
     case 'head':

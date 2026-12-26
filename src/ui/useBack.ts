@@ -19,7 +19,8 @@ addEventListener('popstate', () => {
   if (id && !open.has(id)) stepBack()
 })
 
-export function useBack(onBack: () => void) {
+/** onBack can give false to stay open. */
+export function useBack(onBack: () => unknown) {
   const latest = useRef(onBack)
   latest.current = onBack
 
@@ -37,7 +38,10 @@ export function useBack(onBack: () => void) {
     }
     const follow = () => {
       // An older sheet below this one, or the page itself, is showing now.
-      if (entered && !leaving && top() !== id) latest.current()
+      const order = [...open]
+      // With three sheets, closing the third shows the second, and the first is still covered.
+      const covered = order.indexOf(top() ?? '') > order.indexOf(id)
+      if (entered && !leaving && top() !== id && !covered && latest.current() === false) history.pushState({ sheet: id }, '')
     }
     open.add(id)
     // Waits while the step of a sheet that just closed is still being undone.

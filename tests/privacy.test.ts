@@ -144,3 +144,10 @@ test('an arrangement is saved with a fit, and older versions of the app can stil
   expect(await layout()).toBeNull()
   await expect(as(null, save(FIT, 'Mine'))).rejects.toThrow()
 })
+
+test('a favorite and what was bought are saved with a piece, and only its owner can change them', async () => {
+  await as(OWNER, `update items set favorite = true, bought = '{"on":"2026-12-26","price":59.9}' where id = '${TEE}'`)
+  await expect(as(OWNER, `update items set bought = '{"price":5}' where id = '${TEE}'`)).rejects.toThrow(/items_bought/)
+  expect((await as(FRIEND, `update items set favorite = false where id = '${TEE}'`)).affectedRows).toBe(0)
+  expect((await as(OWNER, `select favorite, bought from items where id = '${TEE}'`)).rows).toEqual([{ favorite: true, bought: { on: '2026-12-26', price: 59.9 } }])
+})

@@ -1,19 +1,34 @@
 import { expect, test } from 'vitest'
-import { DEFAULT_SETTINGS, sizeRows, tapSize } from '../src/sizes'
+import { covers, DEFAULT_SETTINGS, type SizeRow, sizeRows, tapSize, tidySize } from '../src/sizes'
 import { BUILT_IN_TYPES, findType } from '../src/wardrobe'
 
 const rows = (kind: string, settings = {}) => sizeRows(findType(BUILT_IN_TYPES, kind), { ...DEFAULT_SETTINGS, ...settings })
 
-test('pants have a waist and a length, numbers of their own, and plain letters', () => {
+const titles = (list: SizeRow[], extra: boolean) => list.filter((r) => !!r.extra === extra).map((r) => r.title)
+
+test('only the most common sizes show first, and the rest is extra', () => {
+  expect(titles(rows('jeans', { cut: 'men' }), false)).toEqual(['Waist', 'Length'])
+  expect(titles(rows('jeans', { cut: 'men' }), true)).toEqual(['More waists', 'More lengths', 'EU trouser size', 'Letter, with EU number'])
   const pants = rows('pants', { cut: 'men' })
-  expect(pants.map((r) => r.title)).toEqual(['Waist, as on jeans', 'Length, as on jeans', 'EU trouser size', 'Letter, as on joggers'])
-  expect(pants[2]!.options[0]).toEqual({ value: 'EU 44', label: '44' })
-  expect(rows('shorts', { cut: 'men', region: 'US' }).map((r) => r.title)).toEqual(['Waist, as on jeans', 'Letter, as on joggers'])
-  expect(rows('tee')).toHaveLength(1)
+  expect(titles(pants, false)).toEqual(['Letter, with EU number'])
+  expect(pants[0]!.options[3]).toEqual({ value: 'M', label: 'M (48)' })
+  expect(titles(pants, true)).toEqual(['EU trouser size', 'Waist, as on jeans', 'Length, as on jeans'])
+  expect(titles(rows('shorts', { cut: 'men', region: 'US' }), true)).toEqual(['Waist, as on jeans'])
+  expect(rows('sneakers', { cut: 'men' })[0]!.options.every((o) => !o.value.includes('.'))).toBe(true)
+  expect(titles(sizeRows({ id: 'x', name: 'Baggy jeans', slot: 'bottom' }, DEFAULT_SETTINGS), false)).toEqual(['Waist', 'Length'])
+})
+
+test('a typed size becomes the tag that means the same', () => {
+  expect(['m', ' xl ', '2xl', 'w32 l34', 'eu 43', '32', 'One size', 'Large kids'].map(tidySize)).toEqual(['M', 'XL', 'XXL', 'W32 L34', 'EU 43', '32', 'One size', 'Large kids'])
+})
+
+test('a size counts as shown only if every half of it is', () => {
+  const main = rows('jeans').filter((r) => !r.extra)
+  expect(['W32 L32', 'W32', 'W40 L32', 'M', ''].map((v) => covers(main, v))).toEqual([true, true, false, false, false])
 })
 
 test('waist and length are tapped one by one, and anything else replaces them', () => {
-  const [waist, length, number, letter] = rows('pants') as [never, never, never, never]
+  const [waist, length, , , number, letter] = rows('jeans') as SizeRow[] as [SizeRow, SizeRow, SizeRow, SizeRow, SizeRow, SizeRow]
   expect(tapSize('', 'L32', length)).toBe('L32')
   expect(tapSize('L32', 'W31', waist)).toBe('W31 L32')
   expect(tapSize('W31 L32', 'W33', waist)).toBe('W33 L32')

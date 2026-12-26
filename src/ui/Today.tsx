@@ -3,6 +3,7 @@ import { dayKey } from '../calendar'
 import type { Outfit } from '../outfit'
 import { shuffled } from '../shuffle'
 import { Drawn, messageOf } from './bits'
+import { fitActions } from './actions'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
@@ -109,7 +110,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           {favorites.length > 0 && (
             <section aria-label="Your favorites">
               <h2>Your favorites</h2>
-              <FitGrid fits={favorites.slice(0, NEWEST)} items={data.items} types={types} onOpen={setOpenId} />
+              <FitGrid fits={favorites.slice(0, NEWEST)} items={data.items} types={types} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
             </section>
           )}
         </>
