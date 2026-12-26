@@ -3,7 +3,7 @@ import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
 import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
-import type { ClothingType, Item, Slot } from '../wardrobe'
+import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 import { Shelf } from './shelf'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
@@ -157,11 +157,11 @@ export class SupabaseStore implements Store {
         const { source } = photo
         row.photo = await add(photo.picture)
         await this.shelf.keepPhoto(row.photo, photo.picture)
-        row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await add(source.photo), ...source.box } : null
+        row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await add(source.photo), ...source.box, ...(source.old && { old: source.old }) } : null
       }
       const { data, error } = await this.db.from('items').upsert(row).select(COLUMNS).single()
       if (error) throw error
-      if (photo) await this.discard([item.photo, item.source?.photo].filter((p) => p !== row.source?.photo))
+      if (photo) await this.discard(photosOf(item).filter((p) => !photosOf(row).includes(p)))
       return (await this.withLinks([data as Item]))[0]!
     } catch (e) {
       await this.discard(added)
@@ -172,7 +172,7 @@ export class SupabaseStore implements Store {
   async removeItem(item: Item) {
     const { error } = await this.db.from('items').delete().eq('id', item.id)
     if (error) throw error
-    await this.discard([item.photo, item.source?.photo])
+    await this.discard(photosOf(item))
   }
 
   async saveOutfit(o: Outfit) {

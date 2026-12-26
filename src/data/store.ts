@@ -12,7 +12,7 @@ export type PhotoChange = Blob | null | undefined
 export interface NewPhoto {
   picture: Blob
   /** The photo it was cut out of, or where that is stored already. */
-  source?: { photo: Blob | string; box: Frame }
+  source?: { photo: Blob | string; box: Frame; old?: { photo: string } & Frame }
 }
 
 export interface Profile {

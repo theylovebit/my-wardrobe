@@ -1,4 +1,5 @@
 import type { Outfit } from '../outfit'
+import { cleanCut, WHOLE } from '../photo'
 import type { Item } from '../wardrobe'
 import type { WardrobeData } from './data'
 import type { Action } from './Menu'
@@ -41,9 +42,33 @@ export const deletePiece = (i: Item, data: WardrobeData, done?: () => void): Act
   }
 }
 
+/** Cleaning the edges of a saved picture, and going back to how it was before. */
+export function edgeActions(i: Item, data: WardrobeData): Action[] {
+  if (!i.photo) return []
+  const { photo, old, ...box } = i.source ?? { photo: i.photo, old: undefined, ...WHOLE }
+  const clean: Action = {
+    name: 'Clean up the edges',
+    wait: 'Cleaning up…',
+    run: async () => {
+      const picture = await data.openPhoto(i.photo!)
+      const cut = await cleanCut(photo === i.photo ? picture : await data.openPhoto(photo), { picture, box })
+      if (!cut) throw new Error('The edges look clean already. For small spots, use Touch up under Edit.')
+      await data.saveItem(i, { picture: cut.picture, source: { photo, box: cut.box, old: { photo: i.photo!, ...box } } })
+    },
+  }
+  if (!old) return [clean]
+  const { photo: before, ...place } = old
+  return [{
+    name: 'Back to the old edges',
+    wait: 'Going back…',
+    run: async () => data.saveItem(i, { picture: await data.openPhoto(before), source: photo === before ? undefined : { photo, box: place } }),
+  }]
+}
+
 export const pieceActions = (i: Item, data: WardrobeData, onEdit: () => void, onBuild: () => void): Action[] => [
   { name: 'Edit', run: onEdit },
   { name: 'Build a fit with this', run: onBuild },
   favorite(i.favorite, () => data.saveItem({ ...i, favorite: !i.favorite })),
+  ...edgeActions(i, data),
   deletePiece(i, data),
 ]

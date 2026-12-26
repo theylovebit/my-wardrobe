@@ -6,6 +6,8 @@ export interface Action {
   name: string
   /** The menu closes once this is done, and stays open with a message if it fails. */
   run: () => unknown
+  /** Shown instead of the name while it runs. */
+  wait?: string
   /** Asked before it runs, for what cannot be undone. */
   ask?: string
   /** Says yes to that, "Delete for good" unless it is something else. */
@@ -57,6 +59,7 @@ function List({ button, actions, onClose }: { button: HTMLElement; actions: Acti
   const list = useRef<HTMLDivElement>(null)
   const [asking, setAsking] = useState<Action>()
   const [busy, setBusy] = useState(false)
+  const [running, setRunning] = useState<Action>()
   const [problem, setProblem] = useState('')
   useBack(onClose)
 
@@ -102,6 +105,7 @@ function List({ button, actions, onClose }: { button: HTMLElement; actions: Acti
 
   async function run(action: Action) {
     setBusy(true)
+    setRunning(action)
     setProblem('')
     try {
       await action.run()
@@ -122,7 +126,7 @@ function List({ button, actions, onClose }: { button: HTMLElement; actions: Acti
           <button type="button" className="main" disabled={busy} onClick={() => void run(asking)}>{asking.yes ?? 'Delete for good'}</button>
         </>
       ) : (
-        actions.map((a) => <button key={a.name} type="button" aria-pressed={a.on} disabled={busy} onClick={() => (a.ask ? setAsking(a) : void run(a))}>{a.name}{a.on && <Icon name="check" />}</button>)
+        actions.map((a) => <button key={a.name} type="button" aria-pressed={a.on} disabled={busy} onClick={() => (a.ask ? setAsking(a) : void run(a))}>{(busy && a.name === running?.name && a.wait) || a.name}{a.on && <Icon name="check" />}</button>)
       )}
     </div>
   )

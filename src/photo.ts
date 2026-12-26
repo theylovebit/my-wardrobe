@@ -1,4 +1,5 @@
 import { findClothes } from './cutout'
+import { cleanEdges } from './edges'
 
 /** A part of a picture. The numbers run from 0 to 1 across it. */
 export interface Frame {
@@ -242,6 +243,7 @@ async function removeBackground(photo: Blob, onProgress: (share: number) => void
   const out = full.ctx.getImageData(0, 0, width, height)
   for (let i = 3; i < soft.length; i += 4) out.data[i] = certainty(soft[i]!)
   clearGaps(out.data, width, height)
+  cleanEdges(out.data, width, height)
   full.ctx.putImageData(out, 0, 0)
   return full.canvas
 }
@@ -250,6 +252,50 @@ async function removeBackground(photo: Blob, onProgress: (share: number) => void
 export async function cutOut(file: Blob, small: Blob, onProgress: (share: number) => void): Promise<Cut> {
   if (await isCutOut(file)) return trim(await toCanvas(file))
   return trim(await removeBackground(small, onProgress))
+}
+
+/** The color that most of the outermost pixels of a cut out picture have, or null if they differ. */
+export function rimColor(px: Uint8ClampedArray, width: number, height: number): [number, number, number] | null {
+  const rim: number[] = []
+  const clear = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height || px[(y * width + x) * 4 + 3]! < 20
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (px[(y * width + x) * 4 + 3]! > 200 && (clear(x - 2, y) || clear(x + 2, y) || clear(x, y - 2) || clear(x, y + 2))) rim.push((y * width + x) * 4)
+  if (!rim.length) return null
+  // Left over background is lighter or darker than the piece, so the middle one of the light half is taken: photos are mostly taken on light ground.
+  const light = rim.map((i) => px[i]! + px[i + 1]! + px[i + 2]!).sort((a, b) => a - b)
+  const most = light[Math.floor(light.length * 0.85)]!
+  const near = rim.filter((i) => Math.abs(px[i]! + px[i + 1]! + px[i + 2]! - most) < 45)
+  if (near.length < rim.length * 0.12) return null
+  const middle = (c: number) => near.map((i) => px[i + c]!).sort((a, b) => a - b)[near.length >> 1]!
+  return [middle(0), middle(1), middle(2)]
+}
+
+/** Cleans the edges of a picture that was cut out earlier. Gives null if there is nothing to clean. */
+export async function cleanCut(base: Blob, { picture, box }: Cut): Promise<Cut | null> {
+  const whole = await toCanvas(base)
+  const { width, height } = whole
+  const ctx = whole.getContext('2d')!
+  const image = ctx.getImageData(0, 0, width, height)
+  const px = image.data
+  const layer = canvasOf(width, height)
+  layer.ctx.drawImage(await readImage(picture), box.x * width, box.y * height, box.w * width, box.h * height)
+  const cut = layer.ctx.getImageData(0, 0, width, height).data
+  // Without the photo as it was taken, the background is only known from what was left of it.
+  if (px.some((v, i) => i % 4 === 3 && v < 255)) {
+    const rim = rimColor(px, width, height)
+    if (!rim) return null
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]! < 20) [px[i], px[i + 1], px[i + 2]] = rim
+  }
+  let before = 0
+  for (let i = 3; i < px.length; i += 4) before += px[i] = cut[i]!
+  clearGaps(px, width, height)
+  cleanEdges(px, width, height)
+  let after = 0
+  for (let i = 3; i < px.length; i += 4) after += px[i]!
+  if (before - after < before * 0.002) return null
+  ctx.putImageData(image, 0, 0)
+  return trim(whole)
 }
 
 /** Turns a photo and the picture that was cut out of it, clockwise and in degrees. */

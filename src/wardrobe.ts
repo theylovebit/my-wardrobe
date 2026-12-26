@@ -24,7 +24,10 @@ export interface Item {
   /** A link that can be shown right now. It expires, so it is never stored. */
   photoUrl?: string
   /** Where the photo it was cut out of is stored, and which part of that it shows. */
-  source?: ({ photo: string } & Frame) | null
+  source?: (Source & {
+    /** The cut out picture before its edges were cleaned, to go back to. */
+    old?: Source
+  }) | null
   /** Set while the piece is on the to-buy list. */
   to_buy?: ToBuy | null
   /** On the to-buy list this means "want most". */
@@ -32,6 +35,10 @@ export interface Item {
   /** The day it was moved here from the to-buy list, and what it cost if that is known. */
   bought?: { on: string; price?: number } | null
 }
+
+type Source = { photo: string } & Frame
+/** Every stored picture that belongs to a piece. */
+export const photosOf = (i?: Pick<Item, 'photo' | 'source'>) => [i?.photo, i?.source?.photo, i?.source?.old?.photo].filter((p) => !!p) as string[]
 
 export const blankItem = (): Item => ({ id: crypto.randomUUID(), name: '', kind: '', owned: true, details: {}, photo: null })
 

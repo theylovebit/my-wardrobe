@@ -1783,3 +1783,39 @@ test('give a fit two bottoms and a background, undo steps, and post it', async (
   await page.getByRole('dialog', { name: 'Post this fit' }).getByRole('button', { name: 'Post', exact: true }).click()
   await expect(page.locator('.pic.whole img')).toBeVisible()
 })
+
+test('clean up the edges of a saved piece, and go back', async ({ page }) => {
+  await page.goto('/#wardrobe')
+  // Dark pants on a white strip, as an older cutout could look.
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 500
+    const x = c.getContext('2d')!
+    x.fillStyle = '#fbfbfb'
+    x.fillRect(140, 100, 212, 300)
+    x.fillStyle = '#222226'
+    x.fillRect(150, 100, 200, 300)
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Add piece').click()
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'pants.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(page.getByRole('dialog').locator('img[src^="blob:"]').first()).toBeVisible()
+  await button('Bottoms').last().click()
+  await button('Pants').click()
+  await page.getByLabel('Name', { exact: true }).fill('Black pants')
+  await button('Add to wardrobe').click()
+  const picture = card(page, 'Black pants').locator('img')
+  const width = () => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)
+  await expect.poll(width).toBeGreaterThan(205)
+  const old = await width()
+
+  await menu(card(page, 'Black pants'), 'Clean up the edges')
+  await expect.poll(width).toBeLessThan(old - 7)
+  await reload(page)
+  await expect.poll(width).toBeLessThan(old - 7)
+  await menu(card(page, 'Black pants'), 'Back to the old edges')
+  await expect.poll(width).toBe(old)
+  await reload(page)
+  await expect.poll(width).toBe(old)
+})

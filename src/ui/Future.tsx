@@ -3,7 +3,7 @@ import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
-import { deletePiece, fitActions, pieceActions } from './actions'
+import { deletePiece, edgeActions, fitActions, pieceActions } from './actions'
 import { FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -145,7 +145,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           onClose={close}
           onEdit={() => setOpen({ sheet: 'edit', isNew: false, start: piece })}
           onFavorite={() => data.saveItem({ ...piece, favorite: !piece.favorite })}
-          actions={[deletePiece(piece, data, close)]}
+          actions={[...edgeActions(piece, data), deletePiece(piece, data, close)]}
         >
           {piece.to_buy ? (
             <p className="soft small">It is on your to-buy list.</p>

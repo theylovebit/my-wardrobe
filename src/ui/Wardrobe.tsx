@@ -7,7 +7,7 @@ import type { WardrobeData } from './data'
 import { usePictures } from './Pictures'
 import { SortSelect } from './SortSelect'
 import { Chip, Drawn, Icon } from './bits'
-import { deletePiece, pieceActions } from './actions'
+import { deletePiece, edgeActions, pieceActions } from './actions'
 import { PieceGrid } from './Cards'
 import { EditSheet } from './EditSheet'
 import { FilterSheet } from './FilterSheet'
@@ -143,7 +143,7 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           outfits={outfits.filter((o) => o.pieces.includes(current.id)).map((o) => o.name)}
           onBuild={() => onBuild(current)}
           onFavorite={() => data.saveItem({ ...current, favorite: !current.favorite })}
-          actions={[deletePiece(current, data, close)]}
+          actions={[...edgeActions(current, data), deletePiece(current, data, close)]}
         />
       )}
       {open?.sheet === 'filters' && <FilterSheet items={owned} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={close} />}

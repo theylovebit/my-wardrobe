@@ -1,6 +1,15 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 41,
+    date: '2026-12-26',
+    name: 'Cleaner cutouts',
+    changes: [
+      'New photos are cut out more exactly: light edges around dark pieces, strips of background and small leftover bits are gone.',
+      'For a piece you already have, tap its three dots and choose “Clean up the edges”. “Back to the old edges” undoes it.',
+    ],
+  },
+  {
     version: 40,
     date: '2026-12-26',
     name: 'More variety in shuffle',

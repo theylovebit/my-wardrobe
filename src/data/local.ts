@@ -3,7 +3,7 @@ import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
 import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
-import type { ClothingType, Item, Slot } from '../wardrobe'
+import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from './store'
 
@@ -142,8 +142,8 @@ export class LocalStore implements Store {
     if (photo) {
       const { source } = photo
       row.photo = await this.keep(photo.picture)
-      row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await this.keep(source.photo), ...source.box } : null
-      await this.discard([before?.photo, before?.source?.photo].filter((p) => p !== row.source?.photo))
+      row.source = source ? { photo: typeof source.photo === 'string' ? source.photo : await this.keep(source.photo), ...source.box, ...(source.old && { old: source.old }) } : null
+      await this.discard(photosOf(before).filter((p) => !photosOf(row).includes(p)))
     }
     await done((await this.table('items', 'readwrite')).put(row))
     return this.show(row)
@@ -151,7 +151,7 @@ export class LocalStore implements Store {
 
   async removeItem(item: Item) {
     await done((await this.table('items', 'readwrite')).delete(item.id))
-    await this.discard([item.photo, item.source?.photo])
+    await this.discard(photosOf(item))
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     for (const o of fits.filter((f) => f.pieces.includes(item.id)))
       await done((await this.table('outfits', 'readwrite')).put({ ...o, pieces: o.pieces.filter((id) => id !== item.id) }))
