@@ -19,7 +19,7 @@ const cutOutPicture = (page: Page, sleeves = false) =>
     return c.toDataURL('image/png').split(',')[1]!
   }, sleeves)
 
-const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories' }
+const AREA: Record<string, string> = { 'T-shirt': 'Tops', Jacket: 'Jackets', Pants: 'Bottoms', Jeans: 'Bottoms', Sneakers: 'Shoes', Boots: 'Shoes', Socks: 'Shoes', Beanie: 'Head', Cardigan: 'Jackets', Blazer: 'Jackets', Dress: 'Full body', Watch: 'Accessories', Skirt: 'Bottoms', Leggings: 'Bottoms' }
 async function choose(page: Page, type: string) {
   await page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name: AREA[type]! }).click()
   await page.getByRole('group', { name: 'What is it?' }).getByRole('button', { name: type, exact: true }).click()
@@ -1732,4 +1732,54 @@ test('details and own tags become filters, areas offer their types, and the chan
 
   await button('What’s new').click()
   await expect(page.getByRole('dialog', { name: 'What’s new' }).getByText('The first version')).toBeVisible()
+})
+
+test('give a fit two bottoms and a background, undo steps, and post it', async ({ page }) => {
+  await page.goto('/#wardrobe')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Red skirt', 'Skirt')
+  await add(page, 'Black tights', 'Leggings')
+  await add(page, 'Boots', 'Boots')
+  await page.goto('/#fit')
+  const tab = (name: string) => page.locator('.tabs').getByRole('button', { name, exact: true }).click()
+  const pick = (name: string) => page.locator('.pick', { hasText: name })
+  await tab('Bottoms')
+  await pick('Red skirt').click()
+  await button('+ Second piece').click()
+  await expect(pick('Red skirt')).toHaveCount(0)
+  await pick('Black tights').click()
+  await expect(button('Change Red skirt')).toBeVisible()
+  await expect(button('Change Black tights')).toBeVisible()
+  await button('Undo the last change').click()
+  await expect(button('Change Black tights')).toHaveCount(0)
+  await pick('Black tights').click()
+
+  await button('Shuffle').click()
+  await expect(button('Change White tee')).toBeVisible()
+  await button('Undo the last change').click()
+  await expect(button('Change White tee')).toHaveCount(0)
+
+  await button('Background').click()
+  await button('Pattern').click()
+  await button('Hearts').click()
+  await expect(page.locator('.stage')).toHaveAttribute('style', /svg/)
+  await button('Photo').click()
+  await page.locator('.backdrop input[type=file]').setInputFiles({ name: 'wall.png', mimeType: 'image/png', buffer: Buffer.from(await cutOutPicture(page), 'base64') })
+  await expect(page.locator('.stage')).toHaveAttribute('style', /blob:/)
+  await button('Done').click()
+  await button('Name and save').click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Red day')
+  await button('Save fit').click()
+  await expect(card(page, 'Red day').locator('.pic')).toHaveAttribute('style', /blob:/)
+  await reload(page)
+  await expect(card(page, 'Red day').locator('.pic')).toHaveAttribute('style', /blob:/)
+
+  await menu(card(page, 'Red day'), 'Post')
+  await expect(page.locator('.stage')).toHaveAttribute('style', /blob:/)
+  await button('Next').click()
+  await page.getByRole('textbox', { name: 'Username' }).fill('tester')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Post this fit' }).getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(page.locator('.pic.whole img')).toBeVisible()
 })

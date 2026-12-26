@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { dateOf, dayKey, dayName, monthDays, WEEKDAYS } from '../calendar'
 import { Icon, messageOf, Sheet } from './bits'
-import { FitGrid, tint } from './Cards'
+import { backOf, FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
 
@@ -53,7 +53,7 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
             if (!d) return <span key={i} />
             const planned = fitOn(d)
             return (
-              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: tint(planned.id) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: backOf(planned, tint(planned.id)) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
                 <b>{Number(d.slice(8))}</b>
                 {planned && <Flat pieces={planned.pieces} layout={planned.layout} items={items} types={data.types} />}
                 {planned && data.wears[d] && <i className="done"><Icon name="check" /></i>}
@@ -67,7 +67,7 @@ export function Calendar({ data, onOpen }: { data: WardrobeData; onOpen: (outfit
         {fit ? (
           <>
             <button className="planned" aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>
-              <span className="big"><Flat pieces={fit.pieces} layout={fit.layout} items={items} types={data.types} /></span>
+              <span className="big" style={{ background: backOf(fit) }}><Flat pieces={fit.pieces} layout={fit.layout} items={items} types={data.types} /></span>
               <strong>{fit.name}</strong>
             </button>
             {day <= today && (

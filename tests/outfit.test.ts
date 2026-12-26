@@ -98,3 +98,15 @@ test('an arranged fit keeps its places, and new pieces lie on top', () => {
   expect(all.map((p) => p.item.id)).toEqual(['jeans', 'tee', 'boots'])
   expect(all[0]).toMatchObject({ x: 10, y: 20, w: 100, h: 200, turn: 12 })
 })
+
+test('two bottoms go together, with leggings under a skirt, and a dress replaces both', () => {
+  const all = [item('skirt', 'miniskirt'), item('tights', 'leggings'), item('jeans', 'jeans'), item('gown', 'dress'), item('boots', 'boots')]
+  const put = (pieces: string[], id: string, second = false) => togglePiece(pieces, all.find((i) => i.id === id)!, all, BUILT_IN_TYPES, second)
+  const both = put(put(['boots'], 'tights'), 'skirt', true)
+  expect(both).toEqual(['boots', 'tights', 'skirt'])
+  const order = layOut(both, all, BUILT_IN_TYPES).map((p) => p.item.id)
+  expect(order.indexOf('tights')).toBeLessThan(order.indexOf('skirt'))
+  expect(put(both, 'jeans')).toEqual(['boots', 'jeans', 'skirt'])
+  expect(put(both, 'gown')).toEqual(['boots', 'gown'])
+  expect(put(['gown'], 'jeans')).toEqual(['jeans'])
+})

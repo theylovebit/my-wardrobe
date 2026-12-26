@@ -71,6 +71,9 @@ export interface Store {
   savePlan(day: string, outfitId: string | null): Promise<void>
   /** Replaces what was worn on a day. An empty list clears it. */
   saveWorn(day: string, pieces: string[]): Promise<void>
+  /** Keeps a photo that lies behind a fit. */
+  addPhoto(photo: Blob): Promise<{ photo: string; photoUrl: string }>
+  dropPhoto(path: string): Promise<void>
   setFavorite(outfitId: string, favorite: boolean): Promise<void>
   saveProfile(profile: Profile, photo: PhotoChange): Promise<Profile>
   /** Without a photo, the idea keeps the one it has. */

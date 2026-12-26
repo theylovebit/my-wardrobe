@@ -3,7 +3,7 @@ import { layOut, type Outfit, STAGE } from '../outfit'
 import type { Post, PostPiece } from '../post'
 import { type Plan, planScan, type Rect, shownPart } from '../scan'
 import type { ClothingType, Item } from '../wardrobe'
-import { tint } from './Cards'
+import { backOf, tint } from './Cards'
 import { Flat, place } from './Flat'
 
 interface ScannerProps {
@@ -100,7 +100,7 @@ export function ScanFit({ outfit, outfits, items, types, frontOff, shownId, onSh
       tag={outfit.future && spot && <span className={spot.item.owned ? 'tag' : 'tag new'}>{spot.item.owned ? 'From your wardrobe' : 'Not owned yet'}</span>}
       facts={facts}
       layout={outfit}
-      tint={tint(outfit.id)}
+      tint={backOf(outfit, tint(outfit.id))!}
       onLeave={() => onShow(undefined)}
     >
       <Flat pieces={outfit.pieces} layout={outfit.layout} items={items} types={types} frontOff={frontOff} shownId={shownId} onShow={onShow} />

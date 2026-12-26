@@ -1,5 +1,6 @@
 import { type Plans, withoutOutfit } from '../calendar'
 import type { Outfit } from '../outfit'
+import { type Background, withoutLink } from '../background'
 import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
@@ -44,10 +45,10 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: fits.map(({ created: _created, ...o }) => o), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
-  private async withPicture<T extends Profile | Idea | Post>(x: T): Promise<T> {
+  private async withPicture<T extends Profile | Idea | Post | Background>(x: T): Promise<T> {
     const blob: Blob | undefined = x.photo ? await done((await this.table('photos')).get(x.photo)) : undefined
     return { ...x, photoUrl: blob && URL.createObjectURL(blob) }
   }
@@ -122,7 +123,7 @@ export class LocalStore implements Store {
   }
 
   private async keep(photo: Blob) {
-    const id = crypto.randomUUID()
+    const id = crypto.randomUUID() + (photo.type === 'image/jpeg' ? '.jpg' : '')
     await done((await this.table('photos', 'readwrite')).put(photo, id))
     return id
   }
@@ -158,8 +159,14 @@ export class LocalStore implements Store {
 
   async saveOutfit(outfit: Outfit) {
     const before: OutfitRow | undefined = await done((await this.table('outfits')).get(outfit.id))
-    await done((await this.table('outfits', 'readwrite')).put({ ...outfit, created: before?.created ?? Date.now() }))
+    await done((await this.table('outfits', 'readwrite')).put({ ...outfit, background: outfit.background && withoutLink(outfit.background), created: before?.created ?? Date.now() }))
   }
+
+  async addPhoto(photo: Blob) {
+    return { photo: await this.keep(photo), photoUrl: URL.createObjectURL(photo) }
+  }
+
+  dropPhoto = (path: string) => this.discard([path])
 
   async removeOutfit(id: string) {
     await done((await this.table('outfits', 'readwrite')).delete(id))

@@ -34,3 +34,27 @@ export function useColors(pictures: Record<string, string | undefined>): Record<
 }
 
 export const picturesOf = (pieces: Item[]) => Object.fromEntries(pieces.map((i) => [i.id, i.photoUrl]))
+
+const KEY = 'piece-colors'
+/** What was read before, by where the photo is stored. A photo never changes without a new place. */
+let known: Record<string, string[]> | undefined
+/** Reads the colors of all pieces one by one in the background, and gives what is known so far. */
+export function useItemColors(items: Item[]): () => Record<string, string[]> {
+  known ??= JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string[]>
+  const unread = items.filter((i) => i.photo && i.photoUrl && !known![i.photo] && !i.details.Color)
+  const key = unread.map((i) => i.id).join()
+  useEffect(() => {
+    let stopped = false
+    void (async () => {
+      for (const i of unread) {
+        if (stopped) return
+        known![i.photo!] = await read(i.photoUrl!).catch(() => [])
+      }
+      if (unread.length) localStorage.setItem(KEY, JSON.stringify(known))
+    })()
+    return () => {
+      stopped = true
+    }
+  }, [key])
+  return () => Object.fromEntries(items.flatMap((i) => (i.photo && known![i.photo] ? [[i.id, known![i.photo]!]] : [])))
+}

@@ -1,6 +1,17 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 38,
+    date: '2026-12-26',
+    name: 'Smarter shuffle and your own backgrounds',
+    changes: [
+      'Shuffle puts together pieces that suit each other: it looks at colors, the season, the occasion and what you wore lately.',
+      'Undo takes back a shuffle or any other change to a fit, step by step.',
+      'Bottoms can have a second piece, such as leggings under a skirt.',
+      'Give a fit its own background: a color, a gradient, a pattern or your own photo. Posts show it too.',
+    ],
+  },
+  {
     version: 37,
     date: '2026-12-26',
     name: 'Easier to add and find pieces',

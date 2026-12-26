@@ -1,10 +1,11 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import type { Someone } from '../data/social'
 import type { Outfit } from '../outfit'
-import { pictureOfFit, type Post, type PostPiece } from '../post'
+import { hasBackground, pictureOfFit, type Post, type PostPiece } from '../post'
 import { Arrange } from './Arrange'
+import { useFreshBackground } from './Backdrop'
 import { Icon, messageOf, Sheet } from './bits'
-import { Card, tintsFor } from './Cards'
+import { backOf, Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { Avatar, EditProfile } from './Profile'
@@ -25,7 +26,7 @@ export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note
     <div className="grid rows">
       {posts.map((p, n) => (
         <Card key={p.id} name={p.name} note={note?.(p)} actions={actions?.(p)} onOpen={() => onOpen(p.id)}>
-          <span className="pic fit posted" style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+          <span className={hasBackground(p) ? 'pic fit posted whole' : 'pic fit posted'} style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
         </Card>
       ))}
     </div>
@@ -124,6 +125,7 @@ interface PageProps {
 /** Arranges a fit for a post, and then posts it. */
 export function PostPage({ data, fit, onChange, onDone }: PageProps) {
   const [asking, setAsking] = useState<'username' | 'post'>()
+  useFreshBackground(fit, data, onChange)
   const next = () => setAsking(data.profile.username ? 'post' : 'username')
   return (
     <main className="build">
@@ -132,7 +134,7 @@ export function PostPage({ data, fit, onChange, onDone }: PageProps) {
         <h1>Post a fit</h1>
         <span />
       </header>
-      <Arrange fit={fit} items={data.items!} types={data.types} onChange={(layout) => onChange({ ...fit, layout })} onSave={next} save="Next" />
+      <Arrange fit={fit} items={data.items!} types={data.types} background={backOf(fit)} onChange={(layout) => onChange({ ...fit, layout })} onSave={next} save="Next" />
       {asking === 'username' && (
         <EditProfile
           title="First, your username"

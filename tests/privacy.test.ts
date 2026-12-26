@@ -111,6 +111,15 @@ test('what was worn is private, replaced as a whole, and outlives the outfit', a
   expect(await count(OWNER)).toBe(0)
 })
 
+test('a background is kept with the fit, and must be an object', async () => {
+  const id = '00000000-0000-0000-0000-0000000000bb'
+  await as(OWNER, `select save_outfit('${id}', 'Dots', false, array['${TEE}']::uuid[], null, '{"kind":"plain","a":"#ffffff"}')`)
+  expect((await as(OWNER, `select background from outfits where id = '${id}'`)).rows).toEqual([{ background: { kind: 'plain', a: '#ffffff' } }])
+  expect((await as(FRIEND, `select background from outfits`)).rows).toHaveLength(0)
+  await expect(as(OWNER, `update outfits set background = '[]' where id = '${id}'`)).rejects.toThrow()
+  await as(OWNER, `delete from outfits where id = '${id}'`)
+})
+
 test('an arrangement is saved with a fit, and older versions of the app can still save without one', async () => {
   const layout = async () => (await as(OWNER, `select layout from outfits where id = '${FIT}'`)).rows[0]!.layout
   await as(OWNER, `select save_outfit(outfit_id => '${FIT}', outfit_name => 'Weekend', is_future => false, item_ids => '{}'::uuid[], arrangement => '[{"id":"a","x":1}]')`)

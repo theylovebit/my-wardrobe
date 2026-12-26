@@ -69,6 +69,11 @@ export function useWardrobe(store: Store) {
     return () => document.removeEventListener('visibilitychange', check)
   }, [reload])
 
+  /** A copy of a fit has the same background photo, so it only goes with the last one. */
+  const dropUnused = async (photo: string | undefined, fits: Outfit[]) => {
+    if (photo && !fits.some((o) => o.background?.photo === photo)) await store.dropPhoto(photo).catch(() => {})
+  }
+
   return {
     items,
     types: useMemo(() => allTypes(custom, settings.cut === 'women'), [custom, settings.cut]),
@@ -81,6 +86,7 @@ export function useWardrobe(store: Store) {
     posts,
     problem,
     reload,
+    addPhoto: (photo: Blob) => store.addPhoto(photo),
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
     async saveItem(item: Item, photo?: NewPhoto) {
       const saved = await store.saveItem(item, photo)
@@ -132,10 +138,14 @@ export function useWardrobe(store: Store) {
     },
     async saveOutfit(outfit: Outfit) {
       await store.saveOutfit(outfit)
+      const old = outfits.find((o) => o.id === outfit.id)?.background?.photo
+      const next = upsert(outfits, outfit)
       setOutfits((all) => upsert(all, outfit))
+      await dropUnused(old, next)
     },
     async removeOutfit(id: string) {
       await store.removeOutfit(id)
+      await dropUnused(outfits.find((o) => o.id === id)?.background?.photo, outfits.filter((o) => o.id !== id))
       setOutfits((all) => all.filter((o) => o.id !== id))
       setPlans((all) => withoutOutfit(all, id))
     },

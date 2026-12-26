@@ -1,4 +1,5 @@
 import type { Arranged } from './arrange'
+import type { Background } from './background'
 import { type ClothingType, findType, type Item, type Slot } from './wardrobe'
 
 export interface Outfit {
@@ -11,6 +12,8 @@ export interface Outfit {
   favorite?: boolean
   /** Where the person put the pieces. Without it, they are laid out automatically. */
   layout?: Arranged[] | null
+  /** What lies behind it. Without it, that is a color of the theme. */
+  background?: Background | null
   /** Only while building: whether the pieces are being arranged. */
   arranging?: boolean
   /** Only on the way to a post: whether the person wants to post this fit. */
@@ -22,7 +25,7 @@ export interface Outfit {
 interface Choice {
   name: string
   slots: Slot[]
-  /** For the second of two tops. */
+  /** For the second of two pieces, such as leggings under a skirt. */
   second?: boolean
 }
 const TOPS: Slot[] = ['base', 'outer']
@@ -31,7 +34,7 @@ const TOPS: Slot[] = ['base', 'outer']
 export const STEPS: { name: string; choices: Choice[] }[] = [
   { name: 'Head', choices: [{ name: 'Head', slots: ['head'] }] },
   { name: 'Top', choices: [{ name: 'First piece', slots: TOPS }, { name: 'Second piece', slots: TOPS, second: true }] },
-  { name: 'Bottoms', choices: [{ name: 'Bottoms', slots: ['bottom'] }] },
+  { name: 'Bottoms', choices: [{ name: 'First piece', slots: ['bottom'] }, { name: 'Second piece', slots: ['bottom'], second: true }] },
   { name: 'Full body', choices: [{ name: 'Full body', slots: ['full'] }] },
   { name: 'Shoes', choices: [{ name: 'Shoes', slots: ['shoes'] }, { name: 'Socks', slots: ['socks'] }] },
   { name: 'Accessories', choices: [{ name: 'Accessories', slots: ['accessories'] }] },
@@ -50,7 +53,7 @@ export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[],
   })
 }
 
-/** The spot a piece takes on the outfit. One piece fits in each, but two for the top and any number of accessories. */
+/** The spot a piece takes on the outfit. One piece fits in each, but two for the top and the bottoms, and any number of accessories. */
 export function spotOf(type: ClothingType): string {
   if (TOPS.includes(type.slot)) return 'top'
   // These are accessories, but they are worn by the head and lie there.
@@ -64,15 +67,21 @@ export const HEAD_SPOTS = ['hat', 'glasses', 'scarf']
 export const topsOf = (pieces: string[], items: Item[], types: ClothingType[]): Item[] =>
   pieces.flatMap((id) => items.find((i) => i.id === id && TOPS.includes(findType(types, i.kind).slot)) ?? []).slice(0, 2)
 
+/** The bottoms of an outfit: the first piece, and the second one if there is one. */
+export const bottomsOf = (pieces: string[], items: Item[], types: ClothingType[]): Item[] =>
+  pieces.flatMap((id) => items.find((i) => i.id === id && findType(types, i.kind).slot === 'bottom') ?? []).slice(0, 2)
+
 /** A dress or overalls take the place of the bottoms, and the other way round. */
 const LEGS = ['full', 'bottom']
 
 /** Puts a piece on, or takes it off if it is already there. It replaces whatever had the same spot. */
 export function togglePiece(pieces: string[], item: Item, items: Item[], types: ClothingType[], second = false): string[] {
   if (pieces.includes(item.id)) return pieces.filter((id) => id !== item.id)
-  if (TOPS.includes(findType(types, item.kind).slot)) {
-    const old = topsOf(pieces, items, types)[second ? 1 : 0]
-    return old ? pieces.map((id) => (id === old.id ? item.id : id)) : [...pieces, item.id]
+  const slot = findType(types, item.kind).slot
+  if (slot === 'bottom' || TOPS.includes(slot)) {
+    const old = (slot === 'bottom' ? bottomsOf : topsOf)(pieces, items, types)[second ? 1 : 0]
+    const rest = slot === 'bottom' ? pieces.filter((id) => !items.some((i) => i.id === id && findType(types, i.kind).slot === 'full')) : pieces
+    return old ? rest.map((id) => (id === old.id ? item.id : id)) : [...rest, item.id]
   }
   const spot = spotOf(findType(types, item.kind))
   const stay = pieces.filter((id) => {
@@ -196,7 +205,11 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
   // The drawn jacket is open, so a shirt shows under it. Anything else would hide it, so that lies beside it, half behind.
   const open = back && !front.photo && findType(types, front.kind).slot === 'outer' && findType(types, back.kind).slot === 'base'
   const two = !!back && !open
-  const legs = all.filter((p) => LEGS.includes(p.spot)).at(-1)
+  const bottoms = bottomsOf(pieces, items, types)
+  // Leggings go under a skirt or shorts, whichever was picked first.
+  const over = bottoms.length > 1 ? (bottoms.find((b) => b.kind !== 'leggings') ?? bottoms[0]) : undefined
+  const under = over && bottoms.find((b) => b !== over)
+  const legs = all.filter((p) => p.spot === 'full').at(-1) ?? all.find((p) => p.item === (over ?? bottoms[0]))
   const full = legs?.spot === 'full'
   const { head, tops: beside, rest } = besideOf({ two, full, tops: tops.length }, heads.length, reserve)
   const top = full
@@ -211,8 +224,8 @@ export function layOut(pieces: string[], items: Item[], types: ClothingType[], {
   const long = SPOTS[full ? 'full' : 'bottom']
   const short = legs && SHORT[legs.type.id]
   // The shoes lie over the end of a short piece.
-  const shoes = short ? box(170, long.y + short - 46, 230, 154, 'bottom') : SPOTS.shoes
-  const placed = [...(legs ? [{ ...legs, ...long, h: short ?? long.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
+  const shoes = short && !(under && !SHORT[under.kind]) ? box(170, long.y + short - 46, 230, 154, 'bottom') : SPOTS.shoes
+  const placed = [...(under && !full ? [place(under, 'bottom', { ...box(112, long.y + 8, 178, short && SHORT[under.kind] ? SHORT[under.kind]! : 384, 'top') })] : []), ...(legs ? [{ ...legs, ...long, h: short ?? long.h }] : []), ...top, ...at('shoes').map((p) => ({ ...p, ...shoes })), ...spread(heads, head), ...spread(extras, rest)]
   if (layout) {
     const order = new Map(layout.map((a, n) => [a.id, { ...a, n }]))
     return placed

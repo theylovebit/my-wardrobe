@@ -17,6 +17,8 @@ interface Props {
   onSave: () => void
   /** What the main button says. */
   save?: string
+  /** What lies behind the fit, for the style. */
+  background?: string
   children?: ReactNode
 }
 
@@ -35,7 +37,7 @@ const half = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y })
 
 /** Lets the person put the pieces of a fit where they like. */
-export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'Name and save', children }: Props) {
+export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'Name and save', background, children }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const start = (layout = fit.layout) => layOut(fit.pieces, items, types, { layout })
   const [placed, setPlaced] = useState(start)
@@ -142,7 +144,7 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
 
   return (
     <>
-      <div className="stage arranging" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div className="stage arranging" style={{ background }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div className="flat" ref={board} role="group" aria-label="Arrange your fit" aria-busy={!list}>
           {(list ?? placed.map((p) => ({ ...p, id: p.item.id, turn: p.turn ?? 0 }))).map((a) => {
             const p = placed.find((x) => x.item.id === a.id)!

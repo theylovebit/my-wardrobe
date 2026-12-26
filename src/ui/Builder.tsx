@@ -1,9 +1,12 @@
 import { type FormEvent, useState } from 'react'
-import { shuffled } from '../shuffle'
-import { frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
+import { useShuffle } from './useShuffle'
+import { Backdrop, useFreshBackground } from './Backdrop'
+import { bottomsOf, frontOf, type Outfit, STEPS, togglePiece, topsOf } from '../outfit'
+import { withoutLink } from '../background'
 import { blankItem, findType, type Item, type Slot } from '../wardrobe'
 import { fitNames } from '../names'
 import { Arrange } from './Arrange'
+import { backOf } from './Cards'
 import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -19,6 +22,9 @@ interface Props {
   onDone: (saved: boolean) => void
 }
 
+/** The background as it is saved. */
+const plainOf = (o?: Outfit) => (o?.background ? withoutLink(o.background) : null)
+
 export function Builder({ data, draft, onChange, onDone }: Props) {
   const { types, outfits } = data
   const items = data.items!
@@ -26,31 +32,48 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   const [choice, setChoice] = useState(0)
   const [frontOff, setFrontOff] = useState(false)
   const [picked, setPicked] = useState<'want' | 'own'>()
-  /** What came off because the new piece covers it, and how the fit was before. */
-  const [swap, setSwap] = useState<{ off: Item; before: string[] }>()
+  /** What came off because the new piece covers it. */
+  const [swap, setSwap] = useState<Item>()
+  const [painting, setPainting] = useState(false)
   const [asking, setAsking] = useState<'name' | 'leave' | 'add'>()
 
   const idea = data.ideas.find((i) => i.id === draft.idea)
   const saved = outfits.find((o) => o.id === draft.id)
-  const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '') || JSON.stringify(draft.layout ?? null) !== JSON.stringify(saved?.layout ?? null)
+  const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '') || JSON.stringify(draft.layout ?? null) !== JSON.stringify(saved?.layout ?? null) || JSON.stringify(plainOf(draft)) !== JSON.stringify(plainOf(saved))
   const { choices } = STEPS[step]!
-  const { slots, second } = choices[choice]!
+  const { slots, second } = choices[choice] ?? choices[0]!
   const slotOf = (i: Item) => findType(types, i.kind).slot
   const tops = topsOf(draft.pieces, items, types)
   const front = frontOf(tops, types)
-  // Each of the two tops has its own list, without the piece that is already picked in the other.
-  const isTop = slots.includes('base')
-  const [mine, other] = second ? [tops[1], tops[0]] : [tops[0], tops[1]]
-  const fitting = items.filter((i) => slots.includes(slotOf(i)) && !(isTop && i.id === other?.id))
-  const isMine = (id: string) => (isTop ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
+  // Each of two tops or bottoms has its own list, without the piece that is already picked in the other.
+  const isPair = slots.includes('base') || slots.includes('bottom')
+  const pair = slots.includes('bottom') ? bottomsOf(draft.pieces, items, types) : slots.includes('base') ? tops : []
+  const [mine, other] = second ? [pair[1], pair[0]] : [pair[0], pair[1]]
+  const fitting = items.filter((i) => slots.includes(slotOf(i)) && !(isPair && i.id === other?.id))
+  const isMine = (id: string) => (isPair ? id === mine?.id : items.some((i) => i.id === id && slots.includes(slotOf(i))))
   // A future fit offers pieces that are not owned first, and the wardrobe next to them.
   const from = !draft.future ? 'own' : (picked ?? (items.some((i) => i.owned && draft.pieces.includes(i.id) && isMine(i.id)) ? 'own' : 'want'))
   const options = fitting.filter((i) => i.owned === (from === 'own'))
+  // Under a skirt or shorts, leggings are the likely choice.
+  if (second && slots.includes('bottom')) options.sort((a, b) => Number(b.kind === 'leggings') - Number(a.kind === 'leggings'))
   // For the second piece, a jacket is the likely choice over a shirt, and the other way round.
-  if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
+  else if (second && other) options.sort((a, b) => Number(slotOf(a) === slotOf(other)) - Number(slotOf(b) === slotOf(other)))
   const empty = !draft.pieces.length
   /** Pieces that the last shuffle chose. The next one changes only these, and keeps what was picked by hand. */
   const [rolled, setRolled] = useState<string[]>([])
+  /** The fit before each change, to go back step by step. */
+  const [past, setPast] = useState<{ pieces: string[]; rolled: string[] }[]>([])
+  const remember = () => setPast((all) => [...all, { pieces: draft.pieces, rolled }].slice(-40))
+  function undo() {
+    const last = past.at(-1)!
+    setPast(past.slice(0, -1))
+    setRolled(last.rolled)
+    setSwap(undefined)
+    setFrontOff(false)
+    onChange({ ...draft, pieces: last.pieces })
+  }
+  const roll = useShuffle(data)
+  useFreshBackground(draft, data, onChange)
   // A future fit is mostly about pieces that are not owned, so owned ones only fill the gaps.
   const wanted = items.filter((i) => !i.owned)
   const pool = !draft.future ? items.filter((i) => i.owned) : items.filter((i) => !i.owned || !wanted.some((w) => slotOf(w) === slotOf(i)))
@@ -59,7 +82,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     // With everything picked already, there is nothing to add, so all of it changes.
     const full = !rolled.length && [['bottom', 'full'], ['shoes']].every((s) => hand.some((id) => items.some((i) => i.id === id && s.includes(slotOf(i)))))
     const keep = full ? [] : hand
-    const pieces = shuffled([...pool, ...items.filter((i) => keep.includes(i.id) && !pool.includes(i))], types, keep, draft.pieces)
+    const pieces = roll([...pool, ...items.filter((i) => keep.includes(i.id) && !pool.includes(i))], keep, draft.pieces)
+    remember()
     setSwap(undefined)
     setRolled(pieces.filter((id) => !keep.includes(id)))
     setFrontOff(false)
@@ -69,7 +93,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     const pieces = togglePiece(draft.pieces, piece, all, types, second)
     const legs = (i: Item) => ['full', 'bottom'].includes(slotOf(i))
     const off = items.find((i) => legs(i) && legs(piece) && slotOf(i) !== slotOf(piece) && draft.pieces.includes(i.id) && !pieces.includes(i.id))
-    setSwap(off && { off, before: draft.pieces })
+    setSwap(off)
+    remember()
     onChange({ ...draft, pieces })
   }
   const has = (n: number) => STEPS[n]!.choices.some((c) => items.some((i) => draft.pieces.includes(i.id) && c.slots.includes(slotOf(i))))
@@ -82,7 +107,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   function openPart({ slot, id }: { slot: Slot; id?: string }) {
     const n = STEPS.findIndex((s) => s.choices.some((c) => c.slots.includes(slot)))
     open(n)
-    if (id && id === tops[1]?.id) setChoice(1)
+    if (id && (id === tops[1]?.id || id === bottomsOf(draft.pieces, items, types)[1]?.id)) setChoice(1)
     else setChoice(STEPS[n]!.choices.findIndex((c) => c.slots.includes(slot)))
   }
 
@@ -99,6 +124,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           fit={draft}
           items={items}
           types={types}
+          background={backOf(draft)}
           onChange={(layout) => onChange({ ...draft, layout })}
           onDone={() => onChange({ ...draft, arranging: false })}
           onSave={() => setAsking('name')}
@@ -107,11 +133,18 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         </Arrange>
       ) : (
       <>
-      <div className="stage">
+      <div className={['stage', draft.background && 'own', painting && 'painting'].filter(Boolean).join(' ')} style={{ background: backOf(draft) }}>
         <Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
         {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
+        <div className="corner">
+          <button type="button" disabled={!past.length} aria-label="Undo the last change" onClick={undo}><Icon name="left" />Undo</button>
+          <button type="button" aria-pressed={painting} onClick={() => setPainting(!painting)}><Icon name="palette" />Background</button>
+        </div>
       </div>
 
+      {painting ? (
+        <Backdrop value={draft.background} data={data} onChange={(background) => onChange({ ...draft, background })} onDone={() => setPainting(false)} />
+      ) : (
       <div className="panel">
         <div className="tabs">
           {STEPS.map((s, n) => (
@@ -120,7 +153,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         </div>
         {choices.length > 1 && (
           <div className="wrap">
-            {choices.map((c, n) => (!c.second || tops.length > 0) && <Chip key={c.name} on={n === choice} onClick={() => { setChoice(n); setPicked(undefined) }}>{c.second && !tops[1] ? `+ ${c.name}` : c.name}</Chip>)}
+            {choices.map((c, n) => (!c.second || pair.length > 0) && <Chip key={c.name} on={n === choice} onClick={() => { setChoice(n); setPicked(undefined) }}>{c.second && !pair[1] ? `+ ${c.name}` : c.name}</Chip>)}
           </div>
         )}
         {draft.future && (
@@ -130,7 +163,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           </div>
         )}
         <div className="row picks" key={`${step} ${choice} ${from}`}>
-          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { setSwap(undefined); onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (tops.length < 2) setChoice(isTop ? 0 : choice) }}>
+          <button className="pick none" aria-pressed={!draft.pieces.some(isMine)} onClick={() => { setSwap(undefined); if (draft.pieces.some(isMine)) remember(); onChange({ ...draft, pieces: draft.pieces.filter((id) => !isMine(id)) }); if (pair.length < 2) setChoice(isPair ? 0 : choice) }}>
             <span className="pic">None</span>
             Skip
           </button>
@@ -147,7 +180,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
               aria-pressed={draft.pieces.includes(i.id)}
               onClick={() => {
                 put(i)
-                if (isTop) setFrontOff(false)
+                if (isPair) setFrontOff(false)
               }}
             >
               <span className="pic">
@@ -161,8 +194,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         </div>
         {swap && (
           <p className="note-box swap" role="status">
-            <span>{swap.off.name} came off, because {slotOf(swap.off) === 'full' ? 'it already covers the legs' : 'a full-body piece goes in its place'}.</span>
-            <button className="link" onClick={() => { onChange({ ...draft, pieces: swap.before }); setSwap(undefined) }}>Undo</button>
+            <span>{swap.name} came off, because {slotOf(swap) === 'full' ? 'it already covers the legs' : 'a full-body piece goes in its place'}.</span>
+            <button className="link" onClick={undo}>Undo</button>
           </p>
         )}
         <div className="btns">
@@ -171,7 +204,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           <button className="main" disabled={empty} onClick={() => setAsking('name')}>Name and save</button>
         </div>
       </div>
-
+      )}
       </>
       )}
 
@@ -210,7 +243,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
             onDone(true)
           }}
         >
-          <div className="big tall"><Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} /></div>
+          <div className="big tall" style={{ background: backOf(draft) }}><Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} /></div>
         </NameSheet>
       )}
     </main>

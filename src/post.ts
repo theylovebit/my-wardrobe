@@ -1,7 +1,8 @@
 import type { Arranged } from './arrange'
 import { drawing } from './drawings'
 import { layOut, type Outfit, STAGE } from './outfit'
-import { canvasOf, readImage, savePicture } from './photo'
+import { paintBackground } from './background'
+import { canvasOf, readImage, savePicture, toBlob } from './photo'
 import { shownPart } from './scan'
 import type { ClothingType, Item } from './wardrobe'
 
@@ -25,6 +26,9 @@ export interface Post {
   outfit_id?: string
 }
 
+/** Whether the picture has its own background. Only these are JPEGs, because the others are see-through. */
+export const hasBackground = (post: Post) => post.photo.endsWith('.jpg')
+
 export const USERNAME = /^[a-z0-9_.]{3,20}$/
 /** What someone typed, as the username it would become. */
 export const toUsername = (text: string) => text.trim().replace(/^@/, '').toLowerCase()
@@ -45,6 +49,12 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
   const { canvas, ctx } = canvasOf(STAGE.width * SCALE, STAGE.height * SCALE)
   ctx.scale(SCALE, SCALE)
   ctx.imageSmoothingQuality = 'high'
+  if (fit.background) {
+    ctx.save()
+    ctx.resetTransform()
+    await paintBackground(ctx, fit.background, open)
+    ctx.restore()
+  }
   const pieces: PostPiece[] = []
   for (const p of layOut(fit.pieces, items, types, { layout: fit.layout })) {
     const { Color, Brand } = p.item.details
@@ -60,5 +70,5 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
     ctx.restore()
     pieces.push({ type: p.type.name, ...(Color && { color: Color }), ...(Brand && { brand: Brand }), x: tidy(at.x), y: tidy(at.y), w: tidy(at.w), h: tidy(at.h), turn })
   }
-  return { picture: await savePicture(canvas), pieces }
+  return { picture: fit.background ? await toBlob(canvas, 'image/jpeg', 0.9) : await savePicture(canvas), pieces }
 }

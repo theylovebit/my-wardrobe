@@ -38,6 +38,7 @@ const ICONS = {
   shuffle: 'M3 7H7L16 17H21M3 17H7L9.5 14.2M13.5 9.8L16 7H21M18.5 4.5L21 7 18.5 9.5M18.5 14.5L21 17 18.5 19.5',
   calendar: 'M4 6H20V20.5H4ZM4 10.5H20M8.5 3V7.5M15.5 3V7.5',
   send: 'M3.5 11.5L20.5 3.5 14.5 20.5 11 13.5ZM11 13.5L20.5 3.5',
+  palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.6-1.8.4-3.1 2.2-3.1H18c1.6 0 2.5-1.2 2.5-3C20.5 7 16.7 3.5 12 3.5M8 12h.01M10 8h.01M14.5 8h.01',
   filter: 'M4 6H20M7 12H17M10 18H14',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */

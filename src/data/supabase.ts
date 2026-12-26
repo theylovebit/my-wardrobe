@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Outfit } from '../outfit'
+import { type Background, withoutLink } from '../background'
 import type { Post } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
@@ -68,7 +69,7 @@ export class SupabaseStore implements Store {
     const [items, types, outfits, profile, plans, worn, ideas, card, posts] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
-      this.db.from('outfits').select('id, name, future, favorite, layout, outfit_items (item_id, position)').order('created_at', { ascending: false }),
+      this.db.from('outfits').select('id, name, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
       this.db.from('profiles').select('settings, name, about, photo').maybeSingle(),
       this.db.from('plans').select('day, outfit_id').order('day', { ascending: false }),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
@@ -89,8 +90,9 @@ export class SupabaseStore implements Store {
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
-    const [shown, me, looks, posted] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withLinks(posts.data as Post[], SHARED)])
-    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted].flatMap((x) => x.photo ?? []))
+    const fits = outfits.data as unknown as (Omit<Outfit, 'pieces'> & { outfit_items: { item_id: string; position: number }[] })[]
+    const [shown, me, looks, posted, backs] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withLinks(posts.data as Post[], SHARED), this.withLinks(fits.map((o) => o.background ?? {}) as Background[])])
+    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted, ...backs].flatMap((x) => x.photo ?? []))
     return {
       items: shown,
       profile: me[0]!,
@@ -100,9 +102,10 @@ export class SupabaseStore implements Store {
       types: types.data as ClothingType[],
       settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
       plans: Object.fromEntries(plans.data.map((p) => [p.day as string, p.outfit_id as string])),
-      outfits: outfits.data.map(({ outfit_items, ...o }): Outfit => ({
+      outfits: fits.map(({ outfit_items, ...o }, n): Outfit => ({
         ...o,
-        pieces: outfit_items.sort((a, b) => a.position - b.position).map((p) => p.item_id as string),
+        background: o.background && backs[n],
+        pieces: outfit_items.sort((a, b) => a.position - b.position).map((p) => p.item_id),
       })),
     }
   }
@@ -173,9 +176,17 @@ export class SupabaseStore implements Store {
   }
 
   async saveOutfit(o: Outfit) {
-    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null })
+    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null, backdrop: o.background ? withoutLink(o.background) : null })
     if (error) throw error
   }
+
+  async addPhoto(photo: Blob) {
+    const path = await this.upload(photo)
+    await this.shelf.keepPhoto(path, photo)
+    return { photo: path, photoUrl: URL.createObjectURL(photo) }
+  }
+
+  dropPhoto = (path: string) => this.discard([path])
 
   async removeOutfit(id: string) {
     const { error } = await this.db.from('outfits').delete().eq('id', id)

@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react'
+import { backgroundCss } from '../background'
 import type { Outfit } from '../outfit'
 import { type ClothingType, findType, type Item } from '../wardrobe'
 import { hue, Icon, Picture, pictureOf } from './bits'
@@ -10,6 +11,9 @@ const TINTS = 6
 /** The color that each tile got last, so that whatever it opens has the same one. */
 const given = new Map<string, string>()
 export const tint = (id: string) => given.get(id) ?? `var(--t${hue(id) % TINTS})`
+
+/** What lies behind a fit: its own background, or `other`. */
+export const backOf = (o: Pick<Outfit, 'background'>, other?: string) => (o.background ? backgroundCss(o.background) : other)
 
 /** A color for each tile, so that it differs from the five before it. The oldest gets its color first, so a new one changes nothing. */
 export function tintsFor(ids: string[]): string[] {
@@ -100,7 +104,7 @@ export function FitGrid({ fits, items, types, note, actions, onOpen }: Fits) {
     <div className="grid rows">
       {fits.map((o, n) => (
         <Card key={o.id} name={o.name} liked={o.favorite} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
-          <span className="pic fit" style={{ background: tints[n] }}>
+          <span className="pic fit" style={{ background: backOf(o, tints[n]) }}>
             <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
           </span>
         </Card>

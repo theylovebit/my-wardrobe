@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { dayKey } from '../calendar'
 import type { Outfit } from '../outfit'
-import { shuffled } from '../shuffle'
+import { useShuffle } from './useShuffle'
 import { Drawn, messageOf } from './bits'
 import { fitActions } from './actions'
-import { FitGrid, PieceGrid } from './Cards'
+import { backOf, FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Flat } from './Flat'
 import { OutfitSheet, PlanDay } from './Outfits'
@@ -30,11 +30,12 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const now = new Date()
   const today = dayKey(now)
   const fit = outfits.find((o) => o.id === plans[today])
+  const shuffle = useShuffle(data)
   const [openId, setOpenId] = useState<string>()
   const open = outfits.find((o) => o.id === openId)
   const [idea, setIdea] = useState<string[]>()
   // The first idea comes as soon as the pieces are there. A piece that is gone since then takes the idea with it.
-  const pieces = idea?.every((id) => owned.some((i) => i.id === id)) ? idea : owned.length > 1 ? shuffled(owned, types) : []
+  const pieces = idea?.every((id) => owned.some((i) => i.id === id)) ? idea : owned.length > 1 ? shuffle(owned) : []
   if (pieces.length && pieces !== idea) setIdea(pieces)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -76,7 +77,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <h2>Today’s fit</h2>
               {fit ? (
                 <>
-                  <button className="big tall look-at" aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} /></button>
+                  <button className="big tall look-at" style={{ background: backOf(fit) }} aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} /></button>
                   <strong>{fit.name}</strong>
                   <div className="btns">
                     <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
@@ -98,7 +99,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                 <strong>A shuffle from your wardrobe</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
-                  <button className="quiet" onClick={() => setIdea(shuffled(owned, types, [], pieces))}>Another one</button>
+                  <button className="quiet" onClick={() => setIdea(shuffle(owned, [], pieces))}>Another one</button>
                 </div>
               </section>
             )}

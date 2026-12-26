@@ -26,7 +26,7 @@ export function canvasOf(width: number, height: number) {
   return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true })! }
 }
 
-const toBlob = (c: HTMLCanvasElement, type: string, quality?: number) =>
+export const toBlob = (c: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('Could not save the picture'))), type, quality))
 
 export async function readImage(file: Blob): Promise<HTMLImageElement> {
