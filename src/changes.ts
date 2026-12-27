@@ -11,7 +11,7 @@ export const CHANGES: { version: number; date: string; name: string; changes: st
     ],
   },
   {
-    version: 69,
+    version: 71,
     date: '2026-12-27',
     name: 'Guides and help',
     changes: [
