@@ -1,3 +1,4 @@
+import { forgetWeather } from '../weather'
 import type { Contents } from './store'
 
 const PREFIX = 'wardrobe-'
@@ -69,5 +70,6 @@ export class Shelf {
 
 /** Removes every copy from this device. */
 export async function clearShelves() {
+  forgetWeather()
   for (const name of (await globalThis.caches?.keys()) ?? []) if (name.startsWith(PREFIX)) await caches.delete(name)
 }

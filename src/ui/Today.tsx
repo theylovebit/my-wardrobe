@@ -10,6 +10,7 @@ import type { WardrobeData } from './data'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { OutfitSheet, PlanDay } from './Outfits'
+import { useWeather, WeatherLine } from './Weather'
 
 const NEWEST = 6
 /** Events of the next week show here. */
@@ -30,7 +31,7 @@ const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Goo
 
 /** The first page: what to wear today, an idea for a fit, and the newest pieces. */
 export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Props) {
-  const { types, outfits, plans, profile } = data
+  const { types, outfits, plans, profile, settings } = data
   const owned = (data.items ?? []).filter((i) => i.owned)
   const now = new Date()
   const today = dayKey(now)
@@ -38,9 +39,11 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const shuffle = useShuffle(data)
   const [openId, setOpenId] = useState<string>()
   const open = outfits.find((o) => o.id === openId)
+  const outside = useWeather(settings.place)
+  const another = () => shuffle(owned, [], [], outside.weather)
   const [idea, setIdea] = useState<string[]>()
-  // The first idea comes as soon as the pieces are there. A piece that is gone since then takes the idea with it.
-  const pieces = idea?.every((id) => owned.some((i) => i.id === id)) ? idea : owned.length > 1 ? shuffle(owned) : []
+  // The first idea comes as soon as the pieces and the weather are there. A piece that is gone since then takes the idea with it.
+  const pieces = idea?.every((id) => owned.some((i) => i.id === id)) ? idea : owned.length > 1 && outside.state !== 'loading' ? another() : []
   if (pieces.length && pieces !== idea) setIdea(pieces)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -67,6 +70,12 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           <h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1>
         </div>
       </header>
+      {data.items && owned.length > 0 && (
+        <WeatherLine place={settings.place} now={outside} region={settings.region} onSave={async (place) => {
+          await data.saveSettings({ ...settings, place })
+          setIdea(undefined)
+        }} />
+      )}
 
       {coming.length > 0 && (
         <div className="coming" role="group" aria-label="Coming up">
@@ -112,10 +121,10 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <section aria-label="How about this?">
                 <h2>How about this?</h2>
                 <div className="big tall idea-fit" key={pieces.join()}><Flat pieces={pieces} items={data.items} types={types} /></div>
-                <strong>A shuffle from your wardrobe</strong>
+                <strong>{outside.weather ? 'Picked for today’s weather' : 'A shuffle from your wardrobe'}</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
-                  <button className="quiet" onClick={() => setIdea(shuffle(owned))}>Another one</button>
+                  <button className="quiet" onClick={() => setIdea(another())}>Another one</button>
                 </div>
               </section>
             )}

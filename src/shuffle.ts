@@ -1,8 +1,9 @@
 import { familyOf, isCold, isRare, isUnder, isWarm } from './catalog'
-import { fitsSeason, moodOf, seasonNow, seasonsOf } from './style'
+import { fitsSeason, fitsWeather, isRainproof, moodOf, seasonNow, seasonsOf } from './style'
 import { layersWell } from './layering'
 import { colorOfPiece } from './names'
 import { type ClothingType, findType, type Item, partsOf, type Slot } from './wardrobe'
+import type { Weather } from './weather'
 import type { Worn } from './worn'
 
 export interface ShuffleOptions {
@@ -14,6 +15,8 @@ export interface ShuffleOptions {
   colors?: Record<string, string[]>
   worn?: Map<string, Worn>
   now?: Date
+  /** What it is like outside. Without it, the time of year decides. */
+  weather?: Weather
   /** Gives a number from 0 to 1, like Math.random. */
   random?: () => number
 }
@@ -36,18 +39,21 @@ function once<T>(ask: (i: Item) => T) {
 }
 
 /** Puts pieces together that make sense: it tries many fits that follow the rules, and takes one of the good ones. */
-export function shuffled(items: Item[], types: ClothingType[], { keep = [], recent = [], colors = {}, worn, now = new Date(), random = Math.random }: ShuffleOptions = {}): string[] {
+export function shuffled(items: Item[], types: ClothingType[], { keep = [], recent = [], colors = {}, worn, now = new Date(), weather, random = Math.random }: ShuffleOptions = {}): string[] {
   // Every try looks at the same pieces, so what is known about them is worked out once.
   const slotOf = once((i) => findType(types, i.kind).slot)
   const seasons = once(seasonsOf)
   const mood = once(moodOf)
-  const suits = once((i) => fitsSeason(i, season))
+  const suits = once((i) => (weather ? fitsWeather(i, weather) : fitsSeason(i, season)))
   const colorOf = once((i) => colorOfPiece(i, colors[i.id]))
   const kept = items.filter((i) => keep.includes(i.id))
   const season = seasonNow(now)
-  const cold = season === 'Winter' || season === 'Fall'
+  const cold = weather ? weather.feels < 15 : season === 'Winter' || season === 'Fall'
+  const hot = !!weather && weather.feels >= 24
+  /** How often something goes over a top or a dress. */
+  const layer = !weather ? (cold ? 0.65 : 0.25) : hot ? 0.03 : weather.wet || weather.feels < 10 ? 0.95 : cold ? 0.8 : 0.3
   // Swimwear is for the beach, so it only comes when it was picked.
-  const pool = items.filter((i) => !keep.includes(i.id) && !isRare(i.kind))
+  const pool = items.filter((i) => !keep.includes(i.id) && (!isRare(i.kind) || (weather?.wet && i.kind === 'rain-boots')))
   const chance = (n: number) => random() < n
 
   // How often a full body piece comes depends on how many there are, and not twice in a row.
@@ -77,10 +83,10 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], rece
     if (full) {
       // Overalls need something under them. A jacket goes over a dress, and the rest is complete by itself.
       if (familyOf(full.kind) === 'overalls' && !tops()) add('base', (i) => familyOf(i.kind) !== 'corset' && familyOf(i.kind) !== 'bodysuit')
-      if (familyOf(full.kind) === 'dress' && !tops() && chance(cold ? 0.5 : 0.2)) add('outer', (i) => familyOf(i.kind) !== 'vest')
+      if (familyOf(full.kind) === 'dress' && !tops() && chance(weather ? layer : cold ? 0.5 : 0.2)) add('outer', (i) => familyOf(i.kind) !== 'vest')
     } else {
       if (!has('base') && tops() < 2) add('base')
-      if (!has('outer') && tops() < 2 && (!tops() || chance(cold ? 0.65 : 0.25))) add('outer')
+      if (!has('outer') && tops() < 2 && (!tops() || chance(layer))) add('outer')
       if (!has('bottom')) add('bottom', (i) => !isUnder(i.kind))
       const short = fit.find((i) => familyOf(i.kind) === 'skirt' || familyOf(i.kind) === 'miniskirt')
       if (short && cold && chance(0.4) && !fit.some((i) => familyOf(i.kind) === 'leggings')) add('bottom', (i) => familyOf(i.kind) === 'leggings')
@@ -112,12 +118,22 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], rece
     let points = 0
     const big = fit.filter((i) => BIG.includes(slotOf(i)))
 
-    // Weather: nothing for the snow next to something for the beach, and rather what suits this time of year.
+    // Seasons: nothing for the snow next to something for the beach, and rather what suits this time of year.
     const warmth = fit.map((i) => (seasons(i).length ? (seasons(i).every((s) => s === 'Summer') ? 1 : seasons(i).every((s) => s === 'Winter') ? -1 : 0) : isWarm(i.kind) ? 1 : isCold(i.kind) ? -1 : 0))
     if (warmth.includes(1) && warmth.includes(-1)) points -= 12
     for (const i of fit) if (!suits(i)) points -= 12
     const told = fit.map(seasons).filter((s) => s.length)
     if (told.some((a) => told.some((b) => !a.some((s) => b.includes(s))))) points -= 8
+
+    if (weather) {
+      const jacket = fit.some((i) => slotOf(i) === 'outer')
+      if (!jacket && (weather.feels < 10 || (weather.wet && !hot))) points -= 4
+      if (weather.wet) {
+        points += Math.min(2, fit.filter((i) => BIG.includes(slotOf(i)) && isRainproof(i)).length) * 2.5
+        if (fit.some((i) => BARE_SHOES.includes(familyOf(i.kind)))) points -= 5
+        else if (fit.some((i) => familyOf(i.kind) === 'boots')) points += 1.5
+      }
+    }
 
     // Occasion: running tights don't go with a blazer.
     const moods = fit.map(mood)

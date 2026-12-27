@@ -134,6 +134,8 @@ export function useWardrobe(store: Store) {
     problem,
     reload,
     addPhoto: (photo: Blob) => store.addPhoto(photo),
+    /** All of it, the way it is stored. */
+    everything: (): Contents => ({ items: items ?? [], types: custom, outfits, settings, plans, wears, events, profile, ideas, posts }),
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
     async saveItem(item: Item, photo?: NewPhoto) {
       const saved = await store.saveItem(item, photo)

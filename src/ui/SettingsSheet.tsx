@@ -5,10 +5,13 @@ import type { PhotoChange, Profile } from '../data/store'
 import { CUTS, REGIONS, type Settings } from '../sizes'
 import { THEMES } from '../theme'
 import { Legal, Chip, Icon, messageOf, Sheet } from './bits'
+import { Backup } from './Backup'
+import type { WardrobeData } from './data'
 import { DeleteAccount, ShownSwitches } from './Friends'
 import { NewPassword } from './NewPassword'
 
 interface Props {
+  data: WardrobeData
   social: Social
   settings: Settings
   onSave: (s: Settings) => Promise<void>
@@ -20,7 +23,7 @@ interface Props {
   onClose: () => void
 }
 
-export function SettingsSheet({ social, settings, onSave, profile, onSaveProfile, look, onSwitchLook, account, onClose }: Props) {
+export function SettingsSheet({ data, social, settings, onSave, profile, onSaveProfile, look, onSwitchLook, account, onClose }: Props) {
   const [problem, setProblem] = useState('')
   const [password, setPassword] = useState<'closed' | 'open' | 'saved'>('closed')
   const save = (s: Settings) => {
@@ -78,6 +81,7 @@ export function SettingsSheet({ social, settings, onSave, profile, onSaveProfile
           {REGIONS.map((r) => <Chip key={r.id} on={settings.region === r.id} onClick={() => save({ ...settings, region: r.id })}>{r.name}</Chip>)}
         </div>
       </section>
+      <Backup data={data} />
       {problem && <p className="problem" role="alert">{problem}</p>}
       <p><WhatsNew text="What’s new in the app" /></p>
       {account && (

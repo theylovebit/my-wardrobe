@@ -111,7 +111,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
       {post && <PostSheet post={post} actions={[deletePost(post, data, () => setPostId(undefined))]} onClose={() => setPostId(undefined)}><LikedBy postId={post.id} social={social} /></PostSheet>}
       {open === 'others' && <AsOthers data={data} onClose={close} />}
       {open === 'edit' && <EditProfile data={data} onClose={close} />}
-      {open === 'settings' && <SettingsSheet social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
+      {open === 'settings' && <SettingsSheet data={data} social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}
       {open === 'guide' && <SizeGuide settings={settings} onClose={close} />}
     </div>

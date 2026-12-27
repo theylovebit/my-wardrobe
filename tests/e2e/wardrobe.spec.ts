@@ -2153,3 +2153,72 @@ test('a deleted piece leaves the post, and deleting a posted fit asks about its 
   await expect(card(page, 'Sunday')).toHaveCount(0)
   expect(await posts()).toEqual([])
 })
+
+test('the weather shows once there is a city, and without a connection the page still works', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const weather = page.getByRole('group', { name: 'Weather' })
+  const asked: string[] = []
+  let works = true
+  await page.route('https://*.open-meteo.com/**', (route) => {
+    const url = new URL(route.request().url())
+    asked.push(url.href)
+    if (!works) return route.abort()
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: url.pathname.endsWith('search')
+        ? { results: url.searchParams.get('name') === 'Utrecht' ? [{ id: 1, name: 'Utrecht', admin1: 'Utrecht', country: 'Netherlands', latitude: 52.09083, longitude: 5.12222 }] : undefined }
+        : { daily: { weather_code: [63], temperature_2m_max: [9.6], temperature_2m_min: [4.2], apparent_temperature_max: [7], precipitation_probability_max: [85] } },
+    })
+  })
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Blue jeans', 'Pants')
+  await add(page, 'Old jacket', 'Jacket')
+  await button('Today').click()
+  await expect(page.getByText('A shuffle from your wardrobe')).toBeVisible()
+  expect(asked).toEqual([])
+  await button('Add your city for the weather').click()
+  await page.getByLabel('Your city').fill('Nowhere')
+  await button('Search').click()
+  await expect(weather.getByRole('status')).toContainText('Nothing found')
+  await page.getByLabel('Your city').fill('Utrecht')
+  await button('Search').click()
+  await button('Utrecht, Netherlands').click()
+  await expect(weather).toContainText('10° 4° Rain')
+  await expect(weather).toContainText('Something warm that can take rain.')
+  await expect(page.getByText('Picked for today’s weather')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How about this?' }).getByLabel(/Old jacket/)).toBeVisible()
+  // Only the rough position goes out.
+  expect(asked.at(-1)).toContain('latitude=52.1&longitude=5.1&')
+
+  works = false
+  await page.evaluate(() => localStorage.removeItem('weather'))
+  await reload(page)
+  await expect(weather).toContainText('No weather right now')
+  await expect(page.getByText('A shuffle from your wardrobe')).toBeVisible()
+  await weather.getByRole('button').first().click()
+  await button('Remove my city').click()
+  await expect(button('Add your city for the weather')).toBeVisible()
+})
+
+test('download a backup of everything', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Blue jeans', 'Pants')
+  await button('New fit').click()
+  await button('Choose top').click()
+  await page.locator('.pick', { hasText: 'White tee' }).click()
+  await button('Name and save').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sunday')
+  await button('Save fit').click()
+  await expect(card(page, 'Sunday')).toBeVisible()
+  await button('Profile').click()
+  await button('Settings').click()
+  const saving = page.waitForEvent('download')
+  await button('Download a backup').click()
+  const file = await saving
+  expect(file.suggestedFilename()).toMatch(/^My wardrobe \d{4}-\d\d-\d\d\.zip$/)
+  await expect(page.getByText('Your backup is ready')).toBeVisible()
+  const { readFile } = await import('node:fs/promises')
+  const text = (await readFile(await file.path())).toString('latin1')
+  for (const part of ['My wardrobe.html', 'wardrobe.json', 'Fits/Sunday.', 'Blue jeans']) expect(text).toContain(part)
+})

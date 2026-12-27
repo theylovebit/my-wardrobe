@@ -1,6 +1,15 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 47,
+    date: '2026-12-27',
+    name: 'Weather and backup',
+    changes: [
+      'Today shows the weather once you add your city, and the fit idea suits it. A jacket when it rains, nothing warm when it’s hot.',
+      'Download a backup of all your pieces, photos and fits in the settings, with a page to look through them.',
+    ],
+  },
+  {
     version: 46,
     date: '2026-12-26',
     name: 'Even columns',

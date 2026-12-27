@@ -1,4 +1,5 @@
 import { familyOf, isWomens } from './catalog'
+import type { Place } from './weather'
 import type { Theme } from './theme'
 import type { ClothingType } from './wardrobe'
 
@@ -17,6 +18,8 @@ export interface Settings {
   asked?: boolean
   /** For everything on the to-buy list, in the currency of the region. */
   budget?: number
+  /** The city for the weather on the first page. Nobody else can see it. */
+  place?: Place
 }
 export const DEFAULT_SETTINGS: Settings = { region: 'EU' }
 export const REGIONS: { id: Region; name: string; adjective: string }[] = [

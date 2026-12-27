@@ -404,6 +404,11 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .event > .ico:last-child { flex: none; width: 15px; height: 15px; opacity: 0.6; }
 .event > span { display: grid; }
 .coming { display: grid; gap: 8px; }
+.today > .weather { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; }
+.weather .box { width: 100%; max-width: 560px; }
+p > a { color: var(--go); }
+.weather b { font-weight: 600; }
+.weather > a { padding-left: 4px; }
 .today > .coming { display: flex; flex-wrap: wrap; margin-bottom: 18px; }
 .months, .dates { display: grid; gap: 6px; }
 .months { grid-template-columns: repeat(6, 1fr); }
