@@ -486,11 +486,37 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .amount output { min-width: 2ch; text-align: center; font-size: 18px; font-weight: 600; }
 
 /* the first page */
+.today { overflow-x: clip; }
 .today section { display: grid; gap: 12px; align-content: start; }
 .today > section { margin-top: 30px; }
 .today .grid { margin-top: 0; }
 .duo { display: grid; gap: 30px; margin-top: 22px; }
-.idea-fit { background: var(--t1); animation: show 0.3s ease-out; }
+.today .line { margin: 4px 0 0; font-size: 17px; flex: 1 0 100%; }
+.flipcard { position: relative; perspective: 1400px; }
+.flipcard .face { display: block; width: 100%; backface-visibility: hidden; transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); }
+.flipcard .reverse { position: absolute; inset: 0; overflow: auto; transform: rotateY(-180deg); background: var(--tile); border: 1.5px solid var(--line); text-align: left; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+.flipcard[data-over] .face { transform: rotateY(180deg); }
+.flipcard[data-over] .reverse { transform: none; }
+.flipcard .turner { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); }
+.flipcard .turner .ico { width: 18px; height: 18px; }
+.reverse h3 { margin: 0; }
+.reverse ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 7px; line-height: 1.35; }
+.reverse li { display: flex; gap: 8px; }
+.reverse li .ico { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--go); }
+.reverse .inside-it { flex: none; height: auto; align-content: start; }
+.inside-it { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-items: start; gap: 12px; }
+.inside-it button { min-width: 0; min-height: 0; padding: 0; border-radius: 16px; font-size: 13px; font-weight: 500; text-align: center; }
+.inside-it .pic { display: block; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: var(--bg); margin-bottom: 4px; }
+.reverse .btns { flex: none; margin-top: auto; padding-top: 6px; }
+.reverse .quiet { background: var(--bg); border-color: transparent; }
+/* the idea lies on a deck of cards, and the next one is dealt from it */
+.deck { position: relative; }
+.deck > i { position: absolute; inset: 0; border-radius: 20px; background: var(--t3); box-shadow: inset 0 0 0 5px var(--t3), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(2.6deg) translate(5px, 3px); }
+.deck > i + i { background: var(--t5); box-shadow: inset 0 0 0 5px var(--t5), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(-1.8deg) translate(-3px, 3px); }
+.dealt { animation: deal 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.tossed { position: absolute; inset: 0; background: var(--t1); pointer-events: none; animation: toss 0.45s ease-in forwards; }
+@keyframes deal { from { opacity: 0; transform: rotate(5deg) rotateY(-75deg) scale(0.94); } 40% { opacity: 1; } }
+@keyframes toss { to { opacity: 0; transform: translate(-55%, 6%) rotate(-16deg); } }
 .look-at { width: 100%; }
 .today .open { height: auto; min-height: 270px; display: grid; place-items: center; align-content: center; gap: 14px; }
 .fan { display: flex; justify-content: center; margin: 4px 0 10px; }

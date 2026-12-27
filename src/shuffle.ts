@@ -23,7 +23,7 @@ export interface ShuffleOptions {
 
 const TRIES = 90
 /** Colors that go with everything. */
-const QUIET = ['Black', 'White', 'Grey', 'Beige', 'Navy', 'Brown', 'Denim']
+export const QUIET = ['Black', 'White', 'Grey', 'Beige', 'Navy', 'Brown', 'Denim']
 /** Colors that look good together, besides the ones that go with everything. */
 const FRIENDS = ['Blue Green', 'Olive Orange', 'Pink Red', 'Pink Purple', 'Blue Yellow', 'Blue Pink', 'Green Olive', 'Orange Yellow', 'Blue Orange', 'Green Pink', 'Blue Purple']
 const BARE_SHOES = ['sandals', 'heels', 'flats', 'clogs']

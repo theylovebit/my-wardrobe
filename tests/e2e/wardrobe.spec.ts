@@ -1293,7 +1293,12 @@ test('the first page shows what to wear today, an idea and the newest pieces', a
   await button('Today').click()
   await today.getByRole('button', { name: 'I’m wearing this' }).click()
   await expect(today.getByRole('button', { name: '✓ Worn today' })).toBeVisible()
-  await today.getByRole('button', { name: 'Open Easy day' }).click()
+  // The card turns over, and its back has the pieces and the way to the fit.
+  await today.getByRole('button', { name: 'Turn over Easy day' }).click()
+  await expect(today.getByRole('button', { name: 'Look at White tee' })).toBeVisible()
+  await today.getByRole('button', { name: 'Turn back' }).click()
+  await today.getByRole('button', { name: 'Turn over Easy day' }).click()
+  await today.getByRole('button', { name: 'Open fit' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Favorite' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('region', { name: 'Your favorites' }).getByText('Easy day')).toBeVisible()
@@ -2263,7 +2268,7 @@ test('the weather shows once there is a city, and without a connection the page 
   await expect(weather).toContainText('10° 4° Rain')
   await expect(weather).toContainText('Something warm that can take rain.')
   await expect(page.getByText('Picked for today’s weather')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'How about this?' }).getByLabel(/Old jacket/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How about this?' }).getByLabel(/^Outfit:.*Old jacket/)).toBeVisible()
   // Only the rough position goes out.
   expect(asked.at(-1)).toContain('latitude=52.1&longitude=5.1&')
 

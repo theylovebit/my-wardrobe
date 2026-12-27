@@ -1,14 +1,21 @@
 import { useState } from 'react'
 import { dayKey, dayName, isReady } from '../calendar'
-import { comingUp, eventsOn, REMIND } from '../events'
+import { comingUp, type Event, eventsOn, REMIND } from '../events'
 import type { Outfit } from '../outfit'
+import type { Item } from '../wardrobe'
+import { calm } from '../theme'
+import { lineFor, whyToday } from '../day'
+import { tagsOf } from '../tags'
+import { wornPieces } from '../worn'
 import { useShuffle } from './useShuffle'
+import { useItemColors } from './useColors'
 import { Chip, Drawn, messageOf } from './bits'
 import { fitActions } from './actions'
 import { backOf, FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
+import { FlipCard } from './FlipCard'
 import { OutfitSheet, PlanDay } from './Outfits'
 import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
@@ -51,7 +58,25 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const [problem, setProblem] = useState('')
   const worn = !!plans[today]?.some((p) => p.outfit === fit?.id && p.worn)
   const coming = comingUp(data.events, today, (settings.remind ?? REMIND) + 1).slice(0, 3)
-  const forEvent = (id: string) => eventsOn(data.events, today).find((e) => plans[today]?.some((p) => p.outfit === id && p.event === e.id))?.name
+  const todays = eventsOn(data.events, today)
+  const forEvent = (id: string) => todays.find((e) => plans[today]?.some((p) => p.outfit === id && p.event === e.id))
+  const line = lineFor({
+    now,
+    region: settings.region,
+    events: todays,
+    ready: !!todays[0] && isReady(plans, today, todays[0].id),
+    tomorrow: comingUp(data.events, today, 2).find((c) => c.day !== today)?.event,
+    weather: outside.weather,
+  })
+  const colors = useItemColors(owned)
+  const piecesOf = (ids: string[]) => ids.flatMap((id) => data.items?.find((i) => i.id === id) ?? [])
+  const why = (some: Item[], more: { event?: Event; tags?: string[] } = {}) => whyToday(some, { now, region: settings.region, types, weather: outside.weather, colors: colors(), worn: wornPieces(data.wears), ...more })
+  /** The card that is thrown aside while the next one is dealt. */
+  const [tossed, setTossed] = useState<string[]>()
+  function deal() {
+    if (!calm()) setTossed(pieces)
+    setIdea(another())
+  }
   const favorites = outfits.filter((o) => !o.future && o.favorite)
 
   async function wear() {
@@ -70,6 +95,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
       <header className="top">
         <div className="hello">
           <h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1>
+          {data.items && owned.length > 0 && outside.state !== 'loading' && <p className="soft line">{line}</p>}
           {coming.length > 0 && (
             <div className="coming" role="group" aria-label="Coming up">
               {coming.map(({ day, event }) => (
@@ -108,11 +134,13 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <h2>Today’s fit</h2>
               {fit ? (
                 <>
-                  <button className="big tall look-at" style={{ background: backOf(fit) }} aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} /></button>
+                  <FlipCard key={fit.id} name={fit.name} background={backOf(fit)} pieces={piecesOf(fit.pieces)} types={types} why={why(piecesOf(fit.pieces), { event: forEvent(fit.id), tags: tagsOf(fit, data.items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(fit.id)}>Open fit</button>}>
+                    <Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} />
+                  </FlipCard>
                   <strong>{fit.name}</strong>
                   {fits.length > 1 && (
                     <div className="wrap" role="group" aria-label="Fits for today">
-                      {fits.map((o) => <Chip key={o.id} on={o === fit} onClick={() => setFront(o.id)}>{forEvent(o.id) ?? o.name}</Chip>)}
+                      {fits.map((o) => <Chip key={o.id} on={o === fit} onClick={() => setFront(o.id)}>{forEvent(o.id)?.name ?? o.name}</Chip>)}
                     </div>
                   )}
                   <div className="btns">
@@ -131,11 +159,17 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
             {pieces.length > 0 && (
               <section aria-label="How about this?">
                 <h2>How about this?</h2>
-                <div className="big tall idea-fit" key={pieces.join()}><Flat pieces={pieces} items={data.items} types={types} /></div>
+                <div className="deck">
+                  <i /><i />
+                  <FlipCard key={pieces.join()} className="dealt" name="this idea" background="var(--t1)" pieces={piecesOf(pieces)} types={types} why={why(piecesOf(pieces))} otherwise="A fresh mix of your own pieces." onPiece={onPiece}>
+                    <Flat pieces={pieces} items={data.items} types={types} />
+                  </FlipCard>
+                  {tossed && <div key={tossed.join()} className="big tall tossed" aria-hidden="true" inert onAnimationEnd={(e) => e.target === e.currentTarget && setTossed(undefined)}><Flat pieces={tossed.filter((id) => owned.some((i) => i.id === id))} items={data.items} types={types} /></div>}
+                </div>
                 <strong>{outside.weather ? 'Picked for today’s weather' : 'A shuffle from your wardrobe'}</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
-                  <button className="quiet" onClick={() => setIdea(another())}>Another one</button>
+                  <button className="quiet" onClick={deal}>Another one</button>
                 </div>
               </section>
             )}
