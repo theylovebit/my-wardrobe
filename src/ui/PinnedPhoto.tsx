@@ -56,7 +56,9 @@ export function PinnedPhoto({ id, src, name }: { id: string; src: string; name: 
     const { box: from, fingers: old, resize } = start.current
     const now = [...fingers.current.values()]
     const middle = (all: Point[]) => ({ x: all.reduce((n, p) => n + p.x, 0) / all.length, y: all.reduce((n, p) => n + p.y, 0) / all.length })
-    const by = { x: middle(now).x - middle(old).x, y: middle(now).y - middle(old).y }
+    // Behind a fit that is zoomed in, the photo is larger on the screen than it is on its board.
+    const zoomed = board.current!.getBoundingClientRect().width / board.current!.offsetWidth
+    const by = { x: (middle(now).x - middle(old).x) / zoomed, y: (middle(now).y - middle(old).y) / zoomed }
     if (tapped.current && Math.hypot(by.x, by.y) < 6 && now.length < 2) return
     tapped.current = false
     if (now.length > 1) {
@@ -93,7 +95,13 @@ export function PinnedPhoto({ id, src, name }: { id: string; src: string; name: 
     const press = (e: globalThis.PointerEvent) => {
       const on = e.target as Element
       if (!stage.contains(on)) return
-      if (e.button || (!fingers.current.size && (!e.isPrimary || stage.hasAttribute('data-held') || on.closest('.piece, .grab, .views, .corner')))) return
+      // While a fit is arranged, two fingers zoom. The photo has its own buttons for its size.
+      if (stage.hasAttribute('data-zooming')) {
+        fingers.current.clear()
+        start.current = undefined
+        return
+      }
+      if (e.button || (!fingers.current.size && (!e.isPrimary || stage.hasAttribute('data-held') || on.closest('.piece, .grab, .views, .corner, .zooms')))) return
       const grip = stage.querySelector('.pinned .grip')!.getBoundingClientRect()
       down(e, Math.hypot(e.clientX - (grip.x + grip.width / 2), e.clientY - (grip.y + grip.height / 2)) < grip.width / 2)
     }

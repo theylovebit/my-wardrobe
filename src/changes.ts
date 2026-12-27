@@ -1,6 +1,15 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 64,
+    date: '2026-12-27',
+    name: 'A closer look in Arrange',
+    changes: [
+      'Zoom in while you arrange a fit: with two fingers, the mouse wheel or the buttons. Whole fit brings you back. It only changes what you see, not the fit.',
+      'Two fingers on the chosen piece still resize and turn it.',
+    ],
+  },
+  {
     version: 63,
     date: '2026-12-27',
     name: 'Fewer repeats',

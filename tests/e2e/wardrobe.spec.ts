@@ -1381,6 +1381,72 @@ test('arrange a fit with mouse, fingers and buttons, keep it, and go back to the
   expect((await styleOf(card(page, 'Tilted').locator('.piece').first())).turn).toBe(0)
 })
 
+test('zoom in while arranging, without changing the fit', async ({ page }) => {
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Blue jeans', 'Jeans')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('New fit').click()
+  await button('Choose top').click()
+  await page.locator('.pick', { hasText: 'White tee' }).click()
+  await button('Choose bottoms').click()
+  await page.locator('.pick', { hasText: 'Blue jeans' }).click()
+  await button('Arrange').click()
+  const board = page.getByRole('group', { name: 'Arrange your fit' })
+  await expect(board).toHaveAttribute('aria-busy', 'false')
+  const jeans = board.getByRole('button', { name: 'Blue jeans' })
+  const styles = () => board.locator('.piece').evaluateAll((all) => all.map((e) => e.getAttribute('style')))
+  const before = await styles()
+  const whole = (await board.boundingBox())!
+  const zoomed = async () => (await board.boundingBox())!.width / whole.width
+  const touch = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: [number, number][]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
+
+  // A pinch over pieces zooms when none of them was chosen before, and leaves them alone.
+  const box = (await jeans.boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await send('touchStart', [x - 30, y])
+  await send('touchMove', [x - 37, y])
+  await send('touchStart', [x - 37, y], [x + 37, y])
+  await send('touchMove', [x - 50, y], [x + 50, y])
+  await send('touchMove', [x - 74, y], [x + 74, y])
+  await send('touchEnd')
+  await expect.poll(zoomed).toBeCloseTo(2, 1)
+  await expect(jeans).toHaveAttribute('aria-pressed', 'false')
+  expect(await styles()).toEqual(before)
+
+  // The piece follows the finger exactly, also from close up.
+  const near = (await jeans.boundingBox())!
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 40, y + 10, { steps: 4 })
+  await page.mouse.up()
+  await expect(jeans).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => (await jeans.boundingBox())!.x - near.x).toBeCloseTo(40, 0)
+
+  // Two fingers on the chosen piece change the piece, and not the view.
+  const wide = (await jeans.boundingBox())!.width
+  await send('touchStart', [x - 20, y])
+  await send('touchStart', [x - 20, y], [x + 20, y])
+  await send('touchMove', [x - 15, y], [x + 15, y])
+  await send('touchMove', [x - 10, y], [x + 10, y])
+  await send('touchEnd')
+  await expect.poll(async () => (await jeans.boundingBox())!.width / wide).toBeCloseTo(0.5, 1)
+  expect(await zoomed()).toBeCloseTo(2, 1)
+
+  const after = await styles()
+  await button('Whole fit').click()
+  await expect.poll(zoomed).toBeCloseTo(1, 2)
+  await expect(button('Whole fit')).toHaveCount(0)
+  await page.mouse.move(x, y)
+  await page.mouse.wheel(0, -300)
+  await expect.poll(zoomed).toBeGreaterThan(1.5)
+  await button('Zoom out').click()
+  await button('Zoom out').click()
+  await expect(button('Zoom out')).toBeDisabled()
+  expect(await styles()).toEqual(after)
+})
+
 test('pieces can be favorites, from the three dots or the heart, and are found together', async ({ page }) => {
   await add(page, 'White tee', 'T-shirt')
   await add(page, 'Blue jeans', 'Jeans')
