@@ -2334,9 +2334,10 @@ test('ask friends about two fits, answer theirs, and talk under a post', async (
   await button('Delete').click()
   await expect(dialog.getByText('Nobody has said anything yet.')).toBeVisible()
   await button('Close').click()
-  for (const [address, width] of [['friends', 360], ['friends', 1200], ['news', 360]] as const) {
+  for (const [address, width] of [['friends', 320], ['friends', 360], ['friends', 1200], ['news', 360]] as const) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`/#${address}`)
+    if (address === 'friends') await expect(button('Invite friends')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
 })

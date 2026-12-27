@@ -85,6 +85,7 @@ label input { font-weight: 400; font-size: 16px; }
 .top, .sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .top { margin-bottom: 16px; }
 .acts { display: flex; gap: 8px; flex: none; }
+.top:has(.acts) { flex-wrap: wrap; }
 .find { display: flex; gap: 8px; }
 .find .quiet { flex: none; }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
