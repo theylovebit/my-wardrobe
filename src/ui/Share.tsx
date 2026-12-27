@@ -39,7 +39,7 @@ export function ShareList({ list, data, onClose }: { list: Wanted[]; data: Wardr
     return pictureOfList(list, data.types, data.openPhoto, { ground: colorOf('--bg'), tiles: TILES.map(colorOf), ink: colorOf('--ink'), soft: colorOf('--soft') }, prices ? data.settings.region : undefined)
   }
   return (
-    <SharePicture key={String(prices)} name="My to-buy list" make={make} frame="big listed-picture" onClose={onClose}>
+    <SharePicture key={String(prices)} name="my to-buy list" make={make} frame="big listed-picture" onClose={onClose}>
       {list.some((i) => i.to_buy.price !== undefined) && <div className="wrap"><Chip on={prices} onClick={() => setPrices(!prices)}>Show prices</Chip></div>}
     </SharePicture>
   )
