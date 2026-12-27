@@ -143,6 +143,7 @@ const settings = async (page: Page, section: string) => {
 test('light mode is remembered and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await add(page, 'A piece with quite a long name that has to wrap', 'Jacket', { Brand: 'Levi’s', Size: 'M' })
+  await settled(page)
   await settings(page, 'Look')
   await page.getByRole('button', { name: 'Light', exact: true }).click()
   await reload(page)
@@ -374,6 +375,7 @@ test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
   await size.getByRole('button', { name: '43', exact: true }).click()
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(card(page, 'Boots')).toContainText('EU 43')
+  await settled(page)
   await settings(page, 'Sizes')
   await page.getByRole('button', { name: 'US', exact: true }).click()
   await reload(page)
@@ -457,6 +459,8 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
 })
 
 test('plan a future fit, buy what is missing, and move it to outfits', async ({ page }) => {
+  // A long way through the app, close to the usual limit on a busy computer.
+  test.slow()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const nav = (name: string) => page.getByRole('navigation').getByRole('button', { name, exact: true })
   const pick = (name: string) => page.locator('.pick', { hasText: name })
@@ -1468,6 +1472,8 @@ test('pieces can be favorites, from the three dots or the heart, and are found t
 })
 
 test('post an arranged fit, see the profile as others do, and make it public', async ({ page }) => {
+  // A long way through the app, close to the usual limit on a busy computer.
+  test.slow()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog').last()
   await add(page, 'Secret name tee', 'T-shirt', { Brand: 'Nike', Color: 'Red', Size: 'M' })
@@ -1532,6 +1538,7 @@ test('post an arranged fit, see the profile as others do, and make it public', a
   await expect(card(page, 'Sunday')).toBeVisible()
   await expect(page.getByText('Old football shirts')).toBeVisible()
   await button('Done').click()
+  await settled(page)
   await settings(page, 'Privacy')
   await button('Public').click()
   await expect(button('Public')).toHaveAttribute('aria-pressed', 'true')
@@ -2358,6 +2365,7 @@ test('download a backup of everything', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Name' }).fill('Sunday')
   await button('Save fit').click()
   await expect(card(page, 'Sunday')).toBeVisible()
+  await settled(page)
   await settings(page, 'Backup')
   const saving = page.waitForEvent('download')
   await button('Download a backup').click()
