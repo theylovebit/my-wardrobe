@@ -34,7 +34,7 @@ export interface Item {
   /** On the to-buy list this means "want most". */
   favorite?: boolean
   /** The day it was moved here from the to-buy list, and what it cost if that is known. */
-  bought?: { on: string; price?: number } | null
+  bought?: { on: string; price?: number; /** What the list said, for when it goes back there. */ note?: string; most?: boolean; idea?: boolean } | null
 }
 
 type Source = { photo: string } & Frame

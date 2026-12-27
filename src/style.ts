@@ -3,7 +3,7 @@ import { type Item, partsOf } from './wardrobe'
 import type { Weather } from './weather'
 
 export type Season = 'Spring' | 'Summer' | 'Fall' | 'Winter'
-const SEASONS: Season[] = ['Spring', 'Summer', 'Fall', 'Winter']
+export const SEASONS: Season[] = ['Spring', 'Summer', 'Fall', 'Winter']
 /** The season in the north, where the size regions of the app are. */
 export const seasonNow = (now: Date): Season => SEASONS[Math.floor(((now.getMonth() + 10) % 12) / 3)]!
 

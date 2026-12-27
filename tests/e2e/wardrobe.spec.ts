@@ -2628,6 +2628,12 @@ test('a day holds several fits, each for its event, with ideas that suit it', as
   await button('Fit ideas for Wedding').click()
   await expect(dialog.getByRole('button', { name: 'Formal' })).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.getByRole('region', { name: 'Suits it best' }).locator('.card strong')).toHaveText(['Fancy'])
+  // Nothing is made for sport, so the closest ones come with a reason.
+  await dialog.getByRole('button', { name: 'Sport' }).click()
+  const closest = dialog.getByRole('region', { name: 'Closest to it' })
+  await expect(closest).toContainText('None of your fits is tagged Sport yet')
+  await expect(closest.locator('.card strong').first()).toHaveText('Easy')
+  await dialog.getByRole('button', { name: 'Formal' }).click()
   await dialog.getByRole('region', { name: 'Suits it best' }).locator('.card').click()
   const use = page.getByRole('group', { name: 'What is this fit for?' })
   await expect(use.getByRole('button', { name: 'Wedding' })).toHaveAttribute('aria-pressed', 'true')
@@ -2636,9 +2642,12 @@ test('a day holds several fits, each for its event, with ideas that suit it', as
   await dialog.locator('.card', { hasText: 'Easy' }).click()
   await expect(button('Today: Fancy, Easy, Gym, Wedding')).toBeVisible()
 
-  // Both cards can come to the front, and each is worn by itself.
-  const fits = page.getByRole('group', { name: 'Fits of this day' })
-  await fits.getByRole('button', { name: 'Easy' }).click()
+  // The new one is in front. Each card can come there, and each is worn by itself.
+  await expect(button('Open Easy')).toBeVisible()
+  await button('Next fit').click()
+  await expect(button('Open Fancy')).toBeVisible()
+  await button('Today: Fancy, Easy, Gym, Wedding').click()
+  await expect(button('Open Easy')).toBeVisible()
   await use.getByRole('button', { name: 'Gym' }).click()
   await expect(use.getByRole('button', { name: 'Gym' })).toHaveAttribute('aria-pressed', 'true')
   await button('I wore this').click()
@@ -2646,10 +2655,15 @@ test('a day holds several fits, each for its event, with ideas that suit it', as
   await reload(page)
   await button('Calendar').click()
   await expect(button('Today: Fancy, Easy, worn, Gym, Wedding')).toBeVisible()
-  // The card behind shows at the edge, where it can be tapped.
-  const behind = (await button('Show Easy').boundingBox())!
-  await button('Show Easy').click({ position: { x: behind.width - 14, y: 34 } })
+  // A swipe deals the next card, and doesn't open the one it began on.
+  await button('Open Fancy').scrollIntoViewIfNeeded()
+  const front = (await button('Open Fancy').boundingBox())!
+  await page.mouse.move(front.x + front.width - 30, front.y + 80)
+  await page.mouse.down()
+  await page.mouse.move(front.x + 30, front.y + 90, { steps: 4 })
+  await page.mouse.up()
   await expect(button('Open Easy')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
   await button('Take off this day').click()
   await expect(button('Today: Fancy, Gym, Wedding')).toBeVisible()
   await button('Wardrobe').click()
@@ -2664,6 +2678,42 @@ test('a day holds several fits, each for its event, with ideas that suit it', as
   await button('Delete').click()
   await expect(button('Today: Fancy, Gym')).toBeVisible()
   await expect(use.getByRole('button')).toHaveText(['Gym'])
+})
+
+test('leave pieces out of the budget, and put one back that was not bought', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const budget = page.getByRole('region', { name: 'Budget' })
+  await button('To buy').click()
+  for (const [name, type, price] of [['Rain jacket', 'Jacket', '80'], ['Black boots', 'Boots', '60']] as const) {
+    await button('Add to list').click()
+    await choose(page, type)
+    await page.getByLabel('Name', { exact: true }).fill(name)
+    await page.getByLabel('Price for one').fill(price)
+    await page.getByLabel('Note or link').fill('In size M')
+    await page.getByRole('dialog').getByRole('button', { name: 'Add to list' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await button('Set a budget').click()
+  await page.getByLabel('For everything on your list').fill('100')
+  await button('Save budget').click()
+  await expect(budget).toContainText('€40 over your budget')
+  const counted = budget.getByRole('group', { name: 'Pieces that count' })
+  await counted.getByRole('button', { name: /Black boots/ }).click()
+  await expect(budget).toContainText('€20 left in your budget')
+  await reload(page)
+  await button('To buy').click()
+  await expect(counted.getByRole('button', { name: /Black boots/ })).toHaveAttribute('aria-pressed', 'false')
+  await button('Count all').click()
+  await expect(budget).toContainText('€40 over your budget')
+
+  await page.getByRole('button', { name: 'I got it: Black boots' }).click()
+  await button('Done').click()
+  await expect(page.locator('.wish')).toHaveCount(1)
+  await page.getByText('Bought before').click()
+  await button('Put Black boots back on the list').click()
+  await expect(page.locator('.wish', { hasText: 'Black boots' })).toContainText('In size M')
+  await expect(budget).toContainText('€140')
+  await expect(page.getByText('Bought before')).toHaveCount(0)
 })
 
 test('plan a week by tapping fits or dragging them onto days', async ({ page }) => {

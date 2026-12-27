@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { closestFits } from '../src/closest'
 import { nextName } from '../src/names'
 import { type Outfit, searchFits } from '../src/outfit'
 import { fitIdeas, occasionOf, suggestedTags, tagsOf, withTags } from '../src/tags'
@@ -57,4 +58,13 @@ test('ideas for an event start with fits made for it, in the right season', () =
 
 test('another version gets the next free number', () => {
   expect([nextName('Friday dinner', []), nextName('Friday dinner 2', ['friday dinner 3']), nextName('Look 1999', [])]).toEqual(['Friday dinner 2', 'Friday dinner 4', 'Look 1999 2'])
+})
+
+test('without a fit for an occasion, the closest ones come with a reason', () => {
+  const fits = [fit('beach', ['shorts'], { tags: ['Summer', 'Everyday'] }), fit('warm', ['coat', 'jeans'], { tags: ['Winter', 'Everyday'], favorite: true }), fit('smart', ['suit'], { tags: ['Winter', 'Work'] }), fit('empty', [])]
+  const of = (occasion?: string) => closestFits(fits, ITEMS, TYPES, { day: '2026-12-31', occasion })
+  expect(of('Sport').map((c) => c.fit.id)).toEqual(['warm', 'beach', 'smart'])
+  expect(of('Sport')[0]!.why).toEqual(['One of your more relaxed fits', 'Made for winter'])
+  expect(of('Formal')[0]).toMatchObject({ fit: { id: 'smart' }, why: ['Tagged Work, which is close', 'Made for winter'] })
+  expect(of()[0]!.fit.id).toBe('warm')
 })

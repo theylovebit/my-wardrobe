@@ -44,3 +44,14 @@ test('similar pieces are the same kind in nearly the same color', () => {
   const mine = [of('navy', 'jeans', 'Navy'), of('blue', 'jeans', 'Blue'), of('black', 'jeans', 'Black'), of('tee', 't-shirt', 'Blue'), of('wish', 'jeans', 'Blue', false)]
   expect(similarTo(of('new', 'jeans', 'Blue', false), mine).map((i) => i.id)).toEqual(['blue', 'navy'])
 })
+
+test('in a larger wardrobe, no piece is on every list and none is left out', () => {
+  const of = (kind: string, ...colors: string[]) => colors.map((Color) => item(`${Color} ${kind}`, kind, { Color }))
+  const all = [...of('tee', 'Black', 'White', 'Blue', 'Red', 'Grey'), ...of('jacket', 'Black', 'Brown', 'Blue', 'Grey'), ...of('jeans', 'Black', 'Blue', 'Grey', 'White'), ...of('sneakers', 'White', 'Black', 'Blue', 'Brown')]
+  const lists = all.map((i) => names(i, all))
+  for (const i of all) {
+    const times = lists.filter((l) => l.includes(i.id)).length
+    expect([i.id, times > 0, times < all.length * 0.8]).toEqual([i.id, true, true])
+  }
+  expect(names(all[0]!, all)).toEqual(lists[0])
+})

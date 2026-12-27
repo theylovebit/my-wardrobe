@@ -304,10 +304,10 @@ export async function cleanCut(base: Blob, { picture, box }: Cut): Promise<Cut |
   let before = 0
   for (let i = 3; i < px.length; i += 4) before += px[i] = cut[i]!
   clearGaps(px, width, height)
-  cleanEdges(px, width, height)
+  const lines = cleanEdges(px, width, height)
   let after = 0
   for (let i = 3; i < px.length; i += 4) after += px[i]!
-  if (before - after < before * 0.002) return null
+  if (!lines && before - after < before * 0.002) return null
   ctx.putImageData(image, 0, 0)
   return trim(whole)
 }

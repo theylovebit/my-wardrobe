@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { completes, costLeft, costOf, gotOne, history, isIdea, money, readPrice, splitNote, type Wanted, wish } from '../src/tobuy'
+import { backOnList, completes, costLeft, costOf, gotOne, history, isIdea, money, readPrice, splitNote, type Wanted, wish } from '../src/tobuy'
 
 const jacket = (amount: number, got = 0): Wanted => ({ id: 'a', name: 'Jacket', kind: 'jacket', owned: false, details: { Color: 'Black' }, photo: 'a.webp', to_buy: { amount, got, note: '' } })
 
@@ -54,4 +54,11 @@ test('the history has only what came from the list, the newest first', () => {
   const { list, spent } = history([item('a', { on: '2026-11-02', price: 20 }), item('b'), item('c', { on: '2026-12-01' }), { ...item('d', { on: '2026-12-05', price: 5 }), owned: false }])
   expect(list.map((i) => i.id)).toEqual(['c', 'a'])
   expect(spent).toBe(20)
+})
+
+test('a piece that was marked as bought by mistake goes back as it was', () => {
+  const wanted: Wanted = { ...jacket(1), favorite: true, to_buy: { amount: 1, got: 0, note: 'Olive', price: 40, idea: true } }
+  const { piece } = gotOne(wanted, 'new', '2026-12-27')
+  expect(backOnList(piece)).toMatchObject({ owned: false, bought: null, favorite: true, to_buy: { amount: 1, got: 0, note: 'Olive', price: 40, idea: true } })
+  expect(backOnList({ ...piece, bought: { on: '2026-12-01' } }).to_buy).toEqual({ amount: 1, got: 0, note: '' })
 })

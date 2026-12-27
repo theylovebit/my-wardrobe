@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { goesWith, similarTo } from '../matches'
 import type { Outfit } from '../outfit'
 import { findType, type Item } from '../wardrobe'
@@ -34,8 +34,8 @@ export function FitsOf({ title, fits, data, onFit }: { title: string; fits: Outf
 /** Below a piece: what to wear with it. */
 export function GoesWell({ item, data, onPair }: { item: Item; data: WardrobeData; /** Starts a fit with both. */ onPair: (other: Item) => void }) {
   const items = data.items!
-  const colors = useItemColors(items)
-  const good = goesWith(item, items, data.types, { colors: colors() })
+  const colors = useItemColors(items)()
+  const good = useMemo(() => goesWith(item, items, data.types, { colors }), [item, items, data.types, Object.keys(colors).length])
   if (!good.length) return null
   return (
     <section>

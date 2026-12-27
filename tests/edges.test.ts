@@ -43,3 +43,17 @@ test('the color that was left around an old cutout is found', () => {
   for (let y = 60; y < 140; y++) for (let x = 54; x < 140; x++) px.set([...(x < 60 ? WHITE : DARK), 255], (y * SIZE + x) * 4)
   expect(rimColor(px, SIZE, SIZE)).toEqual(WHITE)
 })
+
+test('a thin straight line that sticks out goes, and a strap stays', () => {
+  const line = scene(() => DARK, WHITE, 0, (x, y) => x === 100 && y >= 140 && y < 170)
+  expect([line.alpha(100, 145), line.alpha(100, 165)]).toEqual([0, 0])
+  expect(line.alpha(100, 130)).toBeGreaterThan(225)
+  // Both ends of a strap are at the piece, and a string isn't straight.
+  const px = new Uint8ClampedArray(SIZE * SIZE * 4)
+  const paint = (x: number, y: number) => px.set([30, 30, 34, 255], (y * SIZE + x) * 4)
+  for (let x = 60; x < 140; x++) for (let y = 0; y < 30; y++) for (const top of [20, 150]) paint(x, top + y)
+  for (let y = 50; y < 150; y++) paint(100, y)
+  for (let y = 50; y < 120; y++) paint(70 + Math.round(Math.sin(y / 8) * 6), y)
+  expect(cleanEdges(px, SIZE, SIZE)).toBe(false)
+  expect(px[(100 * SIZE + 100) * 4 + 3]).toBeGreaterThan(0)
+})

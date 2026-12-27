@@ -1,6 +1,20 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 65,
+    date: '2026-12-27',
+    name: 'Your notes, built in',
+    changes: [
+      'To buy: choose which pieces count, and see at once what still fits your budget.',
+      'Bought by mistake? Under “Bought before”, Put back returns a piece to your list.',
+      'Fit ideas for an event always have something: without a fit for the occasion, you see the closest ones and why.',
+      'A day with several fits is a deck of cards. Press Next fit, swipe, or tap the day again.',
+      'Goes well with shows more different pieces.',
+      'Fits no longer cover the menu while you scroll, and the buttons on the back of today’s card stay in sight.',
+      'Clean up the edges also removes thin lines that stick out of a piece.',
+    ],
+  },
+  {
     version: 64,
     date: '2026-12-27',
     name: 'A closer look in Arrange',

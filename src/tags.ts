@@ -55,8 +55,8 @@ const EVENTS: [RegExp, string][] = [
 export const occasionOf = ({ name, kind }: Pick<Event, 'name' | 'kind'>): string | undefined => (kind === 'birthday' ? 'Party' : EVENTS.find(([words]) => words.test(name.toLowerCase()))?.[1])
 
 /** What also works when nothing is made for the occasion, and how dressed up each one is. */
-const NEAR: Record<string, string[]> = { Formal: ['Party', 'Date', 'Work'], Party: ['Date', 'Formal'], Date: ['Party', 'Formal'], Work: ['Formal'], Everyday: ['Work', 'Date'], Vacation: ['Everyday'] }
-const MOOD: Record<string, number> = { Formal: 2, Party: 1, Date: 0.8, Work: 0.8, Everyday: -0.2, Vacation: -0.5, Sport: -1.5 }
+export const NEAR: Record<string, string[]> = { Formal: ['Party', 'Date', 'Work'], Party: ['Date', 'Formal'], Date: ['Party', 'Formal'], Work: ['Formal'], Everyday: ['Work', 'Date'], Vacation: ['Everyday'] }
+export const OCCASION_MOOD: Record<string, number> = { Formal: 2, Party: 1, Date: 0.8, Work: 0.8, Everyday: -0.2, Vacation: -0.5, Sport: -1.5 }
 
 /** The person's own fits that suit an occasion on a day, best first. Without an occasion, the season decides. */
 export function fitIdeas(fits: Outfit[], items: Item[], types: ClothingType[], { day, occasion, worn }: { day: string; occasion?: string; worn?: Map<string, Worn> }, most = 6): Outfit[] {
@@ -71,7 +71,7 @@ export function fitIdeas(fits: Outfit[], items: Item[], types: ClothingType[], {
     const wrong = seasons.length > 0 && !seasons.includes(season)
     // For any other day, a fit for another season is no idea. For a rare occasion it can still be the only one.
     if (wrong && !occasion) return []
-    const mood = occasion ? Math.abs(MOOD[occasion]! - average(pieces.map(moodOf))) : 0
+    const mood = occasion ? Math.abs(OCCASION_MOOD[occasion]! - average(pieces.map(moodOf))) : 0
     const last = worn?.get(o.id)?.last
     const lately = last ? (dateOf(day).getTime() - dateOf(last).getTime()) / 86_400_000 < 14 : false
     return [{ o, score: suits + (wrong ? -2 : seasons.length ? 1 : 0) - mood / 2 + (o.favorite ? 0.3 : 0) - (lately ? 0.4 : 0) }]

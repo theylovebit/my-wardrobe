@@ -3,16 +3,16 @@ import { dayKey, dayName, isReady } from '../calendar'
 import { comingUp, type Event, eventsOn, REMIND } from '../events'
 import type { Outfit } from '../outfit'
 import type { Item } from '../wardrobe'
-import { calm } from '../theme'
 import { lineFor, whyToday } from '../day'
 import { tagsOf } from '../tags'
 import { wornPieces } from '../worn'
 import { useShuffle } from './useShuffle'
 import { useItemColors } from './useColors'
-import { Chip, Drawn, messageOf } from './bits'
+import { Drawn, Icon, messageOf } from './bits'
 import { fitActions } from './actions'
 import { backOf, FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { Deck } from './Deck'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { FlipCard } from './FlipCard'
@@ -38,7 +38,8 @@ const greeting = (hour: number) => (hour < 5 ? 'Hello' : hour < 12 ? 'Good morni
 /** The first page: what to wear today, an idea for a fit, and the newest pieces. */
 export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Props) {
   const { types, outfits, plans, profile, settings } = data
-  const owned = (data.items ?? []).filter((i) => i.owned)
+  const items = data.items
+  const owned = (items ?? []).filter((i) => i.owned)
   const now = new Date()
   const today = dayKey(now)
   const fits = (plans[today] ?? []).flatMap((p) => outfits.find((o) => o.id === p.outfit) ?? [])
@@ -71,12 +72,8 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const colors = useItemColors(owned)
   const piecesOf = (ids: string[]) => ids.flatMap((id) => data.items?.find((i) => i.id === id) ?? [])
   const why = (some: Item[], more: { event?: Event; tags?: string[] } = {}) => whyToday(some, { now, region: settings.region, types, weather: outside.weather, colors: colors(), worn: wornPieces(data.wears), ...more })
-  /** The card that is thrown aside while the next one is dealt. */
-  const [tossed, setTossed] = useState<string[]>()
-  function deal() {
-    if (!calm()) setTossed(pieces)
-    setIdea(another())
-  }
+  const deal = () => setIdea(another())
+  const next = () => setFront(fits[(fits.indexOf(fit!) + 1) % fits.length]!.id)
   const favorites = outfits.filter((o) => !o.future && o.favorite)
 
   async function wear() {
@@ -126,7 +123,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           <p className="soft">Add a few pieces, and this page helps you choose what to wear.</p>
           <button className="main" onClick={onAdd}>Add your first piece</button>
         </div>
-      ) : data.items && (
+      ) : items && (
         <>
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="duo">
@@ -134,8 +131,9 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <h2>Today’s fit</h2>
               {fit ? (
                 <>
-                  {fit.pieces.length ? <FlipCard key={fit.id} name={fit.name} background={backOf(fit)} pieces={piecesOf(fit.pieces)} types={types} why={why(piecesOf(fit.pieces), { event: forEvent(fit.id), tags: tagsOf(fit, data.items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(fit.id)}>Open fit</button>}>
-                    <Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} />
+                  <Deck id={fit.id} cards={fits.length} onNext={next} old={(id) => { const o = fits.find((f) => f.id === id); return o && <div className="big tall" style={{ background: backOf(o) }}><Flat pieces={o.pieces} layout={o.layout} items={items} types={types} /></div> }}>
+                  {(dealt) => fit.pieces.length ? <FlipCard key={fit.id} className={dealt ? 'dealt' : ''} name={fit.name} background={backOf(fit)} pieces={piecesOf(fit.pieces)} types={types} why={why(piecesOf(fit.pieces), { event: forEvent(fit.id), tags: tagsOf(fit, items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(fit.id)}>Open fit</button>}>
+                    <Flat pieces={fit.pieces} layout={fit.layout} items={items} types={types} />
                   </FlipCard> : (
                     <div className="big tall open">
                       <Drawn pieces={['shirt', 'pants', 'boots']} />
@@ -143,12 +141,11 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                       <button className="main" onClick={() => onEdit(fit)}>Add new pieces</button>
                     </div>
                   )}
-                  <strong>{fit.name}</strong>
-                  {fits.length > 1 && (
-                    <div className="wrap" role="group" aria-label="Fits for today">
-                      {fits.map((o) => <Chip key={o.id} on={o === fit} onClick={() => setFront(o.id)}>{forEvent(o.id)?.name ?? o.name}</Chip>)}
-                    </div>
-                  )}
+                  </Deck>
+                  <div className="undercard">
+                    <strong aria-live="polite">{fit.name}{forEvent(fit.id) && <span className="soft small">For {forEvent(fit.id)!.name}</span>}</strong>
+                    {fits.length > 1 && <button className="quiet" onClick={next}><Icon name="right" />Next fit</button>}
+                  </div>
                   <div className="btns">
                     {fit.pieces.length > 0 && <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>}
                     <button className="quiet" onClick={() => onCalendar()}>Change</button>
@@ -165,13 +162,11 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
             {pieces.length > 0 && (
               <section aria-label="How about this?">
                 <h2>How about this?</h2>
-                <div className="deck">
-                  <i /><i />
-                  <FlipCard key={pieces.join()} className="dealt" name="this idea" background="var(--t1)" pieces={piecesOf(pieces)} types={types} why={why(piecesOf(pieces))} otherwise="A fresh mix of your own pieces." onPiece={onPiece}>
-                    <Flat pieces={pieces} items={data.items} types={types} />
-                  </FlipCard>
-                  {tossed && <div key={tossed.join()} className="big tall tossed" aria-hidden="true" inert onAnimationEnd={(e) => e.target === e.currentTarget && setTossed(undefined)}><Flat pieces={tossed.filter((id) => owned.some((i) => i.id === id))} items={data.items} types={types} /></div>}
-                </div>
+                <Deck id={pieces.join()} cards={3} onNext={deal} old={(id) => <div className="big tall" style={{ background: 'var(--t1)' }}><Flat pieces={id.split(',').filter((p) => owned.some((i) => i.id === p))} items={items} types={types} /></div>}>
+                  {() => <FlipCard key={pieces.join()} className="dealt" name="this idea" background="var(--t1)" pieces={piecesOf(pieces)} types={types} why={why(piecesOf(pieces))} otherwise="A fresh mix of your own pieces." onPiece={onPiece}>
+                    <Flat pieces={pieces} items={items} types={types} />
+                  </FlipCard>}
+                </Deck>
                 <strong>{outside.weather ? 'Picked for today’s weather' : 'A shuffle from your wardrobe'}</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
@@ -187,7 +182,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           {favorites.length > 0 && (
             <section aria-label="Your favorites">
               <h2>Your favorites</h2>
-              <FitGrid fits={favorites.slice(0, NEWEST)} posts={data.posts} items={data.items} types={types} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
+              <FitGrid fits={favorites.slice(0, NEWEST)} posts={data.posts} items={items} types={types} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
             </section>
           )}
         </>

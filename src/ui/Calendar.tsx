@@ -11,8 +11,6 @@ import { Flat } from './Flat'
 import { FitTray } from './Week'
 
 const AHEAD = 60
-/** How many fits a day shows as cards. */
-const SEEN = 3
 const monthOf = (day: string) => ({ year: dateOf(day).getFullYear(), month: dateOf(day).getMonth() })
 const monthText = (day: string) => dateOf(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 const weekText = (days: string[]) => {
@@ -39,6 +37,9 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
     const fit = data.outfits.find((o) => o.id === p.outfit)
     return fit ? [{ ...p, fit }] : []
   })
+  /** The fit in front on each day with several. */
+  const [fronts, setFronts] = useState<Record<string, string>>({})
+  const toFront = (d: string, fitId: string) => setFronts((all) => ({ ...all, [d]: fitId }))
   const planned = plansOn(day)
   const week = weekOf(around)
   const { year, month } = monthOf(around)
@@ -74,6 +75,7 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
     void run(async () => {
       await data.savePlan(day, fitId, before ? before.event : idOf(event))
       if (instead) await data.removePlan(day, instead)
+      toFront(day, fitId)
     })
   }
   const put = (fit: Outfit, dropped?: string) => {
@@ -82,22 +84,27 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
     const there = data.plans[on]?.some((p) => p.outfit === fit.id)
     // A tap on a fit that is there takes it off again. Dropping it there once more changes nothing.
     if (there && dropped) return
+    toFront(on, fit.id)
     void run(() => (there ? data.removePlan(on, fit.id) : data.savePlan(on, fit.id, null)))
   }
 
   const cell = (d: string) => {
     const here = plansOn(d)
     const marks = eventsOn(data.events, d)
-    const cards = here.slice(0, SEEN)
+    const at = Math.max(0, here.findIndex((p) => p.outfit === fronts[d]))
+    const front = here[at]
+    // One more tap on the chosen day shows its next fit.
+    const tap = () => (d === day && here.length > 1 ? toFront(d, here[(at + 1) % here.length]!.outfit) : setDay(d))
     const label = [here.map((p) => p.fit.name + (p.worn ? ', worn' : '')).join(', ')].filter(Boolean).map((t) => `: ${t}`).join('')
     return (
-      <button key={d} data-day={d} className={['day', d < today && 'past', d === over && 'over'].filter(Boolean).join(' ')} style={here.length === 1 ? { background: backOf(here[0]!.fit, tint(here[0]!.outfit)) } : undefined} aria-label={`${dayName(d, today)}${label}${marks.map((e) => `, ${e.name}`).join('')}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+      <button key={d} data-day={d} className={['day', d < today && 'past', d === over && 'over'].filter(Boolean).join(' ')} style={here.length === 1 ? { background: backOf(here[0]!.fit, tint(here[0]!.outfit)) } : undefined} aria-label={`${dayName(d, today)}${label}${marks.map((e) => `, ${e.name}`).join('')}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={tap}>
         <b>{Number(d.slice(8))}</b>
-        {cards.length === 1 ? (
-          <Flat pieces={cards[0]!.fit.pieces} layout={cards[0]!.fit.layout} items={items} types={data.types} />
-        ) : cards.length > 1 && (
-          <span className="stacked" data-cards={cards.length}>
-            {cards.map((p) => <span key={p.outfit} className="mini" style={{ background: backOf(p.fit, tint(p.outfit)) }}><Flat pieces={p.fit.pieces} layout={p.fit.layout} items={items} types={data.types} /></span>)}
+        {front && here.length === 1 && <Flat pieces={front.fit.pieces} layout={front.fit.layout} items={items} types={data.types} />}
+        {front && here.length > 1 && (
+          <span className="stacked">
+            {here.length > 2 && <i />}
+            <i />
+            <span key={front.outfit} className="mini" style={{ background: backOf(front.fit, tint(front.outfit)) }}><Flat pieces={front.fit.pieces} layout={front.fit.layout} items={items} types={data.types} /></span>
           </span>
         )}
         {marks[0] && <i className="mark"><EventIcon event={marks[0]} /></i>}
@@ -128,7 +135,7 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
         <h2>{dayName(day, today)}</h2>
         <DayEvents data={data} day={day} onIdeas={fits.length ? (event) => setChoosing({ event }) : undefined} />
         {planned.length ? (
-          <DayFits key={day} data={data} day={day} today={today} busy={busy} run={run} onOpen={onOpen} onChoose={(instead) => setChoosing({ instead })} />
+          <DayFits key={day} front={fronts[day]} onFront={(id) => toFront(day, id)} data={data} day={day} today={today} busy={busy} run={run} onOpen={onOpen} onChoose={(instead) => setChoosing({ instead })} />
         ) : fits.length ? (
           // With one event on the day, the fit is most likely for that.
           <button className="main" disabled={busy} onClick={() => setChoosing({ event: events.length === 1 ? events[0] : undefined })}>Choose a fit</button>

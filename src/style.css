@@ -255,7 +255,7 @@ input[type='range'] { padding: 0; border: 0; height: 36px; accent-color: var(--g
 .version { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; min-height: 40px; padding: 0 16px 12px; text-align: center; font-size: 13px; color: var(--soft); }
 .version .link { color: var(--go); font-size: 13px; font-weight: 600; }
 .shell main > .problem, .shell main > .note-box { margin: 12px 16px 0; }
-nav { position: fixed; inset: auto 0 0; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px env(safe-area-inset-bottom); }
+nav { position: fixed; inset: auto 0 0; z-index: 7; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px env(safe-area-inset-bottom); }
 nav b { display: none; }
 nav button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; padding: 4px 2px; font-size: 13px; font-weight: 500; color: var(--soft); }
 nav [aria-current] { color: var(--ink); font-weight: 600; }
@@ -366,18 +366,15 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .day .flat { width: 100%; }
 .day:has(.flat) b { background: color-mix(in srgb, var(--bg) 82%, transparent); }
 .calendar .switch { max-width: 320px; margin-bottom: 14px; }
-.stacked { position: absolute; inset: 3px; }
 .mini { position: relative; display: block; overflow: hidden; border-radius: 9px; }
 .mini .flat { width: 100%; height: auto; }
-.stacked .mini { position: absolute; height: 82%; aspect-ratio: 430 / 706; padding: 1px; box-shadow: 0 0 0 1.5px var(--bg); }
-.stacked .mini:first-child { left: 0; bottom: 2%; rotate: -4deg; }
-.stacked .mini:last-child { right: 0; bottom: 0; rotate: 4deg; }
-.stacked .mini:nth-child(2):not(:last-child) { left: 50%; bottom: 8%; translate: -50%; }
+/* a day with several fits: the one in front, on the edges of the others */
+.stacked { position: absolute; inset: 5px 6px 4px 5px; }
+.stacked > * { position: absolute; inset: 0; border-radius: 9px; }
+.stacked > i { background: var(--t3); box-shadow: 0 0 0 1.5px var(--bg); transform: rotate(6deg) translateX(2px); }
+.stacked > i + i { background: var(--t5); transform: rotate(-5deg) translateX(-2px); }
+.stacked .mini { position: absolute; display: grid; align-items: center; box-shadow: 0 0 0 1.5px var(--bg); }
 .week .day { height: auto; aspect-ratio: 0.52; }
-.week .stacked .mini { height: auto; width: 78%; }
-.week .stacked .mini:nth-child(2):not(:last-child) { bottom: 22%; }
-.week .stacked .mini:first-child:nth-last-child(n + 2) { bottom: 24%; }
-.week .stacked .mini:first-child:nth-last-child(3) { bottom: 38%; }
 .day.over { box-shadow: 0 0 0 3px var(--go); scale: 1.04; }
 .tray { display: grid; gap: 8px; margin-top: 16px; }
 .tray .row { margin-top: 0; }
@@ -388,15 +385,14 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .cards button[aria-pressed='true'] { padding: 3px 3px 0; }
 .mini.held { position: fixed; z-index: 60; width: 92px; translate: -50% -62%; rotate: 4deg; box-shadow: 0 12px 30px rgb(0 0 0 / 0.4); pointer-events: none; }
 .mini.held.over { rotate: 0deg; scale: 0.8; }
-.pile { display: grid; justify-content: center; }
-.pile > * { grid-area: 1 / 1; }
-.pile.many { padding: 20px 26px 0 0; }
-.pile .big { width: min(62vw, 236px); height: auto; aspect-ratio: 5 / 7; }
-.pile .planned { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); transform-origin: 50% 100%; z-index: 4; }
-.pile.many .big { box-shadow: 0 0 0 3px var(--bg), 0 6px 18px rgb(0 0 0 / 0.22); }
-.pile [data-back='1'] { z-index: 3; transform: translate(13px, -10px) rotate(2.5deg); }
-.pile [data-back='2'] { z-index: 2; transform: translate(24px, -18px) rotate(5deg); }
-.pile [data-back='3'] { z-index: 1; opacity: 0; pointer-events: none; }
+.calendar .deck { width: min(62vw, 236px); margin: 8px auto; }
+.calendar .deck .big { width: 100%; height: auto; aspect-ratio: 5 / 7; }
+.calendar .planned { position: relative; display: block; width: 100%; }
+.undercard { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.undercard strong { min-width: 0; overflow-wrap: anywhere; }
+.undercard strong .small { display: block; font-weight: 400; }
+.undercard .quiet { flex: none; display: flex; align-items: center; gap: 6px; }
+.undercard .ico { width: 18px; height: 18px; }
 .eventrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .eventrow .quiet { min-height: 44px; font-size: 14px; }
 .for { align-items: center; }
@@ -455,6 +451,14 @@ p > a { color: var(--go); }
 .budget p { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.35em; }
 .budget .quiet { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
 .budget > :nth-child(n + 3) { flex: 1 0 100%; }
+.counted { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 12px 10px; }
+.counted > p, .counted > .all { grid-column: 1 / -1; }
+.counted > .all { justify-self: start; }
+.counted > button:not(.all) { display: grid; gap: 2px; align-content: start; min-height: 0; padding: 0; border-radius: 16px; font-size: 13px; line-height: 1.25; font-weight: 500; text-align: left; }
+.counted .pic { position: relative; display: block; aspect-ratio: 1; padding: 8px; margin-bottom: 3px; background: var(--bg); border-radius: 16px; }
+.counted [aria-pressed='true'] .pic { box-shadow: 0 0 0 2.5px var(--go); }
+.counted [aria-pressed='false'] > * { opacity: 0.5; }
+.counted .done .ico { width: 14px; height: 14px; stroke-width: 3; }
 .meter { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 5px; background: var(--go); transition: width 0.4s ease-out; }
 .meter.over i { background: repeating-linear-gradient(-45deg, var(--go) 0 8px, var(--ink) 8px 12px); }
@@ -477,7 +481,10 @@ p > a { color: var(--go); }
 .got .tile .pic { opacity: 0.6; }
 .bought { margin-top: 30px; max-width: 640px; border-top: 1px solid var(--line); padding-top: 6px; }
 .bought ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.bought li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.bought li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.bought li > .quiet { grid-column: 4; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 14px; }
+.bought li > .quiet .ico { width: 16px; height: 16px; }
+.bought .ask { grid-column: 1 / -1; background: var(--tile); border-radius: 18px; padding: 12px 14px; }
 .bought .pic { height: 52px; padding: 5px; background: var(--tile); border-radius: 14px; }
 .bought strong, .bought .small { display: block; line-height: 1.3; overflow-wrap: anywhere; }
 a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; place-items: center; color: inherit; text-decoration: none; }
@@ -494,7 +501,10 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .today .line { margin: 4px 0 0; font-size: 17px; flex: 1 0 100%; }
 .flipcard { position: relative; perspective: 1400px; }
 .flipcard .face { display: block; width: 100%; backface-visibility: hidden; transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); }
-.flipcard .reverse { position: absolute; inset: 0; overflow: auto; transform: rotateY(-180deg); background: var(--tile); border: 1.5px solid var(--line); text-align: left; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+.flipcard .reverse { position: absolute; inset: 0; overflow: hidden; transform: rotateY(-180deg); background: var(--tile); border: 1.5px solid var(--line); text-align: left; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+/* the buttons stay in sight, however much there is to tell */
+.flipcard .told { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
+.flipcard .reverse > .btns { flex: none; }
 .flipcard[data-over] .face { transform: rotateY(180deg); }
 .flipcard[data-over] .reverse { transform: none; }
 .flipcard .turner { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); }
@@ -504,17 +514,18 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .reverse li { display: flex; gap: 8px; }
 .reverse li .ico { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--go); }
 .reverse .inside-it { flex: none; height: auto; align-content: start; }
-.inside-it { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-items: start; gap: 12px; }
+.inside-it { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); align-items: start; gap: 10px; }
 .inside-it button { min-width: 0; min-height: 0; padding: 0; border-radius: 16px; font-size: 13px; font-weight: 500; text-align: center; }
 .inside-it .pic { display: block; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: var(--bg); margin-bottom: 4px; }
 .reverse .btns { flex: none; margin-top: auto; padding-top: 6px; }
 .reverse .quiet { background: var(--bg); border-color: transparent; }
 /* the idea lies on a deck of cards, and the next one is dealt from it */
-.deck { position: relative; }
+.deck { position: relative; isolation: isolate; touch-action: pan-y; user-select: none; }
+.deck img { -webkit-user-drag: none; }
 .deck > i { position: absolute; inset: 0; border-radius: 20px; background: var(--t3); box-shadow: inset 0 0 0 5px var(--t3), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(2.6deg) translate(5px, 3px); }
 .deck > i + i { background: var(--t5); box-shadow: inset 0 0 0 5px var(--t5), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(-1.8deg) translate(-3px, 3px); }
 .dealt { animation: deal 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
-.tossed { position: absolute; inset: 0; background: var(--t1); pointer-events: none; animation: toss 0.45s ease-in forwards; }
+.tossed { position: absolute; inset: 0; pointer-events: none; animation: toss 0.45s ease-in forwards; }
 @keyframes deal { from { opacity: 0; transform: rotate(5deg) rotateY(-75deg) scale(0.94); } 40% { opacity: 1; } }
 @keyframes toss { to { opacity: 0; transform: translate(-55%, 6%) rotate(-16deg); } }
 .look-at { width: 100%; }

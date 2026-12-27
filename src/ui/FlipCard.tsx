@@ -29,6 +29,7 @@ export function FlipCard({ name, background, pieces, types, why, otherwise, onPi
         <i className="turner"><Icon name="right" /></i>
       </button>
       <div className="big tall face reverse" role="group" aria-label={`Back of ${name}`} inert={!over} onClick={(e) => !(e.target as Element).closest('button') && setOver(false)}>
+        <div className="told">
         <h3>Why it suits today</h3>
         <ul>{(why.length ? why : [otherwise]).map((w) => <li key={w}><Icon name="star" />{w}</li>)}</ul>
         <h3>In this fit</h3>
@@ -39,6 +40,7 @@ export function FlipCard({ name, background, pieces, types, why, otherwise, onPi
               <span className="clamp">{i.name}</span>
             </button>
           ))}
+        </div>
         </div>
         <div className="btns">
           {action}

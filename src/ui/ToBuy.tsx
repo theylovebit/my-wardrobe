@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import type { Outfit } from '../outfit'
 import type { Settings } from '../sizes'
-import { completes, costLeft, history, isWanted, money, piecesLeft, readPrice, splitNote, type Wanted } from '../tobuy'
-import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
+import { backOnList, completes, costLeft, history, isWanted, money, piecesLeft, readPrice, splitNote, type Wanted } from '../tobuy'
+import { blankItem, type ClothingType, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
@@ -30,6 +30,8 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   const [sharing, setSharing] = useState(false)
   const { gotIt, party } = useGotIt(data)
   const [budgeting, setBudgeting] = useState(false)
+  /** The piece to put back on the list, when fits go along with it. */
+  const [asking, setAsking] = useState<string>()
 
   const list = items.filter(isWanted)
   const bought = history(items)
@@ -47,6 +49,21 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
     setProblem('')
     try {
       await gotIt(i)
+    } catch (e) {
+      setProblem(messageOf(e))
+    }
+    setBusy('')
+  }
+
+  /** Fits with a piece that isn't owned belong to Future pieces. */
+  const fitsWith = (id: string) => outfits.filter((o) => !o.future && o.pieces.includes(id))
+  async function putBack(i: Item) {
+    setAsking(undefined)
+    setBusy(i.id)
+    setProblem('')
+    try {
+      await data.saveItem(backOnList(i))
+      for (const o of fitsWith(i.id)) await data.saveOutfit({ ...o, future: true })
     } catch (e) {
       setProblem(messageOf(e))
     }
@@ -111,7 +128,7 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
 
-      {list.length > 0 && <Budget list={list} settings={settings} onEdit={() => setBudgeting(true)} />}
+      {list.length > 0 && <Budget list={list} types={types} settings={settings} onEdit={() => setBudgeting(true)} />}
       <div className="board-groups">
         {groups.map((g) => (
           <section key={g.name} aria-label={g.name}>
@@ -143,6 +160,16 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
                   <span className="soft small">{new Date(`${i.bought.on}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                 </span>
                 {i.bought.price !== undefined && <b>{money(i.bought.price, region)}</b>}
+                <button className="quiet" aria-label={`Put ${i.name} back on the list`} disabled={busy === i.id} onClick={() => (fitsWith(i.id).length ? setAsking(i.id) : void putBack(i))}><Icon name="left" />Put back</button>
+                {asking === i.id && (
+                  <div className="ask" role="group" aria-label={`Put ${i.name} back?`}>
+                    <p>{fitsWith(i.id).map((o) => o.name).join(', ')} will move to Future pieces, because this piece is in {fitsWith(i.id).length === 1 ? 'it' : 'them'}.</p>
+                    <div className="btns">
+                      <button className="quiet" onClick={() => setAsking(undefined)}>Cancel</button>
+                      <button className="main" onClick={() => void putBack(i)}>Put it back</button>
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -179,24 +206,56 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   )
 }
 
-/** What the list still costs, next to what the person wants to spend. */
-function Budget({ list, settings: { region, budget }, onEdit }: { list: Wanted[]; settings: Settings; onEdit: () => void }) {
-  const left = piecesLeft(list)
-  const { total, unknown } = costLeft(list)
+/** The ids of the pieces that the person leaves out of the sum, on this device. */
+const OUT = 'budget-without'
+
+/** What the list still costs, next to what the person wants to spend. Pieces can be left out, to see what fits. */
+function Budget({ list, types, settings: { region, budget }, onEdit }: { list: Wanted[]; types: ClothingType[]; settings: Settings; onEdit: () => void }) {
+  const [out, setOut] = useState<string[]>(() => JSON.parse(localStorage.getItem(OUT) ?? '[]') as string[])
+  const [open, setOpen] = useState<boolean>()
+  const counted = list.filter((i) => !out.includes(i.id))
+  const some = counted.length < list.length
+  const left = piecesLeft(counted)
+  const { total, unknown } = costLeft(counted)
   const over = budget !== undefined && total > budget
+  const choosing = list.length > 1 && (open ?? (over || some))
+  function leaveOut(ids: string[]) {
+    setOut(ids)
+    setOpen(true)
+    localStorage.setItem(OUT, JSON.stringify(ids))
+  }
   return (
     <section className="budget" aria-label="Budget">
       <div>
-        <p className="soft small">{left} {left === 1 ? 'piece' : 'pieces'} to go</p>
+        <p className="soft small">{some ? `${left} chosen ${left === 1 ? 'piece' : 'pieces'}` : `${left} ${left === 1 ? 'piece' : 'pieces'} to go`}</p>
         <p><strong>{money(total, region)}</strong>{budget !== undefined && <span className="soft"> of {money(budget, region)}</span>}</p>
         {unknown > 0 && <p className="soft small">plus {unknown} without a price</p>}
       </div>
-      <button className="quiet" onClick={onEdit}>{budget === undefined ? 'Set a budget' : 'Change budget'}</button>
+      <div className="wrap">
+        {list.length > 1 && <button className="quiet" aria-expanded={choosing} onClick={() => setOpen(!choosing)}>Choose pieces</button>}
+        <button className="quiet" onClick={onEdit}>{budget === undefined ? 'Set a budget' : 'Change budget'}</button>
+      </div>
       {budget !== undefined && (
         <>
           <div className={over ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, budget ? (total / budget) * 100 : 100)}%` }} /></div>
-          <p className="small">{over ? `${money(total - budget, region)} over your budget. Start with what you want most.` : `${money(budget - total, region)} left in your budget.`}</p>
+          <p className="small" role="status">{over ? `${money(total - budget, region)} over your budget.` : `${money(budget - total, region)} left in your budget.`}</p>
         </>
+      )}
+      {choosing && (
+        <div className="counted" role="group" aria-label="Pieces that count">
+          <p className="soft small">Tap a piece to leave it out or count it again. It stays on your list.</p>
+          {list.map((i) => {
+            const on = counted.includes(i)
+            return (
+              <button key={i.id} aria-pressed={on} onClick={() => leaveOut(on ? [...out.filter((id) => list.some((l) => l.id === id)), i.id] : out.filter((id) => id !== i.id))}>
+                <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} />{on && <i className="done"><Icon name="check" /></i>}</span>
+                <span className="clamp">{i.name}</span>
+                <span className="soft small">{i.to_buy.price === undefined ? 'No price' : money(costLeft([i]).total, region)}</span>
+              </button>
+            )
+          })}
+          {some && <button className="quiet all" onClick={() => leaveOut([])}>Count all</button>}
+        </div>
       )}
     </section>
   )

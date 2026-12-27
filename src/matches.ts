@@ -42,48 +42,87 @@ export function similarTo(piece: Item, items: Item[], colors: Record<string, str
     .slice(0, most)
 }
 
-/** Own pieces that suit a piece by type, color, season and occasion, the best first. */
-export function goesWith(piece: Item, items: Item[], types: ClothingType[], { colors = {}, now = new Date() }: Known = {}, most = 8): Item[] {
-  const color = (i: Item) => colorOfPiece(i, colors[i.id]) ?? (familyOf(i.kind) === 'jeans' ? 'Denim' : undefined)
-  const patterned = (i: Item) => !!i.details.Pattern && i.details.Pattern !== 'Plain'
-  const occasions = (i: Item) => partsOf(i.details.Occasion ?? '')
-  const mine = { color: color(piece), seasons: seasonsOf(piece), mood: moodOf(piece), occasions: occasions(piece) }
+/** How far below the best one of its kind a piece can be and still be offered. */
+const CLOSE = 1.05
 
-  function points(i: Item): number | undefined {
-    if (!together(piece, i, types) || (isWarm(piece.kind) && isCold(i.kind)) || (isCold(piece.kind) && isWarm(i.kind))) return
+/** A number from 0 to 1 that is always the same for the same two pieces, whichever comes first. */
+function chanceOf(a: string, b: string): number {
+  let n = 2166136261
+  for (const c of [a, b].sort().join()) n = Math.imul(n ^ c.charCodeAt(0), 16777619)
+  n = Math.imul(n ^ (n >>> 15), 2246822507)
+  return ((n ^ (n >>> 13)) >>> 0) / 2 ** 32
+}
+
+/**
+ * Own pieces that suit a piece by type, color, season and occasion. Black jeans suit nearly everything, so by points
+ * alone they would be on every list. Where several pieces suit about equally well, those that suit fewer others come first.
+ */
+export function goesWith(piece: Item, items: Item[], types: ClothingType[], { colors = {}, now = new Date() }: Known = {}, most = 8): Item[] {
+  const season = seasonNow(now)
+  // Every pair is compared, so what is known about a piece is worked out once.
+  const facts = new Map(
+    [piece, ...items].map((i) => [
+      i.id,
+      {
+        i,
+        slot: findType(types, i.kind).slot,
+        color: colorOfPiece(i, colors[i.id]) ?? (familyOf(i.kind) === 'jeans' ? 'Denim' : undefined),
+        patterned: !!i.details.Pattern && i.details.Pattern !== 'Plain',
+        occasions: partsOf(i.details.Occasion ?? ''),
+        seasons: seasonsOf(i),
+        inSeason: fitsSeason(i, season),
+        mood: moodOf(i),
+        warm: isWarm(i.kind),
+        cold: isCold(i.kind),
+      },
+    ]),
+  )
+  type Facts = typeof facts extends Map<string, infer F> ? F : never
+
+  /** How well b suits a, or undefined when it doesn't. */
+  function points(a: Facts, b: Facts): number | undefined {
+    if ((a.warm && b.cold) || (a.cold && b.warm) || !together(a.i, b.i, types)) return
     let sum = 0
-    const seasons = seasonsOf(i)
-    if (mine.seasons.length && seasons.length) {
-      if (!seasons.some((s) => mine.seasons.includes(s))) return
+    if (a.seasons.length && b.seasons.length) {
+      if (!b.seasons.some((s) => a.seasons.includes(s))) return
       sum += 1
-    } else if (!mine.seasons.length && !fitsSeason(i, seasonNow(now))) sum -= 1
-    const go = colorsGo(mine.color, color(i))
+    } else if (!a.seasons.length && !b.inSeason) sum -= 1
+    const go = colorsGo(a.color, b.color)
     if (go === false) return
     if (go) sum += go
-    const gap = Math.abs(mine.mood - moodOf(i))
+    const gap = Math.abs(a.mood - b.mood)
     if (gap > 2) return
     sum -= gap * 0.5
-    const theirs = occasions(i)
-    if (mine.occasions.length && theirs.length) sum += theirs.some((o) => mine.occasions.includes(o)) ? 1 : -2
-    if (layersWell(piece.kind, i.kind)) sum += 0.5
-    if (patterned(piece) && patterned(i)) sum -= 2
-    if (i.favorite) sum += 0.3
-    return sum
+    if (a.occasions.length && b.occasions.length) sum += b.occasions.some((o) => a.occasions.includes(o)) ? 1 : -2
+    if (layersWell(a.i.kind, b.i.kind)) sum += 0.5
+    if (a.patterned && b.patterned) sum -= 2
+    if (b.i.favorite) sum += 0.3
+    return sum < -1 ? undefined : sum
   }
 
-  const taken = new Map<Slot, number>()
-  return items
-    .filter((i) => i.owned && i.id !== piece.id && !isRare(i.kind) && !isUnder(i.kind))
-    .flatMap((i) => {
-      const p = points(i)
-      return p === undefined || p < -1 ? [] : [{ i, p }]
+  const mine = facts.get(piece.id)!
+  const owned = items.filter((i) => i.owned && i.id !== piece.id).map((i) => facts.get(i.id)!)
+  /** For how large a part of the other pieces this one is a good match. */
+  const fame = (f: Facts) => {
+    const others = owned.filter((o) => o !== f)
+    return others.filter((o) => (points(o, f) ?? 0) >= 1).length / Math.max(1, others.length)
+  }
+  const good = new Map<Slot, { f: Facts; p: number }[]>()
+  for (const f of owned) {
+    const p = isRare(f.i.kind) || isUnder(f.i.kind) ? undefined : points(mine, f)
+    if (p !== undefined) good.set(f.slot, [...(good.get(f.slot) ?? []), { f, p }])
+  }
+  return [...good.values()]
+    .flatMap((all) => {
+      const best = Math.max(...all.map(({ p }) => p))
+      return all
+        .filter(({ p }) => p >= best - CLOSE)
+        .map(({ f, p }) => ({ f, p, rank: p - fame(f) + chanceOf(piece.id, f.i.id) * 1.5 }))
+        .sort((a, b) => b.rank - a.rank)
+        // With two pairs of trousers, one of them is offered, so that not every list has both.
+        .slice(0, Math.min(PER_SLOT, Math.ceil(all.length / 2)))
     })
     .sort((a, b) => b.p - a.p)
-    .filter(({ i }) => {
-      const { slot } = findType(types, i.kind)
-      taken.set(slot, (taken.get(slot) ?? 0) + 1)
-      return taken.get(slot)! <= PER_SLOT
-    })
     .slice(0, most)
-    .map(({ i }) => i)
+    .map(({ f }) => f.i)
 }

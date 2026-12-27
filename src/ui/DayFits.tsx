@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
 import { dayInText } from '../calendar'
+import { closestFits } from '../closest'
 import { type Event, eventsOn, OWN_BIRTHDAY } from '../events'
 import type { Outfit } from '../outfit'
-import { fitIdeas, OCCASIONS, occasionOf } from '../tags'
+import { fitIdeas, OCCASIONS, occasionOf, tagsOf } from '../tags'
 import { wornFits } from '../worn'
 import { Chip, Icon, Sheet } from './bits'
 import { backOf, FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
+import { Deck } from './Deck'
 import { Flat } from './Flat'
+import { useItemColors } from './useColors'
+import { useWeather } from './Weather'
 
 interface Props {
   data: WardrobeData
@@ -18,38 +22,33 @@ interface Props {
   onOpen: (outfitId: string) => void
   /** Opens the list of fits, to add one or to take the place of one. */
   onChoose: (instead?: string) => void
+  /** The fit whose card is in front. */
+  front?: string
+  onFront: (outfitId: string) => void
 }
-/** The fits of one day as a small stack of cards. The one in front can be opened, worn or changed. */
-export function DayFits({ data, day, today, busy, run, onOpen, onChoose }: Props) {
+/** The fits of one day as a deck of cards. The one in front can be opened, worn or changed. */
+export function DayFits({ data, day, today, busy, run, onOpen, onChoose, front: frontId, onFront }: Props) {
   const plans = (data.plans[day] ?? []).flatMap((p) => {
     const fit = data.outfits.find((o) => o.id === p.outfit)
     return fit ? [{ ...p, fit }] : []
   })
-  const [frontId, setFront] = useState<string>()
   const at = Math.max(0, plans.findIndex((p) => p.outfit === frontId))
   const front = plans[at]
   if (!front) return null
+  const next = () => onFront(plans[(at + 1) % plans.length]!.outfit)
+  const face = (o: Outfit) => <span className="big" style={{ background: backOf(o, tint(o.id)) }}><Flat pieces={o.pieces} layout={o.layout} items={data.items ?? []} types={data.types} /></span>
   const events = eventsOn(data.events, day).filter((e) => e.id !== OWN_BIRTHDAY)
   const { fit, worn } = front
 
   return (
     <>
-      <div className={plans.length > 1 ? 'pile many' : 'pile'}>
-        {plans.map((p, n) => {
-          const back = (n - at + plans.length) % plans.length
-          return (
-            <button key={p.outfit} className="planned" data-back={Math.min(back, 3)} aria-label={back ? `Show ${p.fit.name}` : `Open ${p.fit.name}`} onClick={() => (back ? setFront(p.outfit) : onOpen(p.outfit))}>
-              <span className="big" style={{ background: backOf(p.fit, tint(p.outfit)) }}><Flat pieces={p.fit.pieces} layout={p.fit.layout} items={data.items ?? []} types={data.types} /></span>
-            </button>
-          )
-        })}
+      <Deck id={fit.id} cards={plans.length} onNext={next} old={(id) => { const o = data.outfits.find((f) => f.id === id); return o && face(o) }}>
+        {(dealt) => <button key={fit.id} className={dealt ? 'planned dealt' : 'planned'} aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>{face(fit)}</button>}
+      </Deck>
+      <div className="undercard">
+        <strong aria-live="polite">{fit.name}</strong>
+        {plans.length > 1 && <button className="quiet" onClick={next}><Icon name="right" />Next fit</button>}
       </div>
-      {plans.length > 1 && (
-        <div className="wrap" role="group" aria-label="Fits of this day">
-          {plans.map((p, n) => <Chip key={p.outfit} on={n === at} onClick={() => setFront(p.outfit)}>{p.fit.name}</Chip>)}
-        </div>
-      )}
-      {plans.length === 1 && <strong>{fit.name}</strong>}
       {events.length > 0 && (
         <div className="wrap for" role="group" aria-label="What is this fit for?">
           <span className="soft small">For</span>
@@ -75,9 +74,15 @@ export function ChooseFit({ data, day, today, event, onPick, onClose }: { data: 
   const taken = (data.plans[day] ?? []).map((p) => p.outfit)
   // A fit that is on the day already can still become the one for an event.
   const fits = data.outfits.filter((o) => !o.future && o.pieces.length > 0 && (event || !taken.includes(o.id)))
-  const ideas = event ? fitIdeas(fits, items, data.types, { day, occasion, worn: wornFits(data.plans) }) : []
-  const rest = fits.filter((o) => !ideas.includes(o))
-  const grid = (list: Outfit[]) => <FitGrid fits={list} posts={data.posts} items={items} types={data.types} onOpen={onPick} />
+  const { weather } = useWeather(event && day === today ? data.settings.place : undefined)
+  const colors = useItemColors(items)
+  const found = event ? fitIdeas(fits, items, data.types, { day, occasion, worn: wornFits(data.plans) }) : []
+  // Without a fit that is made for it, the closest ones are shown, and what speaks for each.
+  const made = !occasion || found.some((o) => tagsOf(o, items, data.types).includes(occasion))
+  const ideas = made ? found : []
+  const closest = event && !ideas.length ? closestFits(fits, items, data.types, { day, occasion, weather, colors: colors() }) : []
+  const rest = fits.filter((o) => !ideas.includes(o) && !closest.some((c) => c.fit === o))
+  const grid = (list: Outfit[], note?: (o: Outfit) => string) => <FitGrid note={note} fits={list} posts={data.posts} items={items} types={data.types} onOpen={onPick} />
 
   return (
     <Sheet title={event ? `Fit for ${event.name}` : `Fit for ${dayInText(day, today)}`} onClose={onClose}>
@@ -86,10 +91,19 @@ export function ChooseFit({ data, day, today, event, onPick, onClose }: { data: 
           <div className="wrap" role="group" aria-label="What kind of event is it?">
             {OCCASIONS.map((o) => <Chip key={o} on={o === occasion} onClick={() => setOccasion(o === occasion ? undefined : o)}>{o}</Chip>)}
           </div>
-          <section aria-label="Suits it best">
-            <h3>Suits it best</h3>
-            {ideas.length ? grid(ideas) : <p className="soft">None of your fits is made for this yet. Add “{occasion}” to one when you save it, or choose any below.</p>}
-          </section>
+          {ideas.length > 0 && (
+            <section aria-label="Suits it best">
+              <h3>Suits it best</h3>
+              {grid(ideas)}
+            </section>
+          )}
+          {closest.length > 0 && (
+            <section aria-label="Closest to it">
+              <h3>Closest to it</h3>
+              <p className="soft">{occasion ? `None of your fits is tagged ${occasion} yet, but these come close.` : 'These come closest.'}</p>
+              {grid(closest.map((c) => c.fit), (o) => closest.find((c) => c.fit === o)!.why.join('. '))}
+            </section>
+          )}
         </>
       )}
       {rest.length > 0 && (event ? <section aria-label="Your other fits"><h3>Your other fits</h3>{grid(rest)}</section> : grid(rest))}

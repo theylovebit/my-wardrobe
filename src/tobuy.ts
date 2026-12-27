@@ -46,12 +46,21 @@ export function readPrice(text: string): number | undefined {
 
 /** The piece as part of the wardrobe, and what stays on the list when more are wanted. The piece itself moves, so that its future fits know it is owned. */
 export function gotOne(i: Item, newId: string, today: string): { piece: Item; rest?: Wanted } {
-  const { amount, got, price } = i.to_buy ?? { amount: 1, got: 0 }
+  const { amount, got, price, note, idea } = i.to_buy ?? { amount: 1, got: 0 }
   // On the list the heart means "want most", and that is over now.
-  const piece = { ...i, owned: true, to_buy: null, favorite: !i.to_buy && i.favorite, bought: { on: today, ...(price !== undefined && { price }) } }
+  const piece = { ...i, owned: true, to_buy: null, favorite: !i.to_buy && i.favorite, bought: { on: today, ...(price !== undefined && { price }), ...(note && { note }), ...(i.to_buy && i.favorite && { most: true }), ...(idea && { idea }) } }
   if (amount === 1) return { piece }
   return { piece, rest: { ...i, id: newId, photo: null, photoUrl: undefined, source: null, to_buy: { ...i.to_buy!, amount: amount - 1, got: Math.max(0, got - 1), idea: undefined } } }
 }
+
+/** A piece that was marked as bought by mistake, as it goes back on the list. */
+export const backOnList = ({ bought, ...i }: Item): Item => ({
+  ...i,
+  owned: false,
+  bought: null,
+  favorite: !!bought?.most,
+  to_buy: { amount: 1, got: 0, note: bought?.note ?? '', ...(bought?.price !== undefined && { price: bought.price }), ...(bought?.idea && { idea: true }) },
+})
 
 /** The future fits that only miss this piece. */
 export const completes = (i: Item, fits: Outfit[], items: Item[]) =>

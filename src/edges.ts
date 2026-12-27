@@ -178,12 +178,61 @@ function sharpen(pixels: Uint8ClampedArray, width: number, height: number) {
     }
 }
 
+/** How long a line needs to be as a part of the picture, and how wide it can be. */
+const HAIR = { long: 0.04, wide: 0.004 }
+
+/**
+ * Removes dead straight lines, thin as a hair, that stick out of a piece, such as the edge of another picture next to it.
+ * Straps and strings bend, or end at the piece again. Tells whether there were any.
+ */
+function dropHairs(pixels: Uint8ClampedArray, width: number, height: number): boolean {
+  const wide = Math.max(3, Math.round(Math.max(width, height) * HAIR.wide))
+  let found = false
+  const look = (across: number, along: number, stepAcross: number, stepAlong: number) => {
+    interface Line { from: number; last: number; low: number; high: number }
+    const alphaAt = (x: number, y: number) => (x * stepAcross + y * stepAlong) * 4 + 3
+    const on = (x: number, y: number) => x >= 0 && y >= 0 && x < across && y < along && pixels[alphaAt(x, y)]! >= 24
+    const anyNear = (l: Line, y: number) => {
+      for (let x = l.low - wide; x <= l.high + wide; x++) if (on(x, y)) return true
+      return false
+    }
+    const end = (l: Line) => {
+      if (l.last - l.from + 1 < Math.max(8, along * HAIR.long) || l.high - l.low + 1 > wide + 2) return
+      if (anyNear(l, l.from - 2) && anyNear(l, l.last + 2)) return
+      found = true
+      for (let y = l.from; y <= l.last; y++) for (let x = Math.max(0, l.low - 1); x <= Math.min(across - 1, l.high + 1); x++) pixels[alphaAt(x, y)] = 0
+    }
+    let open: Line[] = []
+    for (let y = 0; y < along; y++) {
+      const next: Line[] = []
+      for (let x = 0; x < across; x++) {
+        if (!on(x, y)) continue
+        const from = x
+        while (on(x + 1, y)) x++
+        if (x - from + 1 > wide) continue
+        const at = open.findIndex((l) => from <= l.high + 1 && x >= l.low - 1)
+        const l = at < 0 ? { from: y, low: from, high: x } : open.splice(at, 1)[0]!
+        next.push({ from: l.from, last: y, low: Math.min(l.low, from), high: Math.max(l.high, x) })
+      }
+      open.forEach(end)
+      open = next
+    }
+    open.forEach(end)
+  }
+  look(width, height, 1, width)
+  look(height, width, width, 1)
+  return found
+}
+
 /**
  * Moves the edge of a cut out picture to where the colors change, and clears bits that were left over.
  * Where the piece and the background look alike, such as a white shirt on a white wall, the edge stays where the model put it.
+ * Tells whether there were thin lines, which are too small to notice by how much was cleared.
  */
-export function cleanEdges(pixels: Uint8ClampedArray, width: number, height: number) {
+export function cleanEdges(pixels: Uint8ClampedArray, width: number, height: number): boolean {
   clearStrips(pixels, width, height)
   sharpen(pixels, width, height)
+  const lines = dropHairs(pixels, width, height)
   dropSpecks(pixels, width, height)
+  return lines
 }
