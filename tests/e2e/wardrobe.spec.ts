@@ -2338,7 +2338,9 @@ test('ask friends about two fits, answer theirs, and talk under a post', async (
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`/#${address}`)
     if (address === 'friends') await expect(button('Invite friends')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const wide = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`).concat(document.documentElement.scrollWidth > innerWidth ? ['page ' + document.documentElement.scrollWidth] : []).slice(-9))
+    // The new width can take a moment to settle. If something stays too wide, this names it.
+    await expect.poll(wide, `${address} at ${width}`).toEqual([])
   }
 })
 
