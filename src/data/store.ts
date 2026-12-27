@@ -29,6 +29,10 @@ export interface Profile {
   shared?: string | null
   /** Whether everyone who is signed in can see the posts, and not only followers. */
   open?: boolean
+  /** One of the app's covers, or the path of an own picture. */
+  cover?: string | null
+  /** A link to that picture, made when loading. */
+  coverUrl?: string
 }
 export const NO_PROFILE: Profile = { name: '', about: '' }
 
@@ -86,6 +90,8 @@ export interface Store {
   dropPhoto(path: string): Promise<void>
   setFavorite(outfitId: string, favorite: boolean): Promise<void>
   saveProfile(profile: Profile, photo: PhotoChange): Promise<Profile>
+  /** Puts one of the app's covers or an own picture along the top of the profile. This needs a username. */
+  saveCover(profile: Profile, cover: string | Blob): Promise<Profile>
   /** Without a photo, the idea keeps the one it has. */
   saveIdea(idea: Idea, photo?: Blob): Promise<Idea>
   removeIdea(idea: Idea): Promise<void>
@@ -102,5 +108,7 @@ export interface Store {
   /** Changes a post with a new picture. Hearts and saves stay, and toTop makes it the newest one. */
   updatePost(post: Post, picture: Blob, toTop: boolean): Promise<Post>
   removePost(post: Post): Promise<void>
+  /** Keeps a post at the top of the profile, or lets it go. */
+  pinPost(id: string, on: boolean): Promise<void>
   saveSettings(settings: Settings): Promise<void>
 }

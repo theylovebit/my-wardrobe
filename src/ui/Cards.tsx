@@ -55,7 +55,7 @@ export function Card({ name, note, liked, posted, actions, className, chosen, on
     <div className={className ? `card ${className}` : 'card'}>
       <button className="tile" aria-labelledby={id} aria-description={posted ? 'Posted' : undefined} aria-pressed={chosen} onClick={onOpen}>
         {children}
-        {chosen !== undefined && <i className="mark">{chosen && <Icon name="check" />}</i>}
+        {chosen !== undefined && <i className="marked">{chosen && <Icon name="check" />}</i>}
         {(liked || posted) && (
           <span className="badges">
             {posted && <i className="posted" title="Posted"><Icon name="send" /></i>}

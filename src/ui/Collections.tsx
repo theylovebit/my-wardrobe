@@ -160,7 +160,7 @@ export function Collections<T extends { id: string }>({ holds, things, data, cov
         <div className={holds === 'ideas' ? 'grid rows idea-covers' : 'grid rows'}>
           {all.map(({ collection: c, things: some }) => (
             <Card key={c.id} name={c.name} actions={actions(c)} onOpen={() => setOpenId(c.id)}>
-              <span className="pic cover">{[0, 1, 2].map((n) => <span key={n}>{some[n] && cover(some[n])}</span>)}</span>
+              <span className="pic mosaic">{[0, 1, 2].map((n) => <span key={n}>{some[n] && cover(some[n])}</span>)}</span>
             </Card>
           ))}
           <div className="card">

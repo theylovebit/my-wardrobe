@@ -85,7 +85,7 @@ export function Browse({ browse, actions, onOpen, onSelect, picking }: Props): R
         </div>
       )}
       {pieces.length > 1 && (
-        <div className="under">
+        <div className="sorting">
           <SortSelect value={sort} options={worn ? SORTS : SORTS.filter((s) => s.id === 'new' || s.id === 'name')} onChange={setSort} />
           {onSelect && !picking && <button className="choice" onClick={onSelect}>Select several</button>}
         </div>

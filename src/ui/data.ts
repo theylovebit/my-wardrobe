@@ -4,7 +4,7 @@ import { type Collection, withMembers, withoutMember } from '../collections'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
-import { isCut, looksOther, newestFirst, type PieceFacts, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
+import { isCut, looksOther, newestFirst, PINS, type PieceFacts, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
 import { notWearing, type Wears, wearing } from '../worn'
@@ -222,6 +222,9 @@ export function useWardrobe(store: Store) {
     async saveProfile(next: Profile, photo: PhotoChange) {
       setProfile(await store.saveProfile(next, photo))
     },
+    async saveCover(cover: string | Blob) {
+      setProfile(await store.saveCover(profile, cover))
+    },
     async saveIdea(idea: Idea, photo?: Blob) {
       const saved = await store.saveIdea(idea, photo)
       setIdeas((all) => upsert(all, saved))
@@ -267,6 +270,12 @@ export function useWardrobe(store: Store) {
       putPost(await store.addQuestion(question, names, pictures, pieces))
     },
     removePost: dropPost,
+    async pinPost(post: Post, on: boolean) {
+      if (on && now.current.posts.filter((p) => p.pinned_at).length >= PINS) throw new Error('You can pin three posts. Unpin one first.')
+      await store.pinPost(post.id, on)
+      now.current.posts = now.current.posts.map((p) => (p.id === post.id ? { ...p, pinned_at: on ? new Date().toISOString() : null } : p))
+      setPosts(now.current.posts)
+    },
     async setFavorite(id: string, favorite: boolean) {
       await store.setFavorite(id, favorite)
       setOutfits((all) => all.map((o) => (o.id === id ? { ...o, favorite } : o)))

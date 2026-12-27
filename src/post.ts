@@ -30,6 +30,8 @@ export interface Post {
   outfit_id?: string
   /** Only for a question: the other fit to choose from. `photo` is then the first one. */
   second?: Second | null
+  /** Since when it stays at the top of the profile. */
+  pinned_at?: string | null
 }
 export interface Second {
   photo: string
@@ -45,6 +47,10 @@ export const factsOf = ({ type, color, brand, future }: PieceFacts): PieceFacts 
 export const roomFor = (pieces: PieceFacts[]) => (JSON.stringify(pieces).length <= 1200 ? pieces : [])
 
 export const newestFirst = (posts: Post[]) => [...posts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+/** How a profile shows them. */
+export const pinnedFirst = <T extends Post>(posts: T[]) => [...posts.filter((p) => p.pinned_at), ...posts.filter((p) => !p.pinned_at)]
+/** How many posts can stay at the top. The database checks this too. */
+export const PINS = 3
 /** The post of a fit. Some fits have older ones too, from when each press on Post made a new one. */
 export const postOf = (posts: Post[], outfitId: string) => newestFirst(posts).find((p) => p.outfit_id === outfitId)
 

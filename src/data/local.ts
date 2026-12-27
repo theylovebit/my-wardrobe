@@ -47,7 +47,7 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), collections: this.collections, posts: await Promise.all(this.posts.map((p) => this.withPictures(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), collections: this.collections, posts: await Promise.all(this.posts.map((p) => this.withPictures(p))), profile: await this.withCover(await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE)) }
   }
 
   private async withPicture<T extends Profile | Idea | Post | Second | Background>(x: T): Promise<T> {
@@ -59,7 +59,19 @@ export class LocalStore implements Store {
     const next = { ...profile, ...(photo !== undefined && { photo: photo && 'profile' }) }
     if (photo) await done((await this.table('photos', 'readwrite')).put(photo, 'profile'))
     localStorage.setItem('profile', JSON.stringify(next))
-    return this.withPicture(next)
+    return this.withCover(await this.withPicture(next))
+  }
+
+  async saveCover({ coverUrl: _url, ...profile }: Profile, cover: string | Blob) {
+    if (typeof cover !== 'string') await done((await this.table('photos', 'readwrite')).put(cover, 'me/cover'))
+    const saved = { ...profile, cover: typeof cover === 'string' ? cover : 'me/cover' }
+    localStorage.setItem('profile', JSON.stringify({ ...saved, photoUrl: undefined }))
+    return this.withCover(saved)
+  }
+
+  private async withCover(p: Profile): Promise<Profile> {
+    const blob: Blob | undefined = p.cover?.includes('/') ? await done((await this.table('photos')).get(p.cover)) : undefined
+    return { ...p, coverUrl: blob && URL.createObjectURL(blob) }
   }
 
   async setFavorite(outfitId: string, favorite: boolean) {
@@ -138,6 +150,10 @@ export class LocalStore implements Store {
   async removePost(post: Post) {
     localStorage.setItem('posts', JSON.stringify(this.posts.filter((p) => p.id !== post.id)))
     await this.discard([post.photo, post.second?.photo])
+  }
+
+  async pinPost(id: string, on: boolean) {
+    localStorage.setItem('posts', JSON.stringify(this.posts.map((p) => (p.id === id ? { ...p, pinned_at: on ? new Date().toISOString() : null } : p))))
   }
 
   private get plans(): Plans {

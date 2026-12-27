@@ -100,7 +100,7 @@ export function Ideas({ data, onBuild, onEdit }: Props) {
             />
           ) : (
             <>
-              {data.ideas.length > 1 && !picking && <div className="under end"><button className="choice" onClick={() => begin()}>Select several</button></div>}
+              {data.ideas.length > 1 && !picking && <div className="sorting end"><button className="choice" onClick={() => begin()}>Select several</button></div>}
               {board(view === 'liked' ? data.ideas.filter((i) => i.favorite) : data.ideas, ideaActions, picking)}
               {picking && <SelectBar holds="ideas" chosen={picking.chosen} actions={several(picking.chosen)} data={data} onDone={end} />}
             </>

@@ -90,6 +90,20 @@ export async function squarePhoto(file: Blob): Promise<Blob> {
   return toBlob(canvas, 'image/jpeg', 0.88)
 }
 
+/** A picture for the top of a profile. Phone photos are tall, so only their middle is kept. */
+export async function widePhoto(file: Blob): Promise<Blob> {
+  const img = await readImage(file)
+  const width = Math.min(1800, img.naturalWidth)
+  const scale = width / img.naturalWidth
+  const height = Math.round(Math.min(img.naturalHeight * scale, width * 0.6))
+  const { canvas, ctx } = canvasOf(width, height)
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, width, height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, (height - img.naturalHeight * scale) / 2, width, img.naturalHeight * scale)
+  return toBlob(canvas, 'image/jpeg', 0.86)
+}
+
 /** Shop pictures are sometimes cut out already. */
 async function isCutOut(file: Blob): Promise<boolean> {
   if (!/png|webp/.test(file.type)) return false

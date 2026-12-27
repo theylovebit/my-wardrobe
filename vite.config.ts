@@ -36,7 +36,7 @@ export default defineConfig({
         ],
       },
       // The background remover is large and loads only when it is first used.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/ort*', 'link-preview.png'], runtimeCaching: [{ urlPattern: /\.(wasm|onnx|mjs)$/, handler: 'CacheFirst', options: { cacheName: 'cutout', expiration: { maxEntries: 4 } } }] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'], globIgnores: ['**/ort*', 'link-preview.png'], runtimeCaching: [{ urlPattern: /\.(wasm|onnx|mjs)$/, handler: 'CacheFirst', options: { cacheName: 'cutout', expiration: { maxEntries: 4 } } }] },
     }),
   ],
   worker: { format: 'es' },

@@ -14,6 +14,23 @@ export const CHANGES: { version: number; date: string; name: string; changes: st
     ],
   },
   {
+    version: 56,
+    date: '2026-12-27',
+    name: 'New Friends, Notifications and Profile',
+    changes: [
+      'Friends has two tabs: Feed for the fits, People for everyone you follow. On a computer, each post is a wide card where you can like and comment right away.',
+      'Your friends are at the top as round pictures. A ring means there is a post you haven’t opened yet.',
+      'Your own posts show in the feed too.',
+      'Quick reactions: 🔥, 😍 and 👏 beside the heart. Everyone who sees a post now sees how many hearts and reactions it has. Only you see who they are from, on your own posts.',
+      'An opened post shows the fit larger, with the comments beside it like in a chat.',
+      'Notifications slide out beside the menu on a computer. Follow back, accept and reply right there. Likes for the same post come as one.',
+      'Your profile has a cover, and up to three posts can be pinned to the top from their three dots.',
+      'Liked is a new tab in your profile, with the posts you liked.',
+      'Measurements are behind the small ruler now, and show on a figure.',
+      'How others see you shows your real page.',
+    ],
+  },
+  {
     version: 55,
     date: '2026-12-27',
     name: 'Fits for every day and occasion',
