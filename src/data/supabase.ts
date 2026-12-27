@@ -50,7 +50,7 @@ const BUCKET = 'clothes'
 const SHARED = 'shared'
 const LINK_SECONDS = 60 * 60 * 24
 const COLUMNS = 'id, name, kind, owned, details, photo, source, to_buy, favorite, bought'
-const POST = 'id, name, caption, photo, pieces, created_at, outfit_id, second'
+const POST = 'id, name, caption, photo, pieces, created_at, outfit_id, second, pinned_at'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {
@@ -67,7 +67,7 @@ export class SupabaseStore implements Store {
   remember = (all: Contents) => this.shelf.keepContents(all)
 
   async load() {
-    const [items, types, outfits, profile, plans, worn, ideas, card, posts, events] = await Promise.all([
+    const [items, types, outfits, profile, plans, worn, ideas, card, posts, events, bio] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
       this.db.from('outfits').select('id, name, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
@@ -79,6 +79,7 @@ export class SupabaseStore implements Store {
       this.db.from('people').select('username, shared:photo, open:is_public').eq('user_id', this.userId).maybeSingle(),
       this.db.from('posts').select(POST).eq('user_id', this.userId).order('created_at', { ascending: false }),
       this.db.from('events').select('id, day, name, kind, yearly').order('day', { ascending: false }),
+      this.db.from('bios').select('cover').eq('user_id', this.userId).maybeSingle(),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
@@ -90,15 +91,16 @@ export class SupabaseStore implements Store {
     if (card.error) throw card.error
     if (posts.error) throw posts.error
     if (events.error) throw events.error
+    if (bio.error) throw bio.error
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
     const fits = outfits.data as unknown as (Omit<Outfit, 'pieces'> & { outfit_items: { item_id: string; position: number }[] })[]
-    const [shown, me, looks, posted, backs] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withPictures(posts.data as Post[]), this.withLinks(fits.map((o) => o.background ?? {}) as Background[])])
-    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted, ...posted.flatMap((p) => p.second ?? []), ...backs].flatMap((x) => x.photo ?? []))
+    const [shown, [me], looks, posted, backs] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data, ...bio.data } as Profile]).then((all) => Promise.all(all.map((p) => this.withCover(p)))), this.withLinks(ideas.data as Idea[]), this.withPictures(posts.data as Post[]), this.withLinks(fits.map((o) => o.background ?? {}) as Background[])])
+    void this.shelf.tidy([...shown, me!, { photo: me!.cover }, ...looks, ...posted, ...posted.flatMap((p) => p.second ?? []), ...backs].flatMap((x) => x.photo ?? []))
     return {
       items: shown,
-      profile: me[0]!,
+      profile: me!,
       wears,
       events: events.data as Event[],
       ideas: looks,
@@ -228,6 +230,30 @@ export class SupabaseStore implements Store {
     if (row.photo !== profile.photo) await this.discard([profile.photo])
     if (row.shared !== profile.shared) await this.discard([profile.shared], SHARED)
     return (await this.withLinks([row as Profile]))[0]!
+  }
+
+  /** The app's own covers have no link, because they come with the app. */
+  private async withCover(p: Profile): Promise<Profile> {
+    const [cover] = p.cover?.includes('/') ? await this.withLinks([{ photo: p.cover } as { photo: string; photoUrl?: string }], SHARED) : []
+    return { ...p, coverUrl: cover?.photoUrl }
+  }
+
+  async saveCover(profile: Profile, cover: string | Blob) {
+    const path = typeof cover === 'string' ? cover : await this.upload(cover, SHARED)
+    if (typeof cover !== 'string') await this.shelf.keepPhoto(path, cover)
+    const { error } = await this.db.from('bios').update({ cover: path }).eq('user_id', this.userId)
+    if (error) {
+      if (path !== cover) await this.discard([path], SHARED)
+      throw error
+    }
+    if (profile.cover?.includes('/') && profile.cover !== path) await this.discard([profile.cover], SHARED)
+    return this.withCover({ ...profile, cover: path })
+  }
+
+  async pinPost(id: string, on: boolean) {
+    // The database fills in its own time.
+    const { error } = await this.db.from('posts').update({ pinned_at: on ? 'now' : null }).eq('id', id)
+    if (error) throw error
   }
 
   async addPost(post: Omit<Post, 'photo'>, picture: Blob) {

@@ -20,6 +20,8 @@ export interface Settings {
   budget?: number
   /** How many days before an event the first page shows it. */
   remind?: number
+  /** The time of the newest post that was opened, for each friend. */
+  seen?: Record<string, string>
   /** The city for the weather on the first page. Nobody else can see it. */
   place?: Place
 }
