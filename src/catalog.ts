@@ -82,14 +82,14 @@ const LINES: Record<Slot, Record<string, string>> = {
     '': `cap:Hat or cap|0|0|cap|old`,
   },
   base: {
-    'T-shirts and tops': `tee:T-shirt|98|96|tee
-      Graphic T-shirt|80|62|tee
-      Long-sleeve T-shirt|68|72|tee||longsleeve
-      Gym T-shirt|58|0|tee|-2|sport
+    'T-shirts and tops': `tee:T-shirt|98|96|tee||tee
+      Graphic T-shirt|80|62|tee||tee
+      Long-sleeve T-shirt|68|72|tee||longsleeve tee
+      Gym T-shirt|58|0|tee|-2|sport tee
       tank:Tank top|50|80|tank||sleeveless
-      Oversized T-shirt|44|54|tee
+      Oversized T-shirt|44|54|tee||tee
       Sports jersey|42|16|tee|-1.5
-      V-neck T-shirt|40|54|tee
+      V-neck T-shirt|40|54|tee||tee
       Football shirt|36|0|tee|-1.5|soccer jersey
       Henley|28|14|tee
       Thermal top|26|24|tee|cold,-1|underwear
@@ -140,10 +140,10 @@ const LINES: Record<Slot, Record<string, string>> = {
       Tunic or kurta|9|28|shirt|0.5
       Silk shirt|5|0|shirt|1
       Leather shirt|1|0|shirt|0.5`,
-    'Sweaters and hoodies': `hoodie:Hoodie|88|74|hoodie
+    'Sweaters and hoodies': `hoodie:Hoodie|88|74|hoodie||hoody
       Sweatshirt|78|70|pullover|-0.7
       pullover:Pullover|66|82|pullover||crewneck sweater jumper knit
-      Zip-up hoodie|64|50|hoodie
+      Zip-up hoodie|64|50|hoodie||hoody
       Fleece|44|38|pullover|cold,-1
       Quarter-zip|38|24|pullover|0
       V-neck sweater|36|40|pullover|0.7|pullover jumper

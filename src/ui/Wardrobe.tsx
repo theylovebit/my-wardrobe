@@ -11,7 +11,7 @@ import { Collections, CollectSheet, SelectBar, usePicking } from './Collections'
 import { EditSheet } from './EditSheet'
 import { Insights } from './Insights'
 import { ItemSheet } from './ItemSheet'
-import { OutfitSheet, PlanDay } from './Outfits'
+import { OutfitSheet } from './Outfits'
 import { FitsOf, GoesWell } from './PieceExtras'
 import type { Outfit } from '../outfit'
 
@@ -135,7 +135,7 @@ export function Wardrobe({ data, onBuild, onEdit, first, waiting, onSeveral }: P
           }
         />
       )}
-      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit}>{!fit.future && <PlanDay outfit={fit} data={data} />}</OutfitSheet>}
+      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {collecting && <CollectSheet holds="pieces" ids={[collecting]} data={data} onClose={() => setCollecting(undefined)} />}
     </div>
   )

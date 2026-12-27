@@ -8,7 +8,7 @@ import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { Board } from './Board'
 import { Card } from './Cards'
 import { Collections, CollectSheet, type Picking, SelectBar, usePicking } from './Collections'
-import { OutfitSheet, PlanDay } from './Outfits'
+import { OutfitSheet } from './Outfits'
 import { FitsOf } from './PieceExtras'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
@@ -120,7 +120,7 @@ export function Ideas({ data, onBuild, onEdit }: Props) {
           <FitsOf title="Made from this idea" fits={data.outfits.filter((o) => o.madeFrom === open.id)} data={data} onFit={setFitId} />
         </IdeaSheet>
       )}
-      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit}>{!fit.future && <PlanDay outfit={fit} data={data} />}</OutfitSheet>}
+      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {collecting && <CollectSheet holds="ideas" ids={[collecting]} data={data} onClose={() => setCollecting(undefined)} />}
       {editing && (
         <EditIdea

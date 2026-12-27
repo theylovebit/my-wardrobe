@@ -33,7 +33,7 @@ test('a backup has every picture once, and says which ones are missing', async (
       { ...piece, id: '3', name: 'Wish', photo: null, owned: false },
     ],
     types: [], outfits: [{ id: 'f', name: 'Sunday', future: false, pieces: ['1', '2'] }],
-    settings: { region: 'EU' }, plans: {}, wears: {}, events: [], profile: { name: 'Sam', about: '' }, ideas: [], collections: [], posts: [],
+    settings: { region: 'EU' }, plans: {}, wears: {}, events: [], profile: { name: 'Sam', about: '', cover: 'me/cover', coverUrl: 'blob:secret' }, ideas: [], collections: [], posts: [],
   }
   const steps: string[] = []
   const { files, missing } = await backupFiles(all, BUILT_IN_TYPES, {
@@ -41,12 +41,13 @@ test('a backup has every picture once, and says which ones are missing', async (
       if (path === 'p2') throw new Error('offline')
       return new Blob([path], { type: path === 'o1' ? 'image/jpeg' : 'image/webp' })
     },
+    openCover: async () => new Blob(['cover'], { type: 'image/jpeg' }),
     draw: async () => new Blob(['fit'], { type: 'image/png' }),
     onStep: (done, count) => steps.push(`${done}/${count}`),
   })
-  expect(files.map((f) => f.name)).toEqual(['My wardrobe.html', 'wardrobe.json', 'Pieces/Tee b.webp', 'Original photos/Tee b.jpg', 'Fits/Sunday.png'])
+  expect(files.map((f) => f.name)).toEqual(['My wardrobe.html', 'wardrobe.json', 'Pieces/Tee b.webp', 'Original photos/Tee b.jpg', 'Fits/Sunday.png', 'Profile/Cover.jpg'])
   expect(missing).toBe(1)
-  expect(steps.at(-1)).toBe('4/4')
+  expect(steps.at(-1)).toBe('5/5')
   const page = await files[0]!.body.text()
   expect(page).toContain('Tee &#60;b&#62;')
   expect(page).toContain('src="Fits/Sunday.png"')

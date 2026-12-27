@@ -1,3 +1,4 @@
+import { askDelete } from '../deleting'
 import { nextName } from '../names'
 import type { Outfit } from '../outfit'
 import { cleanCut, WHOLE } from '../photo'
@@ -50,20 +51,14 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
   ]
 }
 
-export const deletePiece = (i: Item, data: WardrobeData, done?: () => void): Action => {
-  const fits = data.outfits.filter((o) => o.pieces.includes(i.id))
-  const names = (all: Outfit[]) => all.map((o) => o.name).join(', ')
-  const posted = fits.filter((o) => postOf(data.posts, o.id))
-  const alone = posted.filter((o) => o.pieces.length === 1)
-  return {
-    name: 'Delete',
-    ask: `Delete “${i.name}”?${fits.length ? ` It also comes out of: ${names(fits)}.` : ''}${posted.length > alone.length ? ' Your posts change too.' : ''}${alone.length ? ` Nothing is left to show in the post of: ${names(alone)}, so that is deleted too.` : ''}`,
-    run: async () => {
-      await data.removeItem(i)
-      done?.()
-    },
-  }
-}
+export const deletePiece = (i: Item, data: WardrobeData, done?: () => void): Action => ({
+  name: 'Delete',
+  ask: askDelete([i], data),
+  run: async () => {
+    await data.removeItem(i)
+    done?.()
+  },
+})
 
 /** Cleaning the edges of a saved picture, and going back to how it was before. */
 export function edgeActions(i: Item, data: WardrobeData): Action[] {
@@ -100,7 +95,6 @@ export const pieceActions = (i: Item, data: WardrobeData, onEdit: () => void, on
 /** What can be done with several pieces at once. */
 export const severalPieces = (pieces: Item[], data: WardrobeData, done: () => void): Action[] => {
   const liked = pieces.every((i) => i.favorite)
-  const inFits = data.outfits.some((o) => pieces.some((i) => o.pieces.includes(i.id)))
   return [
     favorite(liked, async () => {
       for (const i of pieces) if (!!i.favorite === liked) await data.saveItem({ ...i, favorite: !liked })
@@ -108,7 +102,7 @@ export const severalPieces = (pieces: Item[], data: WardrobeData, done: () => vo
     {
       name: 'Delete',
       wait: 'Deleting…',
-      ask: `Delete ${pieces.length === 1 ? 'this piece' : `these ${pieces.length} pieces`}?${inFits ? ' They also come out of your fits and posts.' : ''}`,
+      ask: askDelete(pieces, data),
       run: async () => {
         for (const i of pieces) await data.removeItem(i)
         done()

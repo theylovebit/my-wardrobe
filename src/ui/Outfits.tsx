@@ -78,7 +78,7 @@ export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
           <button className="main" disabled={!owned.length} onClick={() => onShuffle([])}>Build your first fit</button>
         </div>
       )}
-      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit}><PlanDay outfit={open} data={data} /></OutfitSheet>}
+      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit} />}
     </div>
   )
 }
@@ -109,10 +109,10 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="stack">
       {outfit.note && <p className="about">{outfit.note}</p>}
       {tags.length > 0 && <div className="wrap" role="group" aria-label="Made for">{tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
-      <p className="soft small">Tap a piece to see its details.</p>
+      <p className="soft small">{outfit.pieces.length ? 'Tap a piece to see its details.' : 'All pieces of this fit are deleted. Press Edit to add new ones, or delete the fit with the three dots.'}</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="btns">
-        {children && <div className="wide more">{children}</div>}
+        {(children || !outfit.future) && <div className="wide more">{children}{!outfit.future && <PlanDay outfit={outfit} data={data} />}</div>}
         {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
         <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />{postOf(data.posts, outfit.id) ? 'Post again' : 'Post'}</button>
         <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, then: 'share' })}><Icon name="share" />Share</button>
@@ -125,7 +125,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
 }
 
 /** Marks a fit as worn, picks a day for it, and lists the days it is planned for. */
-export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
+function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }) {
   const today = dayKey(new Date())
   const [day, setDay] = useState<string>()
   const [busy, setBusy] = useState(false)

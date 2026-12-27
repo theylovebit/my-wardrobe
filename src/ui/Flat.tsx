@@ -52,7 +52,8 @@ export function Flat({ pieces, items, types, layout, frontOff, hints, onPart, pa
   // Glasses lie by the head, so the space for other accessories is still free.
   if (placed.filter((p) => p.type.slot === 'accessories').every((p) => heads.includes(p))) taken.delete('accessories')
   return (
-    <div className="flat" role={onShow || onPart ? 'group' : 'img'} aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || 'nothing picked yet'}`}>
+    <div className="flat" role={onShow || onPart ? 'group' : 'img'} aria-label={`Outfit: ${placed.map((p) => p.item.name).join(', ') || (hints ? 'nothing picked yet' : 'no pieces left')}`}>
+      {!hints && !pieces.length && <span className="none"><span>No pieces left</span></span>}
       {hints && HINTS({ two: !!frontOf(tops, types), full: taken.has('full'), tops: tops.length, legs: bottomsOf(pieces, items, types).length }, heads.length).filter((h) => !taken.has(h.slot) && !(h.slot === 'base' && taken.has('outer'))).map((h) => (
         <button key={h.name} type="button" className="hint" aria-label={`Choose ${h.name.toLowerCase()}`} aria-pressed={h.name === part} style={place(h.at)} onClick={() => onPart?.({ slot: h.slot })}><span>{h.name}</span></button>
       ))}

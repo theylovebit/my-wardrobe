@@ -74,7 +74,7 @@ export function ChooseFit({ data, day, today, event, onPick, onClose }: { data: 
   const [occasion, setOccasion] = useState(event && occasionOf(event))
   const taken = (data.plans[day] ?? []).map((p) => p.outfit)
   // A fit that is on the day already can still become the one for an event.
-  const fits = data.outfits.filter((o) => !o.future && (event || !taken.includes(o.id)))
+  const fits = data.outfits.filter((o) => !o.future && o.pieces.length > 0 && (event || !taken.includes(o.id)))
   const ideas = event ? fitIdeas(fits, items, data.types, { day, occasion, worn: wornFits(data.plans) }) : []
   const rest = fits.filter((o) => !ideas.includes(o))
   const grid = (list: Outfit[]) => <FitGrid fits={list} posts={data.posts} items={items} types={data.types} onOpen={onPick} />

@@ -16,7 +16,7 @@ import type { WardrobeData } from './data'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { FlipCard } from './FlipCard'
-import { OutfitSheet, PlanDay } from './Outfits'
+import { OutfitSheet } from './Outfits'
 import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
 const NEWEST = 6
@@ -64,7 +64,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
     now,
     region: settings.region,
     events: todays,
-    ready: !!todays[0] && isReady(plans, today, todays[0].id),
+    ready: !!todays[0] && isReady(plans, outfits, today, todays[0].id),
     tomorrow: comingUp(data.events, today, 2).find((c) => c.day !== today)?.event,
     weather: outside.weather,
   })
@@ -101,7 +101,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               {coming.map(({ day, event }) => (
                 <button key={day + event.id} className="event" onClick={() => onCalendar(day)}>
                   <EventIcon event={event} />
-                  <span>{event.name}<span className="soft small">{dayName(day, today)}{isReady(plans, day, event.id) ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
+                  <span>{event.name}<span className="soft small">{dayName(day, today)}{isReady(plans, outfits, day, event.id) ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
                 </button>
               ))}
             </div>
@@ -134,9 +134,15 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               <h2>Today’s fit</h2>
               {fit ? (
                 <>
-                  <FlipCard key={fit.id} name={fit.name} background={backOf(fit)} pieces={piecesOf(fit.pieces)} types={types} why={why(piecesOf(fit.pieces), { event: forEvent(fit.id), tags: tagsOf(fit, data.items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(fit.id)}>Open fit</button>}>
+                  {fit.pieces.length ? <FlipCard key={fit.id} name={fit.name} background={backOf(fit)} pieces={piecesOf(fit.pieces)} types={types} why={why(piecesOf(fit.pieces), { event: forEvent(fit.id), tags: tagsOf(fit, data.items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(fit.id)}>Open fit</button>}>
                     <Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} />
-                  </FlipCard>
+                  </FlipCard> : (
+                    <div className="big tall open">
+                      <Drawn pieces={['shirt', 'pants', 'boots']} />
+                      <p className="soft">All pieces of this fit are deleted.</p>
+                      <button className="main" onClick={() => onEdit(fit)}>Add new pieces</button>
+                    </div>
+                  )}
                   <strong>{fit.name}</strong>
                   {fits.length > 1 && (
                     <div className="wrap" role="group" aria-label="Fits for today">
@@ -144,7 +150,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                     </div>
                   )}
                   <div className="btns">
-                    <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
+                    {fit.pieces.length > 0 && <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>}
                     <button className="quiet" onClick={() => onCalendar()}>Change</button>
                   </div>
                 </>
@@ -186,7 +192,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           )}
         </>
       )}
-      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit}><PlanDay outfit={open} data={data} /></OutfitSheet>}
+      {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit} />}
     </div>
   )
 }

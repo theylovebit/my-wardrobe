@@ -16,6 +16,8 @@ export function fileName(name: string, taken: Set<string>): string {
 
 interface Tools {
   open: (path: string) => Promise<Blob>
+  /** The person's own picture along the top of the profile, which is kept apart from the others. */
+  openCover?: () => Promise<Blob>
   /** Draws a fit as one picture. */
   draw: (fit: Contents['outfits'][number]) => Promise<Blob>
   onStep: (done: number, all: number) => void
@@ -25,7 +27,7 @@ interface Tools {
  * Everything a person has saved, as files: a page to look through, the pictures, and wardrobe.json with every detail.
  * `missing` counts pictures that could not be fetched.
  */
-export async function backupFiles(all: Contents, types: ClothingType[], { open, draw, onStep }: Tools): Promise<{ files: ZipEntry[]; missing: number }> {
+export async function backupFiles(all: Contents, types: ClothingType[], { open, openCover, draw, onStep }: Tools): Promise<{ files: ZipEntry[]; missing: number }> {
   const files: ZipEntry[] = []
   /** Which file each stored picture became. */
   const pictures: Record<string, string> = {}
@@ -36,10 +38,10 @@ export async function backupFiles(all: Contents, types: ClothingType[], { open, 
     if (!folders.has(folder)) folders.set(folder, new Set())
     jobs.push({ folder, name: fileName(name, folders.get(folder)!), get, done })
   }
-  const keep = (folder: string, name: string, path?: string | null) => {
+  const keep = (folder: string, name: string, path?: string | null, get = () => open(path!)) => {
     if (path && !(path in pictures)) {
       pictures[path] = ''
-      add(folder, name, () => open(path), (file) => (pictures[path] = file))
+      add(folder, name, get, (file) => (pictures[path] = file))
     }
   }
 
@@ -54,6 +56,8 @@ export async function backupFiles(all: Contents, types: ClothingType[], { open, 
   }
   for (const i of all.ideas) keep('Ideas', i.name || 'Idea', i.photo)
   keep('Profile', 'Picture', all.profile.photo)
+  // The app's own covers are only a name.
+  if (openCover && all.profile.cover?.includes('/')) keep('Profile', 'Cover', all.profile.cover, openCover)
 
   // One after the other, so that a phone never holds many photos at once.
   onStep(0, jobs.length)
@@ -80,7 +84,7 @@ export async function backupFiles(all: Contents, types: ClothingType[], { open, 
 <h1>My Wardrobe</h1><p>Saved on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Unpack the zip file first, or the pictures don’t show.</p>
 ${list('Pieces', pieces(true))}${list('Fits', outfits(false))}${list('Future pieces', pieces(false))}${list('Future fits', outfits(true))}${list('Ideas', all.ideas.map((i) => card(i.name || 'Idea', pictures[i.photo], i.note)))}</html>`
 
-  const json = JSON.stringify({ app: 'My Wardrobe', format: 1, saved: new Date().toISOString(), pictures, fitPictures: fits, ...all }, (key, value) => (key === 'photoUrl' ? undefined : value), 2)
+  const json = JSON.stringify({ app: 'My Wardrobe', format: 1, saved: new Date().toISOString(), pictures, fitPictures: fits, ...all }, (key, value) => (key === 'photoUrl' || key === 'coverUrl' ? undefined : value), 2)
   return {
     files: [{ name: 'My wardrobe.html', body: new Blob([page], { type: 'text/html' }) }, { name: 'wardrobe.json', body: new Blob([json], { type: 'application/json' }) }, ...files],
     missing,

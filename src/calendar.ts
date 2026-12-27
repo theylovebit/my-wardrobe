@@ -69,5 +69,6 @@ export const withoutOutfit = (plans: Plans, outfitId: string) => Object.keys(pla
 export const withoutEvent = (plans: Plans, eventId: string): Plans =>
   Object.fromEntries(Object.entries(plans).map(([day, fits]) => [day, fits.map((p) => (p.event === eventId ? { ...p, event: null } : p))]))
 
-/** Whether a fit is there for an event: one for it, or one that is for nothing special. */
-export const isReady = (plans: Plans, day: string, eventId: string) => !!plans[day]?.some((p) => !p.event || p.event === eventId)
+/** Whether a fit is there for an event: one for it, or one that is for nothing special. A fit without any pieces left doesn't count. */
+export const isReady = (plans: Plans, outfits: { id: string; pieces: string[] }[], day: string, eventId: string) =>
+  !!plans[day]?.some((p) => (!p.event || p.event === eventId) && outfits.some((o) => o.id === p.outfit && o.pieces.length))

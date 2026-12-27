@@ -27,6 +27,11 @@ export function Backup({ data }: { data: WardrobeData }) {
       const all = data.everything()
       const { files, missing } = await backupFiles(all, data.types, {
         open: data.openPhoto,
+        openCover: async () => {
+          const answer = await fetch(all.profile.coverUrl!)
+          if (!answer.ok) throw new Error('No cover')
+          return answer.blob()
+        },
         draw: async (fit) => (await pictureOfFit(fit, all.items, data.types, data.openPhoto)).picture,
         onStep: (done, count) => {
           if (gone.current) throw new Error('Closed')

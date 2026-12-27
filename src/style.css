@@ -450,11 +450,11 @@ p > a { color: var(--go); }
 .themes .ico { width: 18px; height: 18px; stroke-width: 3; }
 
 /* to-buy list */
-.budget { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; background: var(--tile); border-radius: 22px; padding: 14px 18px; max-width: 640px; }
+.budget { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 14px; background: var(--tile); border-radius: 22px; padding: 14px 18px; max-width: 640px; }
 .budget strong { font: 600 28px/1.2 'Outfit Variable', sans-serif; }
-.budget p > span { display: inline-block; }
+.budget p { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.35em; }
 .budget .quiet { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
-.budget > :nth-child(n + 3) { grid-column: 1 / -1; }
+.budget > :nth-child(n + 3) { flex: 1 0 100%; }
 .meter { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 5px; background: var(--go); transition: width 0.4s ease-out; }
 .meter.over i { background: repeating-linear-gradient(-45deg, var(--go) 0 8px, var(--ink) 8px 12px); }
@@ -590,6 +590,10 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
 /* The longest name still fits when the picture is small. */
 .flat .hint { container-type: inline-size; }
 .flat .hint span { font-size: min(13px, 16.5cqw); }
+.flat .none { inset: 0; display: grid; place-items: center; container-type: inline-size; }
+.flat .none span { font-size: clamp(9px, 9cqw, 15px); line-height: 1.2; text-align: center; color: var(--ink); background: color-mix(in srgb, var(--bg) 78%, transparent); border-radius: 99px; padding: 0.4em 0.9em; }
+.day .none { align-items: end; }
+.day .none span { padding: 0.2em 0.4em; border-radius: 7px; line-height: 1.1; }
 .flat .hint[aria-pressed='true'] { opacity: 1; border: 2px solid; font-weight: 600; }
 .card .fit { padding: 10px; }
 .card .fit .flat { height: auto; }

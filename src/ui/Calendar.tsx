@@ -142,7 +142,7 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
             {coming.map((c) => (
               <button key={c.day + c.event.id} className="event" onClick={() => show(c.day)}>
                 <EventIcon event={c.event} />
-                <span>{c.event.name}<span className="soft small">{dayName(c.day, today)}{isReady(data.plans, c.day, c.event.id) && ', your fit is ready'}</span></span>
+                <span>{c.event.name}<span className="soft small">{dayName(c.day, today)}{isReady(data.plans, data.outfits, c.day, c.event.id) && ', your fit is ready'}</span></span>
               </button>
             ))}
           </div>

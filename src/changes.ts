@@ -1,6 +1,18 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 61,
+    date: '2026-12-27',
+    name: 'Fixes from a full test',
+    changes: [
+      'Before you delete pieces, the app says which posts go too, and that “Which one?” posts keep their pictures.',
+      'A fit whose pieces are all deleted says so, and isn’t called ready for an event any more.',
+      'Fits you open from your profile can be worn and planned too.',
+      'The backup includes your own cover picture.',
+      'You also find T-shirts with “tee” and hoodies with “hoody”.',
+    ],
+  },
+  {
     version: 60,
     date: '2026-12-27',
     name: 'Cards on Today',

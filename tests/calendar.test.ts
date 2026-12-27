@@ -33,8 +33,14 @@ test('a day holds several fits, each once, and a day without any is gone', () =>
 })
 
 test('an event is ready with a fit of its own, or one that is for nothing special', () => {
-  const plans = { '2026-12-31': [{ outfit: 'a', event: 'dinner' }], '2027-01-01': [{ outfit: 'a' }] }
-  expect([isReady(plans, '2026-12-31', 'dinner'), isReady(plans, '2026-12-31', 'party'), isReady(plans, '2027-01-01', 'party'), isReady(plans, '2027-01-02', 'party')]).toEqual([true, false, true, false])
+  const plans = { '2026-12-31': [{ outfit: 'a', event: 'dinner' }], '2027-01-01': [{ outfit: 'a' }], '2027-01-03': [{ outfit: 'empty' }] }
+  const fits = [{ id: 'a', pieces: ['tee'] }, { id: 'empty', pieces: [] }]
+  expect(isReady(plans, fits, '2026-12-31', 'dinner')).toBe(true)
+  expect(isReady(plans, fits, '2026-12-31', 'party')).toBe(false)
+  expect(isReady(plans, fits, '2027-01-01', 'party')).toBe(true)
+  expect(isReady(plans, fits, '2027-01-02', 'party')).toBe(false)
+  // All pieces of this one are deleted.
+  expect(isReady(plans, fits, '2027-01-03', 'party')).toBe(false)
 })
 
 test('plans kept by an older version of the app still count', () => {
