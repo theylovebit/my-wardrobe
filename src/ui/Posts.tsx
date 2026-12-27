@@ -67,7 +67,7 @@ export function PersonView({ person, followsYou, posts, onOpen, children }: { pe
         <div>
           <h2>{person.name || person.username}</h2>
           <p className="soft">@{person.username}</p>
-          <div className="wrap badges">
+          <div className="wrap standing">
             <span className="tag"><Icon name={person.open ? 'globe' : 'lock'} />{person.open ? 'Public' : 'Private'}</span>
             {followsYou && <span className="tag">Follows you</span>}
           </div>

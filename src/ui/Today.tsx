@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dayKey, dayName } from '../calendar'
-import { comingUp } from '../events'
+import { comingUp, REMIND } from '../events'
 import type { Outfit } from '../outfit'
 import { useShuffle } from './useShuffle'
 import { Drawn, messageOf } from './bits'
@@ -13,8 +13,6 @@ import { OutfitSheet, PlanDay } from './Outfits'
 import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
 const NEWEST = 6
-/** Events of the next week show here. */
-const AHEAD = 8
 
 interface Props {
   data: WardrobeData
@@ -50,7 +48,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const worn = !!data.wears[today] && !!fit
-  const coming = comingUp(data.events, today, AHEAD).slice(0, 3)
+  const coming = comingUp(data.events, today, (settings.remind ?? REMIND) + 1).slice(0, 3)
   const favorites = outfits.filter((o) => !o.future && o.favorite)
 
   async function wear() {

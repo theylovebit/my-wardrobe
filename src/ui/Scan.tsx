@@ -120,11 +120,11 @@ interface PostProps {
 export function ScanPost({ post, shown, onShow }: PostProps) {
   const piece = post.pieces[shown]
   return (
-    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={factsOf(piece)} layout={post} tint={tint(post.id)} className={hasBackground(post) ? 'ofpost whole' : 'ofpost'} onLeave={() => onShow(-1)}>
+    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} tag={piece?.future && <span className="tag new">Not owned yet</span>} facts={factsOf(piece)} layout={post} tint={tint(post.id)} className={hasBackground(post) ? 'ofpost whole' : 'ofpost'} onLeave={() => onShow(-1)}>
       <div className="flat" role="group" aria-label={`Fit: ${post.name}`} style={{ aspectRatio: `${STAGE.width} / ${STAGE.height}` }}>
         <img className="whole" src={post.photoUrl} alt="" />
         {post.pieces.map((p, i) => (
-          <button key={i} type="button" className="piece" style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => onShow(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && onShow(i)} />
+          <button key={i} type="button" className={p.future ? 'piece wanted' : 'piece'} style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => onShow(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && onShow(i)} />
         ))}
       </div>
       <InThisFit post={post} onOpen={() => onShow(-1)} />

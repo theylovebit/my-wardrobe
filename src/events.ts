@@ -35,6 +35,15 @@ export function comingUp(events: Event[], from: string, days: number): { day: st
   }).flat()
 }
 
+/** How many days before an event the first page shows it, unless someone chooses otherwise. */
+export const REMIND = 3
+export const REMINDERS = [
+  { days: 0, name: 'On the day' },
+  { days: 1, name: '1 day before' },
+  { days: 3, name: '3 days before' },
+  { days: 7, name: 'A week before' },
+]
+
 export const MONTHS = Array.from({ length: 12 }, (_, n) => new Date(2000, n, 1).toLocaleDateString('en-GB', { month: 'long' }))
 /** How many days a birthday can choose from, with 29 in February. */
 export const daysIn = (month: number) => new Date(2000, month + 1, 0).getDate()

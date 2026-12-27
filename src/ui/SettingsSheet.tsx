@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Social } from '../data/social'
 import type { PhotoChange, Profile } from '../data/store'
 import { CUTS, REGIONS, type Settings } from '../sizes'
+import { REMIND, REMINDERS } from '../events'
 import { THEMES } from '../theme'
 import { Legal, Chip, Icon, messageOf, Sheet } from './bits'
 import { Backup } from './Backup'
@@ -80,6 +81,13 @@ export function SettingsSheet({ data, social, settings, onSave, profile, onSaveP
         <div className="wrap">
           {REGIONS.map((r) => <Chip key={r.id} on={settings.region === r.id} onClick={() => save({ ...settings, region: r.id })}>{r.name}</Chip>)}
         </div>
+      </section>
+      <section>
+        <h3>Show events on Today</h3>
+        <div className="wrap">
+          {REMINDERS.map((r) => <Chip key={r.days} on={(settings.remind ?? REMIND) === r.days} onClick={() => save({ ...settings, remind: r.days })}>{r.name}</Chip>)}
+        </div>
+        <p className="soft small">The calendar always shows everything that is coming up.</p>
       </section>
       <Backup data={data} />
       {problem && <p className="problem" role="alert">{problem}</p>}

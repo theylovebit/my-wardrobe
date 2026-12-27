@@ -86,7 +86,7 @@ export function PieceGrid({ shown, types, inOrder, note, actions, onOpen }: Piec
   const cards = shown.map((i, n) => {
     const type = findType(types, i.kind)
     return (
-      <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
+      <Card key={i.id} name={i.name} className={i.owned ? undefined : 'wanted'} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
         <span className="pic" style={{ background: tints[n], aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
           <Picture {...pictureOf(i, type)} />
         </span>
@@ -112,7 +112,7 @@ export function FitGrid({ fits, posts, items, types, note, actions, onOpen }: Fi
   return (
     <div className="grid rows">
       {fits.map((o, n) => (
-        <Card key={o.id} name={o.name} liked={o.favorite} posted={posted.has(o.id)} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
+        <Card key={o.id} name={o.name} className={o.future ? 'wanted' : undefined} liked={o.favorite} posted={posted.has(o.id)} note={note?.(o)} actions={actions?.(o)} onOpen={() => onOpen(o.id)}>
           <span className="pic fit" style={{ background: backOf(o, tints[n]) }}>
             <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
           </span>

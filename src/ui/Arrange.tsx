@@ -81,7 +81,7 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
   }
 
   function down(e: PointerEvent) {
-    if (!list || e.button || (e.target as Element).closest('.pinned')) return
+    if (!list || e.button || (e.target as Element).closest('.pinned, .views')) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const at = onStage(e)
     fingers.current.set(e.pointerId, at)
@@ -101,6 +101,8 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
     const under = list.filter((p) => pickAt([p], at))
     const next = under.find((p) => p.id === chosen) ?? under.at(-1)
     setChosen(next?.id)
+    // The photo of an idea behind the fit moves only when no piece is held.
+    e.currentTarget.toggleAttribute('data-held', !!next)
     grip.current = next && { doing: 'move', piece: next, from: [at], tap: next.id === chosen ? tap : next.id }
   }
 
@@ -152,7 +154,7 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
               <button
                 key={a.id}
                 type="button"
-                className="piece"
+                className={p.item.owned ? 'piece' : 'piece wanted'}
                 style={place(a)}
                 aria-label={p.item.name}
                 aria-pressed={a.id === chosen}

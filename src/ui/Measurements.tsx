@@ -8,6 +8,7 @@ export function Measurements({ settings, onSave, onClose }: { settings: Settings
   const saved = settings.body ?? {}
   const usual = USUAL.filter((u) => u.id !== 'usualDress' || settings.cut === 'women' || saved[u.id]).map((u) => ({ ...u, rows: sizeRows(u.type, settings) }))
   const [body, setBody] = useState<Record<string, string>>(() => ({ ...saved, ...Object.fromEntries(usual.map((u) => [u.id, usualSize(saved[u.id], u.type, settings)])) }))
+  const [first] = useState(() => JSON.stringify(body))
   const [more, setMore] = useState(usual.some((u) => u.more && body[u.id]))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -46,7 +47,7 @@ export function Measurements({ settings, onSave, onClose }: { settings: Settings
   }
 
   return (
-    <Sheet title="My measurements" onClose={onClose}>
+    <Sheet title="My measurements" changed={JSON.stringify(body) !== first} onClose={onClose}>
       <form onSubmit={save} noValidate>
         <p className="soft">Fill in what you know. Only you can see this.</p>
         <h3>Sizes I usually wear</h3>

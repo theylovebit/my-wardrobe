@@ -2,7 +2,7 @@ import type { Plans } from '../calendar'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
-import type { Post } from '../post'
+import type { PieceFacts, Post, PostPiece } from '../post'
 import type { Settings } from '../sizes'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -86,8 +86,8 @@ export interface Store {
   removeIdea(idea: Idea): Promise<void>
   /** Shows a fit to others, with a picture made for them. */
   addPost(post: Omit<Post, 'photo'>, picture: Blob): Promise<Post>
-  /** Asks others which of two fits is better. */
-  addQuestion(name: string, names: [string, string], pictures: [Blob, Blob]): Promise<Post>
+  /** Asks others which of two fits is better. `pieces` says what is in them. */
+  addQuestion(name: string, names: [string, string], pictures: [Blob, Blob], pieces: [PostPiece[], PieceFacts[]]): Promise<Post>
   /** Changes a post with a new picture. Hearts and saves stay, and toTop makes it the newest one. */
   updatePost(post: Post, picture: Blob, toTop: boolean): Promise<Post>
   removePost(post: Post): Promise<void>

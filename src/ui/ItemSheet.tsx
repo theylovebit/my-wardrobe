@@ -7,18 +7,26 @@ interface Props {
   item: Item
   type: ClothingType
   /** Names of the outfits it is part of. */
-  outfits: string[]
+  outfits?: string[]
   onBuild: () => void
+  /** What the main button says. */
+  build?: string
+  /** More to know about it, below its details. */
+  facts?: [string, ReactNode][]
   onClose: () => void
   onEdit: () => void
   onFavorite: () => Promise<unknown>
+  /** What the heart means here. */
+  favorite?: string
   /** What the three dots offer. */
   actions: Action[]
   worn?: string
   children?: ReactNode
+  /** Goes below everything else, over the whole width. */
+  below?: ReactNode
 }
 
-export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFavorite, actions, worn, children }: Props) {
+export function ItemSheet({ item, type, outfits = [], onBuild, build = 'Build a fit with this', facts = [], below, onClose, onEdit, onFavorite, favorite = 'Favorite', actions, worn, children }: Props) {
   const [problem, setProblem] = useState('')
 
   return (
@@ -27,7 +35,7 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFav
       onClose={onClose}
       action={
         <>
-          <button className="icon heart" aria-label="Favorite" aria-pressed={!!item.favorite} onClick={() => onFavorite().catch((e) => setProblem(messageOf(e)))}><Icon name="heart" /></button>
+          <button className="icon heart" aria-label={favorite} title={favorite} aria-pressed={!!item.favorite} onClick={() => onFavorite().catch((e) => setProblem(messageOf(e)))}><Icon name="heart" /></button>
           <Menu actions={actions} />
         </>
       }
@@ -39,6 +47,12 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFav
         <dt>Type</dt>
         <dd>{type.name}</dd>
         {Object.entries(item.details).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+        {facts.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd>{v}</dd>
@@ -61,10 +75,11 @@ export function ItemSheet({ item, type, outfits, onBuild, onClose, onEdit, onFav
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
         <button className="quiet" onClick={onEdit}><Icon name="pencil" />Edit</button>
-        <button className="main" onClick={onBuild}><Icon name="plus" />Build a fit with this</button>
+        <button className="main" onClick={onBuild}><Icon name="plus" />{build}</button>
       </div>
       </div>
       </div>
+      {below}
     </Sheet>
   )
 }

@@ -2,7 +2,7 @@ import { type Plans, withoutOutfit } from '../calendar'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
-import { newestFirst, type Post, type Second } from '../post'
+import { newestFirst, type PieceFacts, type Post, type PostPiece, type Second } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -100,8 +100,8 @@ export class LocalStore implements Store {
     return { ...(await this.withPicture(p)), second: p.second && (await this.withPicture(p.second)) }
   }
 
-  async addQuestion(name: string, names: [string, string], [first, second]: [Blob, Blob]) {
-    const row: Post = { id: crypto.randomUUID(), name, caption: '', pieces: [], created_at: new Date().toISOString(), photo: await this.keep(first), second: { photo: await this.keep(second), names } }
+  async addQuestion(name: string, names: [string, string], [first, second]: [Blob, Blob], [pieces, others]: [PostPiece[], PieceFacts[]]) {
+    const row: Post = { id: crypto.randomUUID(), name, caption: '', pieces, created_at: new Date().toISOString(), photo: await this.keep(first), second: { photo: await this.keep(second), names, pieces: others } }
     localStorage.setItem('posts', JSON.stringify([row, ...this.posts]))
     return this.withPictures(row)
   }

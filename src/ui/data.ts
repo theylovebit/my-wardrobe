@@ -3,7 +3,7 @@ import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
-import { isCut, looksOther, newestFirst, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
+import { isCut, looksOther, newestFirst, type PieceFacts, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -227,8 +227,8 @@ export function useWardrobe(store: Store) {
       if (post) putPost(await store.updatePost({ ...post, ...words, pieces: made.pieces }, made.picture, true))
       else putPost(await store.addPost({ id: crypto.randomUUID(), ...words, pieces: made.pieces, outfit_id: fit.id, created_at: new Date().toISOString() }, made.picture))
     },
-    async ask(question: string, names: [string, string], pictures: [Blob, Blob]) {
-      putPost(await store.addQuestion(question, names, pictures))
+    async ask(question: string, names: [string, string], pictures: [Blob, Blob], pieces: [PostPiece[], PieceFacts[]]) {
+      putPost(await store.addQuestion(question, names, pictures, pieces))
     },
     removePost: dropPost,
     async setFavorite(id: string, favorite: boolean) {

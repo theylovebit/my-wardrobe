@@ -32,7 +32,7 @@ export function InThisFit({ post, onOpen }: { post: Post; onOpen?: () => void })
       {open && (
         <ul aria-label="In this fit">
           {post.pieces.map((p, i) => (
-            <li key={i}><strong>{p.type}</strong> <span>{[p.color, p.brand].filter(Boolean).join(', ')}</span></li>
+            <li key={i}><strong>{p.type}</strong> <span>{[p.color, p.brand, p.future && 'not owned yet'].filter(Boolean).join(', ')}</span></li>
           ))}
         </ul>
       )}

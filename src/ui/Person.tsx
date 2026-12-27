@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FriendPost, PersonPage as Page, Social, Tie, Vote } from '../data/social'
-import { Chip, Icon, messageOf } from './bits'
+import { Chip, Icon, keepPlace, messageOf } from './bits'
 import { blockAction, type Friendships, Requests } from './Friends'
 import { Menu, MenuButton } from './Menu'
 import { PersonView, PostGrid, PostSheet } from './Posts'
@@ -10,26 +10,31 @@ import { Question } from './Question'
 
 /** Liking and saving a post. It shows at once, and is taken back if it could not be kept. */
 export function useMarks(post: FriendPost, social: Social, onChange: (p: FriendPost) => void) {
-  const [busy, setBusy] = useState(false)
+  /** What is being saved. Only that button waits, so that the others don't move or fade. */
+  const [busy, setBusy] = useState<'liked' | 'saved' | 'vote'>()
   const [problem, setProblem] = useState('')
-  async function mark(next: Partial<FriendPost>, job: Promise<void>) {
-    setBusy(true)
+  const now = useRef(post)
+  now.current = post
+  async function mark(part: 'liked' | 'saved' | 'vote', next: Partial<FriendPost>, job: Promise<Partial<FriendPost> | void>) {
+    setBusy(part)
     setProblem('')
+    const before = { [part]: post[part] }
     onChange({ ...post, ...next })
     try {
-      await job
+      const more = await job
+      if (more) onChange({ ...now.current, ...more })
     } catch (e) {
-      onChange(post)
+      onChange({ ...now.current, ...before })
       setProblem(messageOf(e))
     }
-    setBusy(false)
+    setBusy((is) => (is === part ? undefined : is))
   }
   return {
     busy,
     problem,
-    like: () => void mark({ liked: !post.liked }, social.setLiked(post.id, !post.liked)),
-    vote: (vote: Vote) => void mark({ vote }, social.vote(post.id, vote).then((counts) => onChange({ ...post, vote, counts }))),
-    save: () => void mark({ saved: !post.saved }, social.setSaved(post.id, !post.saved)),
+    like: () => void mark('liked', { liked: !post.liked }, social.setLiked(post.id, !post.liked)),
+    vote: (vote: Vote) => void mark('vote', { vote }, social.vote(post.id, vote).then((counts) => ({ counts }))),
+    save: () => void mark('saved', { saved: !post.saved }, social.setSaved(post.id, !post.saved)),
   }
 }
 
@@ -50,16 +55,16 @@ export function FriendPostSheet({ post, social, onChange, onPerson, onClose }: F
     <PostSheet
       post={post}
       onClose={onClose}
-      choices={<Question post={post} vote={post.vote} counts={post.counts} busy={busy} onVote={vote} />}
+      choices={<Question post={post} vote={post.vote} counts={post.counts} busy={busy === 'vote'} onVote={vote} />}
       talk={<Comments postId={post.id} social={social} onCount={(comments) => comments !== now.current.comments && onChange({ ...now.current, comments })} />}
     >
       <button className="open-person" disabled={!onPerson} onClick={onPerson}>
         <Avatar url={post.by.photoUrl} />
         <span><strong>{post.by.name || post.by.username}</strong><span className="soft small">@{post.by.username}</span></span>
       </button>
-      <div className="btns">
-        <button className="quiet heart with" aria-pressed={post.liked} disabled={busy} onClick={like}><Icon name="heart" />{post.liked ? 'Liked' : 'Like'}</button>
-        <button className="quiet heart with" aria-pressed={post.saved} disabled={busy} onClick={save}><Icon name="mark" />{post.saved ? 'Saved' : 'Save'}</button>
+      <div className="btns twins">
+        <button className="quiet heart with" aria-pressed={post.liked} disabled={busy === 'liked'} onClick={like}><Icon name="heart" />{post.liked ? 'Liked' : 'Like'}</button>
+        <button className="quiet heart with" aria-pressed={post.saved} disabled={busy === 'saved'} onClick={save}><Icon name="mark" />{post.saved ? 'Saved' : 'Save'}</button>
       </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
     </PostSheet>
@@ -78,7 +83,11 @@ function FollowButton({ tie, open, followsYou, busy, onFollow, onUnfollow }: { t
 /** Someone else's profile. onGone runs when there is nothing left to see, after blocking them. */
 export function PersonPage({ id, social, friends, onBack, onGone }: { id: string; social: Social; friends: Friendships; onBack: () => void; onGone: () => void }) {
   const [page, setPage] = useState<Page>()
-  const [tab, setTab] = useState<'posts' | 'saved' | 'favorites'>('posts')
+  const [tab, setPicked] = useState<'posts' | 'saved' | 'favorites'>('posts')
+  const setTab = (next: typeof tab) => {
+    keepPlace()
+    setPicked(next)
+  }
   const [openId, setOpenId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')

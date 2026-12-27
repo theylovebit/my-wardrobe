@@ -6,12 +6,16 @@ import { canvasOf, readImage, savePicture, toBlob } from './photo'
 import { shownPart } from './scan'
 import type { ClothingType, Item } from './wardrobe'
 
-/** A piece on the picture of a post, with the little that others get to know about it. */
-export interface PostPiece extends Omit<Arranged, 'id'> {
+/** The little that others get to know about a piece. */
+export interface PieceFacts {
   type: string
   color?: string
   brand?: string
+  /** Whether the person doesn't have it yet. */
+  future?: true
 }
+/** A piece on the picture of a post. */
+export interface PostPiece extends Omit<Arranged, 'id'>, PieceFacts {}
 /** A fit that others can see. There is one for each fit, and its picture is made again when the fit changes. */
 export interface Post {
   id: string
@@ -32,7 +36,13 @@ export interface Second {
   photoUrl?: string
   /** What the two fits are called. */
   names: [string, string]
+  /** What is in the other fit. Older questions don't have this. */
+  pieces?: PieceFacts[]
 }
+
+export const factsOf = ({ type, color, brand, future }: PieceFacts): PieceFacts => ({ type, ...(color && { color }), ...(brand && { brand }), ...(future && { future }) })
+/** The database keeps this small, so a fit with very many pieces goes without them. */
+export const roomFor = (pieces: PieceFacts[]) => (JSON.stringify(pieces).length <= 1200 ? pieces : [])
 
 export const newestFirst = (posts: Post[]) => [...posts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 /** The post of a fit. Some fits have older ones too, from when each press on Post made a new one. */
@@ -120,7 +130,7 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
     const turn = p.turn ?? 0
     const at = turned(p, shownPart(p, img.naturalWidth / img.naturalHeight, p.align), turn)
     pictures.push(img)
-    laid.push({ type: p.type.name, ...(Color && { color: Color }), ...(Brand && { brand: Brand }), x: tidy(at.x), y: tidy(at.y), w: tidy(at.w), h: tidy(at.h), turn })
+    laid.push({ type: p.type.name, ...(Color && { color: Color }), ...(Brand && { brand: Brand }), ...(!p.item.owned && { future: true as const }), x: tidy(at.x), y: tidy(at.y), w: tidy(at.w), h: tidy(at.h), turn })
   }
   const pieces = framed(laid).map((p) => ({ ...p, x: tidy(p.x), y: tidy(p.y), w: tidy(p.w), h: tidy(p.h) }))
   pieces.forEach((at, i) => {

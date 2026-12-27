@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { drawing } from '../drawings'
 import { BUILT_IN_TYPES, type ClothingType, findType, type Item } from '../wardrobe'
 import { calm } from '../theme'
@@ -88,21 +88,43 @@ interface SheetProps {
   full?: boolean
   /** Gives false to keep the sheet open, for example to ask about unsaved changes first. */
   guard?: () => boolean
+  /** Whether something changed that would be lost. Typed text counts without this. */
+  changed?: boolean
   onClose: () => void
   children: ReactNode
 }
+/** Keeps the page where it is while a shorter tab opens. Without this, the browser jumps up. */
+export function keepPlace() {
+  const page = document.querySelector<HTMLElement>('.page')
+  if (!page) return
+  const box = page.getBoundingClientRect()
+  const below = document.documentElement.scrollHeight - (box.bottom + scrollY)
+  page.style.minHeight = scrollY > 0 ? `${Math.ceil(innerHeight - box.top - below)}px` : ''
+}
+
 /** The pages that say how data is handled. They can be read without signing in. */
 export const Legal = () => (
   <p className="soft small"><a href={`${import.meta.env.BASE_URL}privacy.html`}>Privacy</a> and <a href={`${import.meta.env.BASE_URL}terms.html`}>terms</a></p>
 )
 
-export function Sheet({ title, action, full, guard, onClose, children }: SheetProps) {
+type Field = HTMLInputElement | HTMLTextAreaElement
+
+export function Sheet({ title, action, full, guard, changed, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  /** What was in each field before someone typed in it. */
+  const typed = useRef(new Map<Field, string>())
+  /** Whether a press began outside the sheet, so that marking text and letting go outside does not close it. */
+  const outside = useRef(false)
+  const [asking, setAsking] = useState(false)
   const leaving = useRef(false)
   /** Lets the sheet slide away first. A sheet that stays open, for example to ask something, comes back. */
   function leave() {
     if (leaving.current) return
     if (guard && !guard()) return false
+    if (!guard && (changed || [...typed.current].some(([field, before]) => field.isConnected && field.value !== before))) {
+      setAsking(true)
+      return false
+    }
     if (calm()) return onClose()
     leaving.current = true
     const timing = { duration: 160, easing: 'ease-in', fill: 'forwards' } as const
@@ -122,12 +144,30 @@ export function Sheet({ title, action, full, guard, onClose, children }: SheetPr
   useEffect(() => {
     const dialog = ref.current!
     if (!dialog.open) dialog.showModal()
-    return () => dialog.close()
+    const press = (e: Event) => {
+      const { clientX: x, clientY: y } = e as PointerEvent
+      const box = dialog.getBoundingClientRect()
+      // An open menu closes first, and the sheet stays.
+      outside.current = e.target === dialog && !document.querySelector('.menu') && (x < box.left || x > box.right || y < box.top || y > box.bottom)
+    }
+    addEventListener('pointerdown', press, true)
+    return () => {
+      removeEventListener('pointerdown', press, true)
+      dialog.close()
+    }
   }, [])
   return (
     <dialog
       ref={ref}
       aria-label={title}
+      onClick={(e) => {
+        if (e.target === ref.current && outside.current) leave()
+        outside.current = false
+      }}
+      onFocus={(e) => {
+        const field = e.target as Element as Field
+        if (field.matches('textarea, input:not([type=file], [type=search], [type=range])') && !typed.current.has(field)) typed.current.set(field, field.value)
+      }}
       onCancel={(e) => {
         // File pickers also send "cancel", and that must not close the sheet.
         if (e.target !== ref.current) return
@@ -145,6 +185,15 @@ export function Sheet({ title, action, full, guard, onClose, children }: SheetPr
         </header>
         {children}
       </div>
+      {asking && (
+        <Sheet title="Leave without saving?" onClose={() => setAsking(false)}>
+          <p>What you changed here will be lost.</p>
+          <div className="btns">
+            <button type="button" className="quiet" onClick={onClose}>Leave</button>
+            <button type="button" className="main" onClick={() => setAsking(false)}>Keep editing</button>
+          </div>
+        </Sheet>
+      )}
     </dialog>
   )
 }

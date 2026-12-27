@@ -18,6 +18,8 @@ export interface Settings {
   asked?: boolean
   /** For everything on the to-buy list, in the currency of the region. */
   budget?: number
+  /** How many days before an event the first page shows it. */
+  remind?: number
   /** The city for the weather on the first page. Nobody else can see it. */
   place?: Place
 }

@@ -89,7 +89,7 @@ export function DayEvents({ data, day }: { data: WardrobeData; day: string }) {
           )}
         </form>
       ) : (
-        <button className="quiet" onClick={() => show({ id: crypto.randomUUID(), day, name: '', kind: 'event', yearly: false })}><Icon name="plus" />Add event or birthday</button>
+        <button className="quiet" onClick={() => show({ id: crypto.randomUUID(), day, name: '', kind: 'event', yearly: false })}><Icon name="plus" />Add event</button>
       )}
     </div>
   )

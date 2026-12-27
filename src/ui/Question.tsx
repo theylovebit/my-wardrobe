@@ -1,5 +1,6 @@
 import type { Counts, Vote } from '../data/social'
-import type { Post } from '../post'
+import { useState } from 'react'
+import type { PieceFacts, Post } from '../post'
 import { Icon } from './bits'
 import { tint } from './Cards'
 import { Postcard } from './Postcard'
@@ -14,11 +15,15 @@ interface Props {
   /** Shown once they are known, so that nobody is led by the others. */
   counts?: Counts
   busy?: boolean
-  /** Without this, the two fits are only to look at. */
+  /** Without this, a tap only brings a fit forward, to look at it. */
   onVote?: (v: Vote) => void
+  /** What is in the two fits, where the post itself doesn't know. */
+  pieces?: [PieceFacts[], PieceFacts[]]
 }
 /** Two fits, held like a hand of cards. A tap says which one is better. */
-export function Question({ post, vote, counts, busy, onVote }: Props) {
+export function Question({ post, vote, counts, busy, onVote, pieces }: Props) {
+  const [front, setFront] = useState<Vote>()
+  const ahead = onVote ? vote : front
   const second = post.second!
   const all = counts ? counts[0] + counts[1] : 0
   const side = (n: Vote) => {
@@ -36,12 +41,31 @@ export function Question({ post, vote, counts, busy, onVote }: Props) {
         )}
       </>
     )
-    return onVote ? <button key={n} type="button" aria-label={`Choose ${name}${counts ? `, ${votes(counts[n - 1]!)}` : ''}`} aria-pressed={vote === n} disabled={busy} onClick={() => vote !== n && onVote(n)}>{inside}</button> : <div key={n}>{inside}</div>
+    return (
+      <button
+        key={n}
+        type="button"
+        aria-label={`${onVote ? 'Choose' : 'Look at'} ${name}${counts ? `, ${votes(counts[n - 1]!)}` : ''}`}
+        aria-pressed={ahead === n}
+        disabled={busy}
+        onClick={() => (onVote ? vote !== n && onVote(n) : setFront(front === n ? undefined : n))}
+      >
+        {inside}
+      </button>
+    )
   }
+  const known = [post.pieces, second.pieces ?? []].map((p, i) => (p.length ? p : pieces?.[i] ?? []))
+  const inFront = ahead ? known[ahead - 1]! : []
   return (
     <div className="question">
       <div role="group" aria-label={post.name}>{side(1)}{side(2)}</div>
       {onVote && !vote && <p className="soft small">Tap the one you like more.</p>}
+      {!onVote && !front && <p className="soft small">Tap a fit to see what’s in it.</p>}
+      {ahead && inFront.length > 0 && (
+        <ul className="wrap inside" aria-label={`In ${second.names[ahead - 1]}`} key={ahead}>
+          {inFront.map((p, i) => <li key={i} className="tag">{[p.color, p.brand, p.type].filter(Boolean).join(' ')}</li>)}
+        </ul>
+      )}
     </div>
   )
 }

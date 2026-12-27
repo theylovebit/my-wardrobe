@@ -279,7 +279,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : view === 'future' ? (
           <Future data={data} tab={futureTab} onTab={setFutureTab} onNew={(pieces) => build(blank(true, pieces))} onEdit={build} />
         ) : view === 'buy' ? (
-          <ToBuy data={data} />
+          <ToBuy data={data} onEdit={build} onNew={(pieces) => build(blank(true, pieces))} />
         ) : view === 'profile' ? (
           <Profile data={data} social={social} onPerson={openPerson} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
         ) : view === 'photos' && data.items ? (

@@ -146,13 +146,13 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           onDone={() => { settle(); onChange({ ...draft, arranging: false }) }}
           onSave={() => setAsking('name')}
         >
-          {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
+          {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} id={idea.id} src={idea.photoUrl} name={idea.name} />}
         </Arrange>
       ) : (
       <>
       <div className={['stage', draft.background && 'own', painting && 'painting'].filter(Boolean).join(' ')} style={{ background: backOf(draft) }}>
         <Flat pieces={draft.pieces} layout={draft.layout} items={items} types={types} frontOff={frontOff} hints part={STEPS[step]!.name} onPart={openPart} />
-        {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} src={idea.photoUrl} name={idea.name} />}
+        {idea?.photoUrl && <PinnedPhoto key={idea.photoUrl} id={idea.id} src={idea.photoUrl} name={idea.name} />}
         <div className="corner">
           <button type="button" disabled={!past.length && !inStep} aria-label="Undo the last change" onClick={undo}><Icon name="left" />Undo</button>
           <button type="button" aria-pressed={painting} onClick={() => { if (painting) settle(); else opened.current = moment(); setPainting(!painting) }}><Icon name="palette" />Background</button>

@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
-import type { Post } from '../post'
+import type { PieceFacts, Post, PostPiece } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -242,7 +242,7 @@ export class SupabaseStore implements Store {
     return (await this.withLinks([data as Post], SHARED))[0]!
   }
 
-  async addQuestion(name: string, names: [string, string], pictures: [Blob, Blob]) {
+  async addQuestion(name: string, names: [string, string], pictures: [Blob, Blob], [first, other]: [PostPiece[], PieceFacts[]]) {
     const added: string[] = []
     try {
       for (const p of pictures) {
@@ -250,7 +250,7 @@ export class SupabaseStore implements Store {
         added.push(path)
         await this.shelf.keepPhoto(path, p)
       }
-      const { data, error } = await this.db.from('posts').insert({ name, photo: added[0], second: { photo: added[1], names } }).select(POST).single()
+      const { data, error } = await this.db.from('posts').insert({ name, photo: added[0], pieces: first, second: { photo: added[1], names, pieces: other } }).select(POST).single()
       if (error) throw error
       return (await this.withPictures([data as Post]))[0]!
     } catch (e) {

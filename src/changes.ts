@@ -1,6 +1,20 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 54,
+    date: '2026-12-27',
+    name: 'Many small things',
+    changes: [
+      'Every window keeps its X in sight, and a press beside it closes it. If you changed something, it asks first.',
+      'Building a fit from an idea: the photo behind your fit only fades. You can still move it at any free spot and make it bigger or smaller.',
+      'To buy: tap a piece to see everything about it, with the future fits it is for.',
+      'Pieces you don’t own yet glow in the color of your theme.',
+      'Your own Which one? posts: tap a fit to bring it forward and see what’s in it.',
+      'Today shows events from 3 days before. You can change that in the settings.',
+      'Arranging a fit: pieces follow your finger right away, without lagging behind.',
+    ],
+  },
+  {
     version: 53,
     date: '2026-12-27',
     name: 'A new feed',

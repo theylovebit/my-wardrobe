@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { pictureOfFit } from '../post'
+import { factsOf, pictureOfFit, roomFor } from '../post'
 import { canAsk } from './actions'
 import { Chip, Icon, messageOf, Sheet } from './bits'
 import { backOf, tint } from './Cards'
@@ -30,7 +30,7 @@ export function AskSheet({ data, first, onClose }: { data: WardrobeData; first: 
     try {
       const [a, b] = picked.map((id) => fits.find((f) => f.id === id)!) as [typeof fits[0], typeof fits[0]]
       const made = [await pictureOfFit(a, items, types, data.openPhoto), await pictureOfFit(b, items, types, data.openPhoto)] as const
-      await data.ask(question.trim() || QUESTIONS[0]!, [a.name, b.name], [made[0].picture, made[1].picture])
+      await data.ask(question.trim() || QUESTIONS[0]!, [a.name, b.name], [made[0].picture, made[1].picture], [made[0].pieces, roomFor(made[1].pieces.map(factsOf))])
       onClose(true)
     } catch (err) {
       setProblem(messageOf(err))
@@ -55,7 +55,7 @@ export function AskSheet({ data, first, onClose }: { data: WardrobeData; first: 
         </label>
         <div className="wrap">{QUESTIONS.map((q) => <Chip key={q} on={question === q} onClick={() => setQuestion(q)}>{q}</Chip>)}</div>
         <p className="audience"><Icon name={profile.open ? 'globe' : 'lock'} />{profile.open ? 'Everyone signed in to the app will see this.' : 'Only your followers will see this.'}</p>
-        <p className="soft small">The question keeps these two pictures, also when you change the fits later. Friends see the count after they choose, and only you see who chose what.</p>
+        <p className="soft small">People can see the type, color and brand of the pieces, as on every post. The question keeps these two pictures, also when you change the fits later. Friends see the count after they choose, and only you see who chose what.</p>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">
           <button type="button" className="quiet" onClick={() => onClose()}>Cancel</button>

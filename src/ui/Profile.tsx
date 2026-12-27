@@ -6,7 +6,7 @@ import { toUsername, USERNAME } from '../post'
 import { PhotoField } from './Pictures'
 import { squarePhoto } from '../photo'
 import { MEASURES, type Settings, USUAL } from '../sizes'
-import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
+import { Chip, Drawn, Icon, keepPlace, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
 import { Birthday } from './Birthday'
 import { SavedPosts } from './Person'
@@ -39,7 +39,11 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
   const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
   const [fitId, setFitId] = useState<string>()
   const [postId, setPostId] = useState<string>()
-  const [picked, setTab] = useState<'posts' | 'fits' | 'favorites' | 'saved' | 'body'>()
+  const [picked, setPicked] = useState<'posts' | 'fits' | 'favorites' | 'saved' | 'body'>()
+  const setTab = (next: typeof picked) => {
+    keepPlace()
+    setPicked(next)
+  }
   const tab = picked ?? (data.posts.length ? 'posts' : 'fits')
   const post = data.posts.find((p) => p.id === postId)
   const mine = data.outfits.filter((o) => !o.future)
@@ -129,8 +133,10 @@ interface FormProps {
   onSave: WardrobeData['saveProfile']
   onSettings: WardrobeData['saveSettings']
   onClose: (saved?: boolean) => void
+  /** Says whether the picture or the birthday differs from what is saved. */
+  onChanged?: (changed: boolean) => void
 }
-function ProfileForm({ profile, settings, intro, mustName, cancel = 'Cancel', onSave, onSettings, onClose }: FormProps) {
+function ProfileForm({ profile, settings, intro, mustName, cancel = 'Cancel', onSave, onSettings, onClose, onChanged }: FormProps) {
   const [username, setUsername] = useState(profile.username ?? '')
   const [name, setName] = useState(profile.name)
   const [about, setAbout] = useState(profile.about)
@@ -140,6 +146,7 @@ function ProfileForm({ profile, settings, intro, mustName, cancel = 'Cancel', on
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
 
+  useEffect(() => onChanged?.(photo !== undefined || birthday !== settings.birthday), [photo, birthday])
   useEffect(() => {
     if (photo === undefined) return
     if (!photo) return setUrl(undefined)
@@ -208,9 +215,10 @@ function ProfileForm({ profile, settings, intro, mustName, cancel = 'Cancel', on
 }
 
 export function EditProfile({ data, title = 'Edit profile', onClose, ...rest }: { data: WardrobeData; title?: string; intro?: string; mustName?: boolean; onClose: (saved?: boolean) => void }) {
+  const [changed, setChanged] = useState(false)
   return (
-    <Sheet title={title} onClose={() => onClose()}>
-      <ProfileForm {...rest} profile={data.profile} settings={data.settings} onSave={data.saveProfile} onSettings={data.saveSettings} onClose={onClose} />
+    <Sheet title={title} changed={changed} onClose={() => onClose()}>
+      <ProfileForm {...rest} onChanged={setChanged} profile={data.profile} settings={data.settings} onSave={data.saveProfile} onSettings={data.saveSettings} onClose={onClose} />
     </Sheet>
   )
 }

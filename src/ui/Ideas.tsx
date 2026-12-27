@@ -132,7 +132,7 @@ function EditIdea({ start, firstPhoto, onClose, onSave }: { start: Idea; firstPh
   }
 
   return (
-    <Sheet title={start.photo ? 'Edit idea' : 'Add an idea'} onClose={onClose}>
+    <Sheet title={start.photo ? 'Edit idea' : 'Add an idea'} changed={!!photo} onClose={onClose}>
       <form onSubmit={save}>
         {url && <img className="look" src={url} alt="" />}
         <PhotoField text={url ? 'Choose another photo' : 'Take or upload a photo'} dropText="Drop the photo of the fit here" onPick={(file) => void pick(file)} />

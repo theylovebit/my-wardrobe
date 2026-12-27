@@ -121,7 +121,7 @@ function FeedPost({ post, tint, social, onChange, onOpen, onPerson }: { post: Fr
       </button>
       {post.second && <h3>{post.name}</h3>}
       {post.second ? (
-        <Question post={post} vote={post.vote} counts={post.counts} busy={busy} onVote={vote} />
+        <Question post={post} vote={post.vote} counts={post.counts} busy={busy === 'vote'} onVote={vote} />
       ) : (
         <div className="onpost">
           <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
@@ -131,9 +131,9 @@ function FeedPost({ post, tint, social, onChange, onOpen, onPerson }: { post: Fr
         </div>
       )}
       <div className="reacts">
-        <button className="icon bare heart" aria-label="Like" aria-pressed={post.liked} disabled={busy} onClick={like}><Icon name="heart" /></button>
+        <button className="icon bare heart" aria-label="Like" aria-pressed={post.liked} disabled={busy === 'liked'} onClick={like}><Icon name="heart" /></button>
         <button className="icon bare talk" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
-        <button className="icon bare heart" aria-label="Save" aria-pressed={post.saved} disabled={busy} onClick={save}><Icon name="mark" /></button>
+        <button className="icon bare heart" aria-label="Save" aria-pressed={post.saved} disabled={busy === 'saved'} onClick={save}><Icon name="mark" /></button>
       </div>
       <div className="words">
         {!post.second && <strong>{post.name}</strong>}

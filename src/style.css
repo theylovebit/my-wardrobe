@@ -186,7 +186,8 @@ dialog::backdrop { background: rgb(20 14 20 / 0.6); }
 .kinds { margin-top: 8px; }
 .kinds .chip { min-height: 38px; font-size: 14px; }
 dialog:has(> .full) { height: var(--seen, 100dvh); max-height: none; border-radius: 0; }
-.sheet.full { height: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); }
+.sheet.full { min-height: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); }
+.sheet.full:has(> .touchup) { height: 100%; }
 .touchup { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .controls { display: grid; gap: 8px; }
 .slider { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
@@ -247,9 +248,11 @@ input[type='range'] { padding: 0; border: 0; height: 36px; accent-color: var(--g
 .facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 
 /* main menu: along the bottom on a phone, down the side on a computer */
-.shell main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.shell main { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.shell main > * { flex-shrink: 0; }
+.shell main > .page { width: 100%; margin-block: 0; }
 /* Which version of the app this is. */
-.version { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; min-height: 40px; padding: 0 16px 12px; text-align: center; font-size: 13px; color: var(--soft); }
+.version { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; min-height: 40px; padding: 0 16px 12px; text-align: center; font-size: 13px; color: var(--soft); }
 .version .link { color: var(--go); font-size: 13px; font-weight: 600; }
 .shell main > .problem, .shell main > .note-box { margin: 12px 16px 0; }
 nav { position: fixed; inset: auto 0 0; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px env(safe-area-inset-bottom); }
@@ -343,9 +346,9 @@ nav [aria-current] .ico { fill: var(--field); }
 .inpost li strong { display: inline; margin: 0; padding: 0; font-weight: 600; }
 .inpost li span { color: var(--soft); }
 .said { display: grid; gap: 4px; }
-.badges { margin-top: 8px; }
-.badges .tag { display: flex; align-items: center; gap: 5px; }
-.badges .ico { width: 15px; height: 15px; }
+.standing { margin-top: 8px; }
+.standing .tag { display: flex; align-items: center; gap: 5px; }
+.standing .ico { width: 15px; height: 15px; }
 .follow { grid-column: 1 / -1; display: grid; }
 .human { display: flex; align-items: center; gap: 8px; min-height: 64px; border-bottom: 1px solid var(--line); }
 .human .main, .human .quiet { padding: 0 14px; flex: none; }
@@ -369,6 +372,8 @@ nav [aria-current] .ico { fill: var(--field); }
 .body dl div { background: var(--tile); border-radius: 18px; padding: 12px 14px; }
 .body dt { font-size: 14px; color: var(--soft); }
 .body dd { margin: 2px 0 0; font: 600 22px/1.2 'Outfit Variable', sans-serif; overflow-wrap: anywhere; }
+.twins > * { flex: 1 1 0; }
+a.quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 22px; color: inherit; text-decoration: none; }
 .toget ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .toget li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .toget .pic { height: 52px; padding: 5px; background: var(--tile); border-radius: 14px; }
@@ -379,6 +384,10 @@ nav [aria-current] .ico { fill: var(--field); }
 .face > div { flex: 1; }
 textarea { font: inherit; font-weight: 400; font-size: 16px; color: inherit; width: 100%; border: 1.5px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 14px; resize: vertical; }
 .sheet header h2 { flex: 1; }
+/* The X stays in sight, however long the sheet is. */
+.sheet > header { position: sticky; top: 0; z-index: 5; margin: -18px -18px -6px; padding: 14px 18px 8px; background: var(--bg); }
+.sheet.full > header { margin-top: -10px; padding-top: 10px; }
+dialog { scroll-padding-top: 74px; }
 .heart[aria-pressed='true'] { color: var(--go); border-color: var(--go); }
 .heart[aria-pressed='true'] .ico { fill: currentColor; }
 
@@ -477,8 +486,6 @@ p > a { color: var(--go); }
 .wish .pic { aspect-ratio: 1; }
 .price { position: absolute; left: 10px; bottom: 10px; background: var(--bg); border-radius: 14px; padding: 3px 11px; font-weight: 600; font-size: 15px; }
 .card .extra { margin: 4px 4px 0; padding: 0; overflow-wrap: anywhere; }
-.for { display: flex; gap: 6px; }
-.for .ico { width: 17px; height: 17px; flex: none; margin-top: 1px; }
 .tick { position: absolute; left: 3px; top: 3px; width: 46px; padding: 0; min-height: 46px; display: grid; place-items: center; }
 .tick i { width: 32px; height: 32px; background: var(--bg); border: 2px solid var(--soft); border-radius: 50%; display: grid; place-items: center; font: 600 14px/1 'Figtree Variable', sans-serif; }
 .tick[aria-checked='true'] i { background: var(--go); border-color: var(--go); color: var(--on-go); }
@@ -531,6 +538,7 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .question strong { padding: 0 10px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .question .track { display: block; margin: 0 16px; border-radius: 4px; background: var(--tile); }
 .question .track i { min-width: 0; border-radius: 4px; transition: width 0.4s ease-out; }
+.inside { list-style: none; justify-content: center; margin: 14px 0 0; padding: 0; animation: show 0.25s ease-out; }
 .question > p { margin-top: 12px; text-align: center; }
 .feedpost > h3 { margin: 4px 4px 0; font-size: 21px; text-align: center; }
 .chosen { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--go); color: var(--on-go); }
@@ -569,6 +577,12 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .flat > * { position: absolute; display: block; }
 button.piece { min-height: 0; padding: 0; border-radius: 8px; }
 button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
+/* What someone doesn't own yet glows in the color of the theme. */
+button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)) drop-shadow(0 0 7px var(--go)); }
+/* A post is one picture, so there the light lies around the place of the piece. */
+.ofpost button.piece[aria-pressed='true'] { filter: none; border-radius: 24px; box-shadow: 0 0 16px 2px color-mix(in srgb, var(--ink) 38%, transparent); }
+.ofpost button.piece.wanted[aria-pressed='true'] { box-shadow: 0 0 20px 4px color-mix(in srgb, var(--go) 75%, transparent); }
+.card.wanted:is(:hover, :has(:focus-visible)) .pic { box-shadow: 0 0 0 2px var(--go), 0 0 22px color-mix(in srgb, var(--go) 60%, transparent); }
 .scan .readout { z-index: 3; }
 .scan { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 42%, var(--glow), var(--field) 70%); }
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--go); stroke-width: 2; stroke-linejoin: round; }
@@ -606,10 +620,14 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .switch { display: flex; gap: 4px; padding: 4px; background: var(--tile); border-radius: 24px; }
 .switch button { flex: 1; min-height: 40px; font-size: 15px; font-weight: 500; }
 .switch [aria-pressed='true'] { background: var(--bg); font-weight: 600; }
-.stage > .behind { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.45; }
-.behind ~ .flat { position: relative; }
+/* The photo of an idea behind the fit: above the background and below the pieces. */
+.board.behind { z-index: -1; }
+.board.behind .pinned { opacity: 0.45; }
+.board.behind .pinned, .board.behind .pinned * { pointer-events: none; }
+.stage:has(> .behind) { cursor: grab; touch-action: none; }
+.stage:has(> .behind):active { cursor: grabbing; }
 .arranging { touch-action: none; user-select: none; cursor: grab; overflow: hidden; }
-.arranging .piece { animation: none; transition: none; pointer-events: none; }
+.stage.arranging .piece { animation: none; transition: none; pointer-events: none; }
 .arranging button.piece[aria-pressed='true'] { filter: none; }
 .arranging .piece img { -webkit-user-drag: none; }
 .around { border: 2px solid var(--go); border-radius: 6px; pointer-events: none; }
@@ -625,9 +643,10 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 .pinned img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .grip { position: absolute; right: -8px; bottom: -8px; width: 40px; height: 40px; border-radius: 50%; touch-action: none; cursor: nwse-resize; }
 .grip::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 22px; height: 22px; border: solid var(--go); border-width: 0 5px 5px 0; border-radius: 0 0 16px; }
-.views { position: absolute; z-index: 1; inset: auto 0 10px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+/* At the right, because Undo and Background are at the left. */
+.views { position: absolute; z-index: 3; inset: auto 10px 10px 84px; display: flex; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .views > * { pointer-events: auto; }
-.views.top { inset: 10px auto auto 10px; }
+.views .flip { min-width: 164px; }
 .views .quiet { background: var(--bg); border-color: transparent; }
 .panel { display: grid; gap: 6px; padding: 6px 16px max(12px, env(safe-area-inset-bottom)); }
 .tabs { display: flex; justify-content: space-between; }
@@ -688,7 +707,7 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
   .today .rows { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   nav .account { margin-top: auto; }
-  .views { justify-content: flex-start; left: 10px; }
+  .views { right: 20px; bottom: 20px; left: 130px; }
   .readout { width: 184px; }
   nav .full { display: block; }
   nav .short, .topbar { display: none; }
