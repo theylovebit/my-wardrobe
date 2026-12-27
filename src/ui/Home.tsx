@@ -11,6 +11,8 @@ import { Builder } from './Builder'
 import { useWardrobe } from './data'
 import { Friends, useCircle } from './Friends'
 import { Future, type FutureTab } from './Future'
+import { GuideProvider } from './Guide'
+import { Help } from './Help'
 import { Ideas } from './Ideas'
 import { NewsPage, NewsPanel } from './NewsPage'
 import { Outfits, type OutfitsTab } from './Outfits'
@@ -24,9 +26,11 @@ import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'person' | 'news' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post' | 'settings'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'person' | 'news' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post' | 'settings' | 'help'
 /** Whose profile the address asks for. */
 const personNow = () => location.hash.match(/^#person=(.+)$/)?.[1]
+/** The area that the address asks help about. */
+const helpNow = () => location.hash.match(/^#help=(.+)$/)?.[1]
 /** The section of the settings that the address asks for. */
 const sectionNow = () => SECTIONS.find((s) => location.hash === `#settings=${s}`)
 const openPerson = (id: string) => {
@@ -35,12 +39,12 @@ const openPerson = (id: string) => {
 const openSection = (section?: Section) => {
   location.hash = section ? `settings=${section}` : 'settings'
 }
-const viewNow = (): View => personNow() ? 'person' : /^#settings(=|$)/.test(location.hash) ? 'settings' : (['wardrobe', 'outfits', 'ideas', 'friends', 'news', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
+const viewNow = (): View => personNow() ? 'person' : /^#settings(=|$)/.test(location.hash) ? 'settings' : /^#help(=|$)/.test(location.hash) ? 'help' : (['wardrobe', 'outfits', 'ideas', 'friends', 'news', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', person: 'Friends', news: 'Notifications', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit', settings: 'Settings' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', person: 'Friends', news: 'Notifications', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit', settings: 'Settings', help: 'Help' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -82,6 +86,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   const [view, setView] = useState(viewNow)
   const [personId, setPersonId] = useState(personNow)
   const [section, setSection] = useState(sectionNow)
+  const [helpWith, setHelpWith] = useState(helpNow)
   const [look, switchLook] = useLook()
   const [outfitsTab, setOutfitsTab] = useState<OutfitsTab>('fits')
   /** A piece that was tapped on the first page, to be opened in the wardrobe. */
@@ -116,6 +121,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
       setView(next)
       setPersonId(personNow())
       setSection(sectionNow())
+      setHelpWith(helpNow())
       setNewsOpen(false)
       if (next !== 'wardrobe') setPiece(undefined)
       scrollTo(0, 0)
@@ -236,6 +242,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
     </button>
   )
   return (
+    <GuideProvider data={data}>
     <div className="shell">
       <nav aria-label="Main">
         <b>My Wardrobe</b>
@@ -252,6 +259,10 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         {friendsButton}
         {newsButton}
         {accountButton}
+        <button className="tohelp" aria-current={current('help')} onClick={() => leave('help')}>
+          <Icon name="help" />
+          Help
+        </button>
       </nav>
       {newsOpen && <NewsPanel data={data} social={social} friends={friends} onPerson={openPerson} onFriends={() => leave('friends')} onClose={() => setNewsOpen(false)} />}
       <main>
@@ -304,6 +315,8 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
           <Profile data={data} social={social} onPerson={openPerson} onEditFit={build} onSettings={() => go('settings')} />
         ) : view === 'settings' ? (
           <SettingsPage data={data} social={social} look={look} onSwitchLook={switchLook} account={account} section={section} onSection={openSection} onBack={() => go('profile')} />
+        ) : view === 'help' ? (
+          <Help key={helpWith} area={helpWith} />
         ) : view === 'photos' && data.items ? (
           <BatchPage batch={batch} data={data} onDone={() => go('wardrobe')} />
         ) : (
@@ -319,7 +332,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
             }}
           />
         )}
-        <Version update={update} wait={batch.rows.length ? 'A newer version is out. Add your new photos first, then update.' : undefined} />
+        <Version update={update} onHelp={() => leave('help')} wait={batch.rows.length ? 'A newer version is out. Add your new photos first, then update.' : undefined} />
         {sharing && <ShareSheet fit={sharing} data={data} onClose={() => setSharing(undefined)} />}
         {asking && (
           <AskSheet
@@ -333,5 +346,6 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         )}
       </main>
     </div>
+    </GuideProvider>
   )
 }

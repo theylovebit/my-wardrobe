@@ -119,9 +119,10 @@ export function SettingsPage({ data, social, look, onSwitchLook, account, sectio
     },
     backup: { title: 'Backup', icon: 'download', now: 'Everything in one file', lead: 'A copy of everything you saved.', body: () => <Backup data={data} /> },
     help: {
-      title: 'Help and about', icon: 'help', now: 'What’s new and more', lead: 'What changed, and how your data is handled.',
+      title: 'Help and about', icon: 'help', now: 'Questions, what’s new', lead: 'Answers, what changed, and how your data is handled.',
       body: () => (
         <div className="set-group">
+          <GoRow name="Help and questions" note="What everything does, and answers to common questions" onClick={() => { location.hash = 'help' }} />
           <GoRow name="What’s new in the app" note="The latest changes, version by version" onClick={() => setSheet('news')} />
           <GoRow name="Privacy" note="What is saved, and who can see it" href={`${import.meta.env.BASE_URL}privacy.html`} />
           <GoRow name="Terms" href={`${import.meta.env.BASE_URL}terms.html`} />

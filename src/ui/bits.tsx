@@ -59,10 +59,11 @@ const ICONS = {
   filter: 'M4 6H20M7 12H17M10 18H14',
   help: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M9.4 9.6A2.7 2.7 0 1 1 13.2 12Q12 12.6 12 14M12 16.8V16.9',
 }
+export type IconName = keyof typeof ICONS
 /** A steady number for an id, so a tile keeps the same color and height. */
 export const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0)
 
-export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
+export const Icon = ({ name }: { name: IconName }) => (
   <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
     <path d={ICONS[name]} />
   </svg>

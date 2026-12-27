@@ -13,6 +13,7 @@ import { KeptPosts } from './Person'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Figure } from './Figure'
+import { Guide, GuideButton } from './Guide'
 import { Measurements } from './Measurements'
 import { OutfitSheet } from './Outfits'
 import { AsOthers, deletePost, pinPost, PostGrid } from './Posts'
@@ -68,9 +69,11 @@ export function Profile({ data, social, onPerson, onEditFit, onSettings }: Props
       >
         <div className="oncover">
           {profile.username && <CoverPicker person={profile} onPick={data.saveCover} />}
+          <GuideButton area="profile" className="icon" />
           <button className="icon" aria-label="Settings" onClick={onSettings}><Icon name="gear" /></button>
         </div>
       </ProfileHead>
+      <Guide area="profile" />
       <div className="shelves" role="group" aria-label="What to show">
         <Chip on={tab === 'posts'} onClick={() => setTab('posts')}>Posts</Chip>
         {profile.username && <Chip on={tab === 'liked'} onClick={() => setTab('liked')}>Liked</Chip>}

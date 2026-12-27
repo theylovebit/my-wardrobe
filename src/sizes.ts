@@ -16,6 +16,8 @@ export interface Settings {
   birthday?: string
   /** Whether the person was asked to set up a profile, so that it happens once. */
   asked?: boolean
+  /** The guides that were read, by the ids of their areas. */
+  guides?: string[]
   /** For everything on the to-buy list, in the currency of the region. */
   budget?: number
   /** How many days before an event the first page shows it. */

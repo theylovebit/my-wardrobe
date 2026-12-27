@@ -11,6 +11,7 @@ import { fitActions } from './actions'
 import { FitGrid } from './Cards'
 import { postedFits, postOf } from '../post'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { FitFilter, useFitFilter } from './FitFilter'
 import { Menu } from './Menu'
 import { ScanFit } from './Scan'
@@ -44,8 +45,9 @@ export function Outfits({ data, tab, day, onTab, onEdit, onNew }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <h1>Outfits</h1>
+        <div className="titled"><h1>Outfits</h1><GuideButton area="outfits" /></div>
       </header>
+      <Guide area="outfits" />
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>My fits</Chip>
         <Chip on={tab === 'calendar'} onClick={() => onTab('calendar')}>Calendar</Chip>

@@ -71,10 +71,11 @@ export function UpdateButton() {
 }
 
 /** The small line at the end of every page. `wait` says why updating has to wait. */
-export function Version({ update, wait }: { update: Update; wait?: string }) {
+export function Version({ update, wait, onHelp }: { update: Update; wait?: string; /** Opens the help page, for someone who is signed in. */ onHelp?: () => void }) {
   return (
     <footer className="version">
       <span>{VERSION_TEXT}</span>
+      {onHelp && <button type="button" className="link" onClick={onHelp}>Help</button>}
       <WhatsNew />
       {update === 'latest' && <span>Latest version</span>}
       {update === 'newer' && (wait ? <span>{wait}</span> : <UpdateButton />)}

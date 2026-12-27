@@ -6,6 +6,7 @@ import { blankItem, type ClothingType, findType, type Item, PARTS, partOf } from
 import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { EditSheet } from './EditSheet'
 import { takeOff } from './actions'
 import { useGotIt } from './GotIt'
@@ -120,12 +121,13 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   return (
     <div className="page">
       <header className="top">
-        <h1>To buy</h1>
+        <div className="titled"><h1>To buy</h1><GuideButton area="buy" /></div>
         <div className="wrap">
           {list.length > 0 && <button className="quiet with" onClick={() => setSharing(true)}><Icon name="share" />Share</button>}
           <button className="main" disabled={!data.items} onClick={() => add()}>Add to list</button>
         </div>
       </header>
+      <Guide area="buy" />
       {problem && <p className="problem" role="alert">{problem}</p>}
 
       {list.length > 0 && <Budget list={list} types={types} settings={settings} onEdit={() => setBudgeting(true)} />}
