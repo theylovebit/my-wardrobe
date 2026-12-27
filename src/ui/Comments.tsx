@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { ago } from '../ago'
 import type { Comment, Social } from '../data/social'
-import { messageOf } from './bits'
+import { Icon, messageOf } from './bits'
 import { Menu } from './Menu'
 import { Avatar } from './Profile'
 
@@ -44,7 +44,7 @@ export function Comments({ postId, social, own, onCount }: { postId: string; soc
           {all.map((c) => (
             <li key={c.id}>
               <Avatar url={c.who.photoUrl} />
-              <div>
+              <div className={c.mine ? 'bubble mine' : 'bubble'}>
                 <span className="soft small"><strong>{c.who.name || c.who.username}</strong> {ago(c.at)}</span>
                 <p>{c.text}</p>
               </div>
@@ -56,7 +56,7 @@ export function Comments({ postId, social, own, onCount }: { postId: string; soc
       {problem && <p className="problem" role="alert">{problem}</p>}
       <form onSubmit={send}>
         <input maxLength={500} placeholder="Say something nice" aria-label="Your comment" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="main" disabled={busy || !text.trim()}>Send</button>
+        <button className="main" aria-label="Send" disabled={busy || !text.trim()}><Icon name="send" /></button>
       </form>
       <p className="soft small">Everyone who can see this post can read the comments.</p>
     </section>

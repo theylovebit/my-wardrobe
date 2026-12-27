@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ago } from '../ago'
 import type { FriendPost, News, Social } from '../data/social'
-import type { Post } from '../post'
+import { hasBackground, type Post } from '../post'
 import { Drawn } from './bits'
 import { tint } from './Cards'
 import type { WardrobeData } from './data'
@@ -55,7 +55,7 @@ export function NewsPage({ data, social, friends, onPerson, onFriends }: Props) 
             <span><strong>{n.who.name || n.who.username}</strong> {what(n, liked)}</span>
             <span className="soft small">{ago(n.at)}</span>
           </span>
-          {liked && <span className="thumb" style={{ background: tint(liked.id) }}><img src={liked.photoUrl} alt="" /></span>}
+          {liked && <span className={hasBackground(liked) ? 'thumb whole' : 'thumb'} style={{ background: tint(liked.id) }}><img src={liked.photoUrl} alt="" /></span>}
         </button>
       </li>
     )

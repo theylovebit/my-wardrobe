@@ -284,7 +284,6 @@ nav [aria-current] .ico { fill: var(--field); }
 .handle .tag { display: flex; align-items: center; gap: 5px; }
 .handle .ico, .audience .ico { width: 16px; height: 16px; }
 .audience { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.posted img { height: auto; aspect-ratio: 430 / 706; }
 .flat .whole { inset: 0; width: 100%; height: 100%; }
 .humans { list-style: none; margin: 8px 0 0; padding: 0; }
 .human:last-child { border-bottom: 0; }
@@ -297,14 +296,24 @@ nav [aria-current] .ico { fill: var(--field); }
 .social { display: grid; gap: 28px; }
 .social[data-tab='posts'] > aside, .social[data-tab='people'] > :not(aside) { display: none; }
 .social aside { display: grid; gap: 28px; align-content: start; }
-.feed { display: grid; gap: 26px; }
+.feed { display: grid; gap: 38px; width: min(100%, max(320px, min(470px, (100dvh - 190px) * 430 / 706))); margin-inline: auto; }
 .feedpost { margin: 0; animation: rise 0.34s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 .feedpost .open-person { width: 100%; margin-bottom: 8px; }
 .feedpost .open-person strong { margin: 0; }
 .feedpost .open-person .small { padding: 0; }
-.feedpost .pic { aspect-ratio: 4 / 5; padding: 14px; border-radius: 24px; }
-.feedpost .heart { flex: none; margin-top: 2px; }
-.feedpost .heart[aria-label='Save'] { margin-right: -6px; }
+/* the picture of a post is a card of the same shape everywhere */
+.card .postcard, .postcard { display: block; position: relative; aspect-ratio: 430 / 706; padding: 10px; border-radius: 20px; overflow: hidden; }
+.card .postcard.whole, .postcard.whole { padding: 0; }
+.feedpost .tile, .feedpost .tile .postcard { border-radius: 26px; }
+.reacts { display: flex; align-items: center; margin: 6px -8px 0; }
+.reacts button { flex: none; }
+.reacts [aria-label='Save'] { margin-left: auto; }
+.words { padding: 0 4px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.words > strong { margin: 0; padding: 0; font-weight: 600; font-size: 17px; }
+.words p { white-space: pre-line; }
+.ofpost.big { height: auto; width: min(100%, 54dvh * 430 / 706); aspect-ratio: 430 / 706; margin-inline: auto; padding: 10px; border-radius: 24px; overflow: hidden; }
+.ofpost.whole { padding: 0; }
+.ofpost.whole img { border-radius: 0; }
 /* notifications */
 .newspage { max-width: 760px; margin-left: 0; }
 .newspage section + section { margin-top: 26px; }
@@ -317,13 +326,23 @@ nav [aria-current] .ico { fill: var(--field); }
 .news.fresh { background: var(--tile); }
 .news.fresh .avatar { box-shadow: 0 0 0 2.5px var(--tile), 0 0 0 5px var(--go); }
 .thumb { width: 44px; height: 56px; padding: 4px; border-radius: 12px; }
+.thumb.whole { padding: 0; overflow: hidden; }
+.thumb.whole img { object-fit: cover; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* what is in a post */
-.inpost ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.inpost li { border-bottom: 1px solid var(--line); }
-.inpost button { width: 100%; min-height: 46px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 8px; border-radius: 12px; text-align: left; font-weight: 400; }
-.inpost strong { font-weight: 600; }
-.inpost [aria-pressed='true'] { background: var(--tile); }
+.onpost { position: relative; }
+.inpost { position: absolute; z-index: 2; left: 12px; bottom: 12px; max-width: calc(100% - 24px); }
+.inpost button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); }
+.inpost button[aria-expanded='true'] { background: var(--ink); color: var(--bg); }
+.inpost button .ico { width: 22px; height: 22px; }
+.inpost ul { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 7px; background: color-mix(in srgb, var(--bg) 92%, transparent); border-radius: 18px; font-size: 15px; line-height: 1.25; animation: show 0.18s ease-out; }
+/* no gap to the button, so that a mouse can go from one to the other */
+.inpost ul::after { content: ''; height: 8px; margin-bottom: -20px; }
+.inpost ul + button { margin-top: 8px; }
+.inpost li { overflow-wrap: anywhere; }
+.inpost li strong { display: inline; margin: 0; padding: 0; font-weight: 600; }
+.inpost li span { color: var(--soft); }
+.said { display: grid; gap: 4px; }
 .badges { margin-top: 8px; }
 .badges .tag { display: flex; align-items: center; gap: 5px; }
 .badges .ico { width: 15px; height: 15px; }
@@ -493,34 +512,46 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .fan svg { width: 100%; height: 100%; display: block; }
 
 /* questions, comments and sharing */
-.card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; aspect-ratio: 430 / 706; }
-.question > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.question > div > * { display: grid; gap: 5px; min-height: 0; padding: 0; border-radius: 20px; text-align: left; font-weight: 400; opacity: 1; }
-.question .pic { position: relative; display: block; aspect-ratio: 430 / 706; padding: 8px; border: 2.5px solid transparent; border-radius: 20px; overflow: hidden; }
-.question .pic.whole { padding: 0; }
-.question [aria-pressed='true'] .pic { border-color: var(--go); }
-.question strong { padding: 0 4px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.question .track { display: block; margin: 0 4px; }
-.question .track i { min-width: 0; border-radius: 4px; }
-.question .small { padding: 0 4px; }
-.question > p { margin-top: 8px; }
-.feedpost > h3 { margin: 2px 4px 10px; font-size: 19px; }
+/* two fits, like a hand of cards: only their edges overlap */
+.pair { position: relative; display: block; aspect-ratio: 430 / 706; }
+.card .pair .postcard { position: absolute; width: 62%; padding: 5px; border-radius: 15px; left: 3%; top: 3%; transform: rotate(-5deg); box-shadow: 0 0 0 3px var(--bg), 0 8px 20px rgb(0 0 0 / 0.28); }
+.card .pair .postcard.whole { padding: 0; }
+.card .pair .postcard + .postcard { left: auto; top: auto; right: 3%; bottom: 3%; transform: rotate(5deg); }
+.question > div { display: flex; align-items: flex-start; padding: 32px 5% 0; }
+.question > div > * { position: relative; flex: 0 0 52%; display: grid; gap: 5px; min-height: 0; padding: 0; text-align: center; font-weight: 400; opacity: 1; }
+.question > div > * + * { margin-left: -4%; }
+.question button:active:not(:disabled) { transform: none; }
+.question .postcard { margin-bottom: 16px; transform: rotate(-5deg); box-shadow: 0 0 0 3px var(--bg), 0 10px 26px rgb(0 0 0 / 0.3); transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.35), box-shadow 0.2s; }
+.question > div > * + * .postcard { transform: rotate(5deg); }
+.question button:is(:hover, :focus-visible, [aria-pressed='true']) { z-index: 1; }
+.question button:is(:hover, :focus-visible) .postcard { transform: translateY(-6px) rotate(-3deg); }
+.question button + button:is(:hover, :focus-visible) .postcard { transform: translateY(-6px) rotate(3deg); }
+.question button[aria-pressed='true'] .postcard { transform: translateY(-12px) rotate(-1.5deg) scale(1.03); box-shadow: 0 0 0 3.5px var(--go), 0 16px 34px rgb(0 0 0 / 0.38); }
+.question button + button[aria-pressed='true'] .postcard { transform: translateY(-12px) rotate(1.5deg) scale(1.03); }
+.question strong { padding: 0 10px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.question .track { display: block; margin: 0 16px; border-radius: 4px; background: var(--tile); }
+.question .track i { min-width: 0; border-radius: 4px; transition: width 0.4s ease-out; }
+.question > p { margin-top: 12px; text-align: center; }
+.feedpost > h3 { margin: 4px 4px 0; font-size: 21px; text-align: center; }
 .chosen { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--go); color: var(--on-go); }
 .chosen .ico, .card .chosen .ico { width: 16px; height: 16px; stroke-width: 3; }
 .toask { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; }
 .toask .pick { width: auto; }
 .toask .pick .pic { aspect-ratio: 430 / 706; }
 .icon.talk:has(span) { width: auto; min-width: 46px; padding: 0 8px; display: flex; align-items: center; gap: 5px; font-weight: 500; font-size: 14px; }
-.feedpost .talk { margin-top: 2px; }
 .comments { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
 .comments h3 { margin: 0; }
 .comments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.comments li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-.comments li strong { color: var(--ink); font-weight: 600; }
-.comments li p { overflow-wrap: anywhere; white-space: pre-line; }
-.comments .avatar { width: 34px; height: 34px; }
-.comments form { display: flex; gap: 8px; }
-.comments form input { flex: 1; }
+.comments li { display: flex; gap: 8px; align-items: flex-start; }
+.bubble { min-width: 0; padding: 8px 14px 10px; background: var(--tile); border-radius: 6px 18px 18px; }
+.bubble.mine { background: color-mix(in srgb, var(--go) 22%, var(--bg)); }
+.bubble strong { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.bubble p { overflow-wrap: anywhere; white-space: pre-line; }
+.comments .avatar { width: 34px; height: 34px; margin-top: 2px; }
+.comments form { position: relative; }
+.comments form input { width: 100%; padding-right: 58px; border-radius: 26px; }
+.comments form button { position: absolute; right: 4px; top: 4px; bottom: 4px; min-height: 0; width: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.comments form .ico { width: 20px; height: 20px; }
 .toshare { background: var(--tile); }
 
 /* insights */
@@ -538,6 +569,7 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .flat > * { position: absolute; display: block; }
 button.piece { min-height: 0; padding: 0; border-radius: 8px; }
 button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
+.scan .readout { z-index: 3; }
 .scan { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 42%, var(--glow), var(--field) 70%); }
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--go); stroke-width: 2; stroke-linejoin: round; }
 .beam .dot { fill: var(--go); stroke: none; }
@@ -665,7 +697,9 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   .social { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 44px; margin-top: 24px; }
   .social[data-tab] > :is(section, aside) { display: grid; align-content: start; }
   .social > aside { border-left: 1px solid var(--line); padding-left: 32px; }
-  .feed { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 34px 26px; }
+  .feed { gap: 48px; }
+  .split.opened { grid-template-columns: auto minmax(0, 1fr); }
+  .opened > .ofpost.big { height: min(74dvh, 660px); width: auto; }
   .profile .person { column-gap: 26px; }
   .profile .person .avatar { width: 148px; height: 148px; }
   .profile .person :is(h1, h2) { font-size: 36px; }
@@ -707,8 +741,8 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
 button, .chip, .pic { transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3), background-color 0.18s, border-color 0.18s, color 0.18s, filter 0.18s; }
 button:active:not(:disabled) { transform: scale(0.96); }
 .pinned > button:active, button.piece:not(.gone):active, .readout:active { transform: none; }
-.card:hover .pic { transform: translateY(-3px); }
-.card:active .pic { transform: none; }
+.card:hover .pic:not(.question *, .pair *) { transform: translateY(-3px); }
+.card:active .pic:not(.question *, .pair *) { transform: none; }
 
 /* a page: the top first, then its tiles one after the other */
 .page > header { animation: rise 0.28s ease-out backwards; }

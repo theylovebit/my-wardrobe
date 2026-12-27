@@ -59,11 +59,48 @@ export function turned(box: { x: number; y: number; w: number; h: number }, part
   return { x: c.x + d.x * Math.cos(a) - d.y * Math.sin(a) - part.w / 2, y: c.y + d.x * Math.sin(a) + d.y * Math.cos(a) - part.h / 2, w: part.w, h: part.h }
 }
 
+type Laid = Pick<Arranged, 'x' | 'y' | 'w' | 'h' | 'turn'>
+/** How far a piece may pass the edge before that shows. */
+const SLACK = 2
+const MARGIN = 12
+
+/** The space that pieces take up together, also when they are turned. */
+function spaceOf(pieces: Laid[]) {
+  const boxes = pieces.map((p) => {
+    const a = (p.turn * Math.PI) / 180
+    const w = Math.abs(p.w * Math.cos(a)) + Math.abs(p.h * Math.sin(a))
+    const h = Math.abs(p.w * Math.sin(a)) + Math.abs(p.h * Math.cos(a))
+    return { x: p.x + p.w / 2 - w / 2, y: p.y + p.h / 2 - h / 2, w, h }
+  })
+  return {
+    left: Math.min(...boxes.map((b) => b.x)),
+    top: Math.min(...boxes.map((b) => b.y)),
+    right: Math.max(...boxes.map((b) => b.x + b.w)),
+    bottom: Math.max(...boxes.map((b) => b.y + b.h)),
+  }
+}
+/** Whether an edge of the picture cuts through a piece. */
+export function isCut(pieces: Laid[]): boolean {
+  if (!pieces.length) return false
+  const s = spaceOf(pieces)
+  return s.left < -SLACK || s.top < -SLACK || s.right > STAGE.width + SLACK || s.bottom > STAGE.height + SLACK
+}
+/** Pieces can be arranged past the edge. This makes the whole fit a little smaller and moves it, so that every piece is complete. */
+export function framed<T extends Laid>(pieces: T[]): T[] {
+  if (!isCut(pieces)) return pieces
+  const s = spaceOf(pieces)
+  const k = Math.min(1, (STAGE.width - 2 * MARGIN) / (s.right - s.left), (STAGE.height - 2 * MARGIN) / (s.bottom - s.top))
+  const move = (low: number, high: number, stage: number) => Math.min(stage - MARGIN - k * high, Math.max(MARGIN - k * low, (stage * (1 - k)) / 2))
+  const dx = move(s.left, s.right, STAGE.width)
+  const dy = move(s.top, s.bottom, STAGE.height)
+  return pieces.map((p) => ({ ...p, x: k * p.x + dx, y: k * p.y + dy, w: k * p.w, h: k * p.h }))
+}
+
 const SCALE = 2.2
 const tidy = (n: number) => Math.round(n * 10) / 10
 
 /** Draws a fit as one picture, and notes where each piece is on it. Nothing of a piece goes along but its type, color and brand. */
-export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingType[], open: (path: string) => Promise<Blob>): Promise<{ picture: Blob; pieces: PostPiece[] }> {
+export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingType[], open: (path: string) => Promise<Blob>): Promise<{ picture: Blob; pieces: PostPiece[]; /** Where the pieces were before the fit was made to fit the picture. */ laid: PostPiece[] }> {
   const { canvas, ctx } = canvasOf(STAGE.width * SCALE, STAGE.height * SCALE)
   ctx.scale(SCALE, SCALE)
   ctx.imageSmoothingQuality = 'high'
@@ -73,7 +110,8 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
     await paintBackground(ctx, fit.background, open)
     ctx.restore()
   }
-  const pieces: PostPiece[] = []
+  const laid: PostPiece[] = []
+  const pictures: HTMLImageElement[] = []
   for (const p of layOut(fit.pieces, items, types, { layout: fit.layout })) {
     const { Color, Brand } = p.item.details
     // A drawing needs a name for its kind of file and a size of its own to become a picture.
@@ -81,12 +119,16 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
     const img = await readImage(picture)
     const turn = p.turn ?? 0
     const at = turned(p, shownPart(p, img.naturalWidth / img.naturalHeight, p.align), turn)
+    pictures.push(img)
+    laid.push({ type: p.type.name, ...(Color && { color: Color }), ...(Brand && { brand: Brand }), x: tidy(at.x), y: tidy(at.y), w: tidy(at.w), h: tidy(at.h), turn })
+  }
+  const pieces = framed(laid).map((p) => ({ ...p, x: tidy(p.x), y: tidy(p.y), w: tidy(p.w), h: tidy(p.h) }))
+  pieces.forEach((at, i) => {
     ctx.save()
     ctx.translate(at.x + at.w / 2, at.y + at.h / 2)
-    ctx.rotate((turn * Math.PI) / 180)
-    ctx.drawImage(img, -at.w / 2, -at.h / 2, at.w, at.h)
+    ctx.rotate((at.turn * Math.PI) / 180)
+    ctx.drawImage(pictures[i]!, -at.w / 2, -at.h / 2, at.w, at.h)
     ctx.restore()
-    pieces.push({ type: p.type.name, ...(Color && { color: Color }), ...(Brand && { brand: Brand }), x: tidy(at.x), y: tidy(at.y), w: tidy(at.w), h: tidy(at.h), turn })
-  }
-  return { picture: fit.background ? await toBlob(canvas, 'image/jpeg', 0.9) : await savePicture(canvas), pieces }
+  })
+  return { picture: fit.background ? await toBlob(canvas, 'image/jpeg', 0.9) : await savePicture(canvas), pieces, laid }
 }

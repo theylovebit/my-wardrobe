@@ -1,10 +1,11 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { layOut, type Outfit, STAGE } from '../outfit'
-import type { Post, PostPiece } from '../post'
+import { hasBackground, type Post, type PostPiece } from '../post'
 import { type Plan, planScan, type Rect, shownPart } from '../scan'
 import type { ClothingType, Item } from '../wardrobe'
 import { backOf, tint } from './Cards'
 import { Flat, place } from './Flat'
+import { InThisFit } from './Postcard'
 
 interface ScannerProps {
   /** Which piece is shown, counted in the order they lie. */
@@ -17,13 +18,14 @@ interface ScannerProps {
   layout: unknown
   /** The color of the tile that was opened. */
   tint: string
+  className?: string
   onLeave: () => void
   /** The fit, with a button for every piece. */
   children: ReactNode
 }
 
 /** Shows what a piece is in a panel beside it, like a scanner in a game. */
-function Scanner({ index, aligns, name, tag, facts, layout, tint, onLeave, children }: ScannerProps) {
+function Scanner({ index, aligns, name, tag, facts, layout, tint, className = '', onLeave, children }: ScannerProps) {
   const stage = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [plan, setPlan] = useState<Plan>()
@@ -50,7 +52,7 @@ function Scanner({ index, aligns, name, tag, facts, layout, tint, onLeave, child
   return (
     <div
       ref={stage}
-      className="big tall scan"
+      className={`big tall scan ${className}`}
       style={{ background: tint }}
       onPointerLeave={(e) => e.pointerType === 'mouse' && onLeave()}
       onClick={(e) => !(e.target as Element).closest('button') && onLeave()}
@@ -118,15 +120,16 @@ interface PostProps {
 export function ScanPost({ post, shown, onShow }: PostProps) {
   const piece = post.pieces[shown]
   return (
-    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={factsOf(piece)} layout={post} tint={tint(post.id)} onLeave={() => onShow(-1)}>
+    <Scanner index={piece ? shown : -1} name={piece?.type ?? ''} facts={factsOf(piece)} layout={post} tint={tint(post.id)} className={hasBackground(post) ? 'ofpost whole' : 'ofpost'} onLeave={() => onShow(-1)}>
       <div className="flat" role="group" aria-label={`Fit: ${post.name}`} style={{ aspectRatio: `${STAGE.width} / ${STAGE.height}` }}>
         <img className="whole" src={post.photoUrl} alt="" />
         {post.pieces.map((p, i) => (
           <button key={i} type="button" className="piece" style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => onShow(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && onShow(i)} />
         ))}
       </div>
+      <InThisFit post={post} onOpen={() => onShow(-1)} />
     </Scanner>
   )
 }
 
-export const factsOf = (piece?: PostPiece) => [['Color', piece?.color], ['Brand', piece?.brand]].filter((f): f is [string, string] => !!f[1])
+const factsOf = (piece?: PostPiece) => [['Color', piece?.color], ['Brand', piece?.brand]].filter((f): f is [string, string] => !!f[1])

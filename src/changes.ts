@@ -1,6 +1,17 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 53,
+    date: '2026-12-27',
+    name: 'A new feed',
+    changes: [
+      'Friends’ posts are now one big card under the other, so you scroll through them.',
+      'Which one? shows the two fits like a hand of cards. Tap one, and it comes forward.',
+      'Point at the hanger on a post, or tap it, to see which pieces are in the fit. Comments look more like a chat.',
+      'A background of your own now fills the whole card of a post, and pieces near the edge are no longer cut off. Your older posts are repaired when you open the app.',
+    ],
+  },
+  {
     version: 52,
     date: '2026-12-27',
     name: 'Ask your friends',

@@ -8,6 +8,7 @@ import { canAsk } from './actions'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { FriendPostSheet, useMarks } from './Person'
+import { InThisFit, Postcard } from './Postcard'
 import { Avatar, EditProfile } from './Profile'
 import { Question } from './Question'
 
@@ -122,18 +123,21 @@ function FeedPost({ post, tint, social, onChange, onOpen, onPerson }: { post: Fr
       {post.second ? (
         <Question post={post} vote={post.vote} counts={post.counts} busy={busy} onVote={vote} />
       ) : (
-        <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
-          <span className="pic" style={{ background: tint }}><img src={post.photoUrl} alt="" loading="lazy" decoding="async" /></span>
-        </button>
-      )}
-      <div className="foot">
-        <div className="label" onClick={onOpen}>
-          {!post.second && <strong>{post.name}</strong>}
-          {post.caption && <span className="soft small">{post.caption}</span>}
+        <div className="onpost">
+          <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
+            <Postcard picture={post} tint={tint} />
+          </button>
+          <InThisFit post={post} />
         </div>
-        <button className="icon bare talk" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
+      )}
+      <div className="reacts">
         <button className="icon bare heart" aria-label="Like" aria-pressed={post.liked} disabled={busy} onClick={like}><Icon name="heart" /></button>
+        <button className="icon bare talk" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
         <button className="icon bare heart" aria-label="Save" aria-pressed={post.saved} disabled={busy} onClick={save}><Icon name="mark" /></button>
+      </div>
+      <div className="words">
+        {!post.second && <strong>{post.name}</strong>}
+        {post.caption && <p>{post.caption}</p>}
       </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
     </article>

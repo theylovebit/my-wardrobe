@@ -1,16 +1,17 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import type { Someone } from '../data/social'
 import type { Outfit } from '../outfit'
-import { hasBackground, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
+import { pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { Arrange } from './Arrange'
 import { useFreshBackground } from './Backdrop'
 import { Icon, messageOf, Sheet } from './bits'
-import { backOf, Card, tintsFor } from './Cards'
+import { backOf, Card, tint, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { Avatar, EditProfile } from './Profile'
-import { Question } from './Question'
-import { factsOf, ScanPost } from './Scan'
+import { Postcard } from './Postcard'
+import { Question, sideTint } from './Question'
+import { ScanPost } from './Scan'
 
 export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Action => ({
   name: 'Delete post',
@@ -28,9 +29,9 @@ export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note
       {posts.map((p, n) => (
         <Card key={p.id} name={p.name} note={note?.(p)} actions={actions?.(p)} onOpen={() => onOpen(p.id)}>
           {p.second ? (
-            <span className="pic pair" style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /><img src={p.second.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+            <span className="pair"><Postcard picture={p} tint={sideTint(p.id, 1)} /><Postcard picture={p.second} tint={sideTint(p.id, 2)} /></span>
           ) : (
-            <span className={hasBackground(p) ? 'pic fit posted whole' : 'pic fit posted'} style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+            <Postcard picture={p} tint={tints[n]!} />
           )}
         </Card>
       ))}
@@ -42,27 +43,14 @@ export function PostSheet({ post, actions, talk, choices, onClose, children }: {
   const [shown, setShown] = useState(-1)
   return (
     <Sheet title={post.name} onClose={onClose} action={actions && <Menu actions={actions} />}>
-      <div className="split">
+      <div className={post.second ? 'split' : 'split opened'}>
         {post.second ? choices ?? <Question post={post} /> : <ScanPost post={post} shown={shown} onShow={setShown} />}
         <div className="stack">
           {children}
-          {post.caption && <p className="about">{post.caption}</p>}
-          {post.pieces.length > 0 && (
-            <section className="inpost" aria-label="In this fit">
-              <h3>In this fit</h3>
-              <ul onPointerLeave={(e) => e.pointerType === 'mouse' && setShown(-1)}>
-                {post.pieces.map((p, i) => (
-                  <li key={i}>
-                    <button type="button" aria-pressed={i === shown} onClick={() => setShown(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && setShown(i)}>
-                      <strong>{p.type}</strong>
-                      <span className="soft small">{factsOf(p).map((f) => f[1]).join(', ')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <p className="soft small">Posted on {new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <div className="said">
+            {post.caption && <p className="about">{post.caption}</p>}
+            <p className="soft small">Posted on {new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          </div>
           {talk}
         </div>
       </div>
@@ -198,7 +186,7 @@ function SharePost({ data, fit, onClose, onDone }: { data: WardrobeData; fit: Ou
   return (
     <Sheet title={before ? 'Post this fit again' : 'Post this fit'} onClose={onClose}>
       <form onSubmit={post}>
-        <div className="big tall" aria-busy={!made && !problem}>{made && <img src={made.url} alt="Your post" />}</div>
+        <div className={fit.background ? 'big tall ofpost whole' : 'big tall ofpost'} style={{ background: fit.background ? undefined : tint(fit.id) }} aria-busy={!made && !problem}>{made && <img src={made.url} alt="Your post" />}</div>
         <label>
           Name
           <input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />

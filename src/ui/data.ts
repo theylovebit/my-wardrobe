@@ -3,7 +3,7 @@ import { type Plans, withoutOutfit } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
-import { looksOther, newestFirst, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
+import { isCut, looksOther, newestFirst, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -25,6 +25,8 @@ export function useWardrobe(store: Store) {
   const [posts, setPosts] = useState<Post[]>([])
   const calendar = useMemo(() => withOwn(events, settings.birthday), [events, settings.birthday])
   const [problem, setProblem] = useState('')
+  /** Whether everything came from the store, and not only from what this device remembers. */
+  const [fresh, setFresh] = useState(false)
 
   const show = useCallback((all: Contents) => {
     // A size typed as "m" and one tapped as "M" are the same.
@@ -56,7 +58,10 @@ export function useWardrobe(store: Store) {
   useEffect(() => {
     let loaded = false
     void store.recall().then((kept) => kept && !loaded && show(kept))
-    void reload().then((ok) => (loaded = ok))
+    void reload().then((ok) => {
+      loaded = ok
+      setFresh(ok)
+    })
   }, [store, show, reload])
   useEffect(() => {
     if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, events, profile, ideas, posts })
@@ -118,6 +123,28 @@ export function useWardrobe(store: Store) {
       })
     }
   }
+
+  /** Older posts were cut off where a piece passes the edge. Their pictures are made again, unless the fit has changed since. */
+  async function completePosts() {
+    for (const { id, outfit_id } of now.current.posts.filter((p) => p.outfit_id && isCut(p.pieces))) {
+      queue.current = queue.current.then(async () => {
+        const { items, outfits, posts, types } = now.current
+        const fit = outfits.find((o) => o.id === outfit_id)
+        const post = posts.find((p) => p.id === id)
+        if (!fit || !post) return
+        const { picture, pieces, laid } = await pictureOfFit(fit, items, types, (path) => store.openPhoto(path))
+        const same = laid.length === post.pieces.length && laid.every((p, i) => {
+          const q = post.pieces[i]!
+          return p.type === q.type && (['x', 'y', 'w', 'h', 'turn'] as const).every((k) => Math.abs(p[k] - q[k]) < 1)
+        })
+        if (same) putPost(await store.updatePost({ ...post, pieces }, picture, false))
+      }).catch(() => {}) // The next start tries again.
+      await queue.current
+    }
+  }
+  useEffect(() => {
+    if (fresh) void completePosts()
+  }, [fresh])
 
   return {
     items,
