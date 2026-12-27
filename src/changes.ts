@@ -1,6 +1,17 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 63,
+    date: '2026-12-27',
+    name: 'Fewer repeats',
+    changes: [
+      'A piece you want has one page, whether you open it from To buy or from Future pieces: its price, note, future fits and what goes well with it.',
+      'Make another version replaces Copy in the three dots of a fit.',
+      'Outfits has a Favorites filter. All your fits are there, so they left the profile.',
+      'Shuffle is on Today and in the fit builder. The button on Outfits is gone.',
+    ],
+  },
+  {
     version: 62,
     date: '2026-12-27',
     name: 'Fixes from a full test',

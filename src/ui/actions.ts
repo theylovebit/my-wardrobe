@@ -3,6 +3,7 @@ import { nextName } from '../names'
 import type { Outfit } from '../outfit'
 import { cleanCut, WHOLE } from '../photo'
 import { postOf } from '../post'
+import { isIdea } from '../tobuy'
 import type { Item } from '../wardrobe'
 import type { WardrobeData } from './data'
 import type { Action } from './Menu'
@@ -12,7 +13,7 @@ const favorite = (on: boolean | undefined, run: () => unknown): Action => ({ nam
 /** Whether friends can be asked about this fit. */
 export const canAsk = (o: Outfit) => !o.future && o.pieces.length > 0
 
-/** What the three dots of a fit offer. done runs after a copy or a delete. */
+/** What the three dots of a fit offer. done runs after a delete. */
 export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) => void, done?: () => void): Action[] => {
   const post = postOf(data.posts, o.id)
   const remove = async () => {
@@ -26,13 +27,6 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
     ...(canAsk(o) && data.outfits.filter(canAsk).length > 1 ? [{ name: 'Ask friends', run: () => onEdit({ ...o, then: 'ask' as const }) }] : []),
     ...(o.pieces.length ? [{ name: 'Share', run: () => onEdit({ ...o, then: 'share' as const }) }] : []),
     { name: 'Make another version', run: () => onEdit({ ...o, id: crypto.randomUUID(), name: nextName(o.name, data.outfits.map((f) => f.name)), favorite: false, from: o.id }) },
-    {
-      name: 'Copy',
-      run: async () => {
-        await data.saveOutfit({ ...o, id: crypto.randomUUID(), name: `${o.name} copy`.slice(0, 120), favorite: false })
-        done?.()
-      },
-    },
     favorite(o.favorite, () => data.setFavorite(o.id, !o.favorite)),
     {
       name: 'Delete',
@@ -59,6 +53,9 @@ export const deletePiece = (i: Item, data: WardrobeData, done?: () => void): Act
     done?.()
   },
 })
+
+/** Something from future fits only leaves the list. */
+export const takeOff = (i: Item, data: WardrobeData) => (isIdea(i, data.outfits.filter((o) => o.future)) ? data.saveItem({ ...i, to_buy: null }) : data.removeItem(i))
 
 /** Cleaning the edges of a saved picture, and going back to how it was before. */
 export function edgeActions(i: Item, data: WardrobeData): Action[] {

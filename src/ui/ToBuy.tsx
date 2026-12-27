@@ -1,19 +1,18 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import type { Outfit } from '../outfit'
 import type { Settings } from '../sizes'
-import { completes, costLeft, history, isIdea, isWanted, money, piecesLeft, readPrice, splitNote, type Wanted } from '../tobuy'
+import { completes, costLeft, history, isWanted, money, piecesLeft, readPrice, splitNote, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
+import { takeOff } from './actions'
 import { useGotIt } from './GotIt'
-import { ItemSheet } from './ItemSheet'
 import type { Action } from './Menu'
-import { OutfitSheet } from './Outfits'
-import { AlreadyHave, FitsOf } from './PieceExtras'
 import { usePictures } from './Pictures'
 import { ShareList } from './Share'
+import { WantedSheet } from './WantedSheet'
 
 type Open = { sheet: 'look'; id: string } | { sheet: 'add' | 'edit'; start: Item; photo?: File }
 
@@ -26,8 +25,6 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   const { items = [], types, settings, outfits } = data
   const { region } = settings
   const [open, setOpen] = useState<Open>()
-  /** A future fit that was opened from a piece, on top of it. */
-  const [fitId, setFitId] = useState<string>()
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [sharing, setSharing] = useState(false)
@@ -56,9 +53,6 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
     setBusy('')
   }
 
-  /** Something from future fits only leaves the list. */
-  const takeOff = (i: Item) => (isIdea(i, outfits.filter((o) => o.future)) ? data.saveItem({ ...i, to_buy: null }) : data.removeItem(i))
-
   function actionsFor(i: Wanted): Action[] {
     const { link } = splitNote(i.to_buy.note)
     return [
@@ -66,7 +60,7 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
       { name: i.favorite ? 'No longer want most' : 'Want most', run: () => data.saveItem({ ...i, favorite: !i.favorite }) },
       { name: 'Edit', run: () => setOpen({ sheet: 'edit', start: i }) },
       ...(link ? [{ name: 'Open link', run: () => void window.open(link, '_blank', 'noreferrer') }] : []),
-      { name: 'Take off the list', run: () => takeOff(i), ask: `Take “${i.name}” off your list?`, yes: 'Take it off' },
+      { name: 'Take off the list', run: () => takeOff(i, data), ask: `Take “${i.name}” off your list?`, yes: 'Take it off' },
     ]
   }
 
@@ -105,8 +99,6 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   }
 
   const looked = open?.sheet === 'look' ? list.find((i) => i.id === open.id) : undefined
-  const fits = looked ? outfits.filter((o) => o.future && o.pieces.includes(looked.id)) : []
-  const fit = outfits.find((o) => o.id === fitId)
 
   return (
     <div className="page">
@@ -158,10 +150,9 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
       )}
 
       {budgeting && <BudgetSheet settings={settings} onSave={data.saveSettings} onClose={() => setBudgeting(false)} />}
-      {looked && <Look item={looked} data={data} fits={fits} actions={actionsFor(looked)} onClose={() => setOpen(undefined)} onEdit={() => setOpen({ sheet: 'edit', start: looked })} onGot={() => gotIt(looked)} onNew={() => onNew([looked.id])} onFit={setFitId} />}
+      {looked && <WantedSheet key={looked.id} item={looked} data={data} onClose={() => setOpen(undefined)} onEdit={() => setOpen({ sheet: 'edit', start: looked })} onEditFit={onEdit} onNew={onNew} onGot={gotIt} />}
       {party}
       {sharing && <ShareList list={list} data={data} onClose={() => setSharing(false)} />}
-      {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {open && open.sheet !== 'look' && (
         <EditSheet
           key={open.start.id}
@@ -177,7 +168,7 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
           onRemove={
             open.sheet === 'edit'
               ? async () => {
-                  await takeOff(open.start)
+                  await takeOff(open.start, data)
                   setOpen(undefined)
                 }
               : undefined
@@ -185,52 +176,6 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
         />
       )}
     </div>
-  )
-}
-
-interface LookProps {
-  item: Wanted
-  data: WardrobeData
-  /** The future fits it is for. */
-  fits: Outfit[]
-  actions: Action[]
-  onClose: () => void
-  onEdit: () => void
-  onGot: () => Promise<void>
-  onNew: () => void
-  onFit: (id: string) => void
-}
-/** Everything about a piece on the list, and the future fits it is for. */
-function Look({ item, data, fits, actions, onClose, onEdit, onGot, onNew, onFit }: LookProps) {
-  const { amount, note, price } = item.to_buy
-  const { text, link } = splitNote(note)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState('')
-  const facts: [string, ReactNode][] = [
-    ...(price !== undefined ? [['Price', `${money(price, data.settings.region)}${amount > 1 ? ' each' : ''}`] as [string, string]] : []),
-    ...(amount > 1 ? [['To buy', String(amount)] as [string, string]] : []),
-    ...(text ? [['Note', text] as [string, string]] : []),
-  ]
-  return (
-    <ItemSheet
-      item={item}
-      type={findType(data.types, item.kind)}
-      facts={facts}
-      actions={actions.filter((a) => !/Edit|want most|got|link/i.test(a.name))}
-      onClose={onClose}
-      onEdit={onEdit}
-      onFavorite={() => data.saveItem({ ...item, favorite: !item.favorite })}
-      favorite="Want most"
-      onBuild={onNew}
-      build="Build a future fit"
-      below={<><FitsOf title="For these future fits" fits={fits} data={data} onFit={onFit} /><AlreadyHave item={item} data={data} /></>}
-    >
-      <div className="btns">
-        <button className="quiet" disabled={busy} onClick={() => { setBusy(true); onGot().catch((e) => { setProblem(messageOf(e)); setBusy(false) }) }}><Icon name="check" />I got it!</button>
-        {link && <a className="quiet" href={link} target="_blank" rel="noreferrer"><Icon name="bag" />Open link</a>}
-      </div>
-      {problem && <p className="problem" role="alert">{problem}</p>}
-    </ItemSheet>
   )
 }
 

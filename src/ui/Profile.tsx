@@ -41,16 +41,14 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
   const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
   const [fitId, setFitId] = useState<string>()
   const [postId, setPostId] = useState<string>()
-  const [picked, setPicked] = useState<'posts' | 'liked' | 'saved' | 'fits' | 'favorites' | 'body'>()
+  const [picked, setPicked] = useState<'posts' | 'liked' | 'saved' | 'favorites' | 'body'>()
   const setTab = (next: typeof picked) => {
     keepPlace()
     setPicked(next)
   }
-  const tab = picked ?? (data.posts.length ? 'posts' : 'fits')
+  const tab = picked ?? 'posts'
   const post = data.posts.find((p) => p.id === postId)
-  const mine = data.outfits.filter((o) => !o.future)
   const favorites = data.outfits.filter((o) => o.favorite)
-  const shown = tab === 'fits' ? mine : favorites
   const fit = data.outfits.find((o) => o.id === fitId)
   const body = settings.body ?? {}
   const usual = USUAL.filter((u) => body[u.id])
@@ -81,7 +79,6 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
         {profile.username && <Chip on={tab === 'liked'} onClick={() => setTab('liked')}>Liked</Chip>}
         {profile.username && <Chip on={tab === 'saved'} onClick={() => setTab('saved')}>Saved</Chip>}
         <hr />
-        <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites</Chip>
         <hr />
         <button className="chip ruled" aria-label="Measurements" title="Measurements" aria-pressed={tab === 'body'} onClick={() => setTab('body')}><Icon name="ruler" /></button>
@@ -117,12 +114,12 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
           </div>
         </section>
       ) : (
-        <FitGrid fits={shown} posts={data.posts} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} actions={(o) => fitActions(o, data, onEditFit)} onOpen={setFitId} />
+        <FitGrid fits={favorites} posts={data.posts} items={items} types={types} note={(o) => (o.future ? 'Future fit' : '')} actions={(o) => fitActions(o, data, onEditFit)} onOpen={setFitId} />
       )}
-      {(tab === 'fits' || tab === 'favorites') && data.items && !shown.length && (
+      {tab === 'favorites' && data.items && !favorites.length && (
         <div className="center">
           <Drawn pieces={['tee', 'jacket', 'cap']} />
-          <p className="soft">{tab === 'fits' ? 'The fits you save show up here.' : 'Open a fit and tap the heart to keep it here.'}</p>
+          <p className="soft">Open a fit and tap the heart to keep it here.</p>
         </div>
       )}
 

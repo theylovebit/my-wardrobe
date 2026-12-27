@@ -3,17 +3,16 @@ import { missingFrom, type Outfit } from '../outfit'
 import { costOf, isIdea, money, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
-import { deletePiece, edgeActions, fitActions, pieceActions, severalPieces } from './actions'
+import { deletePiece, fitActions, pieceActions, severalPieces } from './actions'
 import { Browse, BrowseSome, useBrowse } from './Browse'
 import { Collections, CollectSheet, SelectBar, usePicking } from './Collections'
 import { useGotIt } from './GotIt'
-import { AlreadyHave, FitsOf, GoesWell } from './PieceExtras'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { usePictures } from './Pictures'
-import { ItemSheet } from './ItemSheet'
 import { OutfitSheet } from './Outfits'
+import { WantedSheet } from './WantedSheet'
 
 type Open = { sheet: 'fit' | 'piece'; id: string } | { sheet: 'edit'; start: Item; isNew: boolean; photo?: File }
 
@@ -42,9 +41,6 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   const fit = open?.sheet === 'fit' ? fits.find((o) => o.id === open.id) : undefined
   const piece = open?.sheet === 'piece' ? pieces.find((i) => i.id === open.id) : undefined
   const [collecting, setCollecting] = useState<string>()
-  /** A fit that was opened from a piece, on top of it. */
-  const [fitId, setFitId] = useState<string>()
-  const above = outfits.find((o) => o.id === fitId)
   const { gotIt, party } = useGotIt(data)
   const { picking, begin, end } = usePicking()
   const to = (t: FutureTab) => () => { end(); onTab(t) }
@@ -168,33 +164,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           )}
         </OutfitSheet>
       )}
-      {piece && (
-        <ItemSheet
-          item={piece}
-          type={findType(types, piece.kind)}
-          onBuild={() => onNew([piece.id])}
-          onClose={close}
-          onEdit={() => setOpen({ sheet: 'edit', isNew: false, start: piece })}
-          onFavorite={() => data.saveItem({ ...piece, favorite: !piece.favorite })}
-          actions={[{ name: 'Add to a collection', run: () => setCollecting(piece.id) }, ...edgeActions(piece, data), deletePiece(piece, data, close)]}
-          below={
-            <>
-              <AlreadyHave item={piece} data={data} />
-              <GoesWell item={piece} data={data} onPair={(other) => onNew([piece.id, other.id])} />
-              <FitsOf title="In these fits" fits={outfits.filter((o) => o.pieces.includes(piece.id))} data={data} onFit={setFitId} />
-            </>
-          }
-        >
-          <button className="quiet" disabled={busy} onClick={() => void run('', () => gotIt(piece))}><Icon name="check" />I got it!</button>
-          {piece.to_buy ? (
-            <p className="soft small">It is on your to-buy list.</p>
-          ) : (
-            <button className="quiet" disabled={busy} onClick={() => void run('Added to your to-buy list.', async () => void (await data.saveItem(wish(piece), undefined)))}>Add to To buy</button>
-          )}
-        </ItemSheet>
-      )}
+      {piece && <WantedSheet key={piece.id} item={piece} data={data} onClose={close} onEdit={() => setOpen({ sheet: 'edit', isNew: false, start: piece })} onEditFit={onEdit} onNew={onNew} onGot={gotIt} />}
       {party}
-      {above && <OutfitSheet key={above.id} outfit={above} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {collecting && <CollectSheet holds="pieces" ids={[collecting]} data={data} onClose={() => setCollecting(undefined)} />}
       {open?.sheet === 'edit' && (
         <EditSheet

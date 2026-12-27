@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { comingDays, dayKey, dayName } from '../calendar'
 import { frontOf, type Outfit, searchFits, topsOf } from '../outfit'
-import { useShuffle } from './useShuffle'
 import { FIT_SORTS, type Sort, sorted } from '../sort'
 import { tagsOf } from '../tags'
 import { findType } from '../wardrobe'
@@ -25,15 +24,14 @@ interface Props {
   day?: string
   onTab: (tab: OutfitsTab) => void
   onEdit: (o: Outfit) => void
-  onShuffle: (pieces: string[]) => void
+  /** Starts a new fit. */
+  onNew: () => void
 }
 
-export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
+export function Outfits({ data, tab, day, onTab, onEdit, onNew }: Props) {
   const [openId, setOpenId] = useState<string>()
   const items = data.items ?? []
   const outfits = data.outfits.filter((o) => !o.future)
-  const owned = items.filter((i) => i.owned)
-  const shuffle = useShuffle(data)
   const [text, setText] = useState('')
   const [sort, setSort] = useState<Sort>('new')
   const worn = wornFits(data.plans)
@@ -47,7 +45,6 @@ export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
     <div className="page">
       <header className="top">
         <h1>Outfits</h1>
-        <button className="quiet" disabled={!owned.length} onClick={() => onShuffle(shuffle(owned))}><Icon name="shuffle" />Shuffle a fit</button>
       </header>
       <div className="row">
         <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>My fits</Chip>
@@ -75,7 +72,7 @@ export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
           <Drawn pieces={['pullover', 'pants', 'boots']} />
           <h2>No fits yet</h2>
           <p className="soft">Put your first one together from the pieces in your wardrobe.</p>
-          <button className="main" disabled={!owned.length} onClick={() => onShuffle([])}>Build your first fit</button>
+          <button className="main" disabled={!items.some((i) => i.owned)} onClick={onNew}>Build your first fit</button>
         </div>
       )}
       {open && <OutfitSheet key={open.id} outfit={open} data={data} onClose={() => setOpenId(undefined)} onEdit={onEdit} />}
