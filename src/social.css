@@ -74,9 +74,9 @@
 .say .ico { width: 19px; height: 19px; }
 
 /* which one: two fits, like a hand of cards */
-.question { position: relative; aspect-ratio: 430 / 560; }
-.question button { position: absolute; left: 4%; top: 9%; width: 52%; aspect-ratio: 430 / 706; min-height: 0; padding: 0; border-radius: 20px; rotate: -5deg; opacity: 1; box-shadow: 0 0 0 3.5px var(--bg), 0 12px 28px rgb(0 0 0 / 0.35); transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.35), box-shadow 0.2s; }
-.question button + button { left: 44%; top: 14%; rotate: 5deg; }
+.question { position: relative; aspect-ratio: 430 / 480; }
+.question button { position: absolute; left: 6%; top: 11%; width: 47%; aspect-ratio: 430 / 706; min-height: 0; padding: 0; border-radius: 20px; rotate: -5deg; opacity: 1; box-shadow: 0 0 0 3.5px var(--bg), 0 12px 28px rgb(0 0 0 / 0.35); transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.35), box-shadow 0.2s; }
+.question button + button { left: 46%; top: 15%; rotate: 5deg; }
 .question button:is(:hover, :focus-visible) { transform: translateY(-8px); }
 .question button[aria-pressed='true'] { z-index: 2; transform: translateY(-10px) scale(1.07); box-shadow: 0 0 0 4px var(--go), 0 20px 40px rgb(0 0 0 / 0.45); }
 .question .postcard { height: 100%; aspect-ratio: auto; padding: 8px; }
@@ -197,8 +197,8 @@
 .body dl div { background: var(--card); border-radius: 20px; padding: 14px 16px; }
 .body dt { font-size: 14px; color: var(--soft); }
 .body dd { margin: 2px 0 0; font: 600 24px/1.2 'Outfit Variable', sans-serif; overflow-wrap: anywhere; }
-.body .tools { margin: 0; }
-.body .tools button { flex: none; padding: 0 20px; white-space: nowrap; }
+.body .tools { display: flex; margin: 0; }
+.body .btns.tools > button { flex: none; padding: 0 20px; white-space: nowrap; }
 
 @media (max-width: 819px) {
   .friendspage .switch { flex: 1 1 100%; }
