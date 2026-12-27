@@ -10,7 +10,7 @@ import type { WardrobeData } from './data'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { OutfitSheet, PlanDay } from './Outfits'
-import { useWeather, WeatherLine } from './Weather'
+import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
 const NEWEST = 6
 /** Events of the next week show here. */
@@ -27,7 +27,8 @@ interface Props {
   onCalendar: (day?: string) => void
 }
 
-const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
+/** Before five, a day is still the evening before for some and early for others, so this fits both. */
+const greeting = (hour: number) => (hour < 5 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
 
 /** The first page: what to wear today, an idea for a fit, and the newest pieces. */
 export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Props) {
@@ -39,6 +40,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const shuffle = useShuffle(data)
   const [openId, setOpenId] = useState<string>()
   const open = outfits.find((o) => o.id === openId)
+  const [choosing, setChoosing] = useState(false)
   const outside = useWeather(settings.place)
   const another = () => shuffle(owned, [], [], outside.weather)
   const [idea, setIdea] = useState<string[]>()
@@ -65,28 +67,31 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   return (
     <div className="page today">
       <header className="top">
-        <div>
-          <p className="soft">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <div className="hello">
           <h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1>
+          {coming.length > 0 && (
+            <div className="coming" role="group" aria-label="Coming up">
+              {coming.map(({ day, event }) => (
+                <button key={day + event.id} className="event" onClick={() => onCalendar(day)}>
+                  <EventIcon event={event} />
+                  <span>{event.name}<span className="soft small">{dayName(day, today)}{plans[day] ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="day-info">
+          <p>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          {data.items && owned.length > 0 && <WeatherLine place={settings.place} now={outside} region={settings.region} open={choosing} onOpen={() => setChoosing(!choosing)} />}
         </div>
       </header>
-      {data.items && owned.length > 0 && (
-        <WeatherLine place={settings.place} now={outside} region={settings.region} onSave={async (place) => {
+      {choosing && (
+        <PlaceForm place={settings.place} onClose={() => setChoosing(false)} onSave={async (place) => {
           await data.saveSettings({ ...settings, place })
           setIdea(undefined)
         }} />
       )}
 
-      {coming.length > 0 && (
-        <div className="coming" role="group" aria-label="Coming up">
-          {coming.map(({ day, event }) => (
-            <button key={day + event.id} className="event" onClick={() => onCalendar(day)}>
-              <EventIcon event={event} />
-              <span>{event.name}<span className="soft small">{dayName(day, today)}{plans[day] ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
-            </button>
-          ))}
-        </div>
-      )}
       {data.items && !owned.length ? (
         <div className="center">
           <Drawn pieces={['jacket', 'tee', 'sneakers']} />

@@ -4,10 +4,11 @@ import { dayKey, dayName } from '../calendar'
 import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
 import { usePictures } from './Pictures'
-import { Drawn } from './bits'
+import { Chip, Drawn } from './bits'
 import { deletePiece, edgeActions, pieceActions } from './actions'
 import { Browse, useBrowse } from './Browse'
 import { EditSheet } from './EditSheet'
+import { Insights } from './Insights'
 import { ItemSheet } from './ItemSheet'
 
 type Open = { sheet: 'edit'; item?: Item; start: Item; photo?: File } | { sheet: 'item'; id: string } | null
@@ -27,6 +28,7 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
   const { items, types, outfits } = data
   const [open, setOpen] = useState<Open>(first ? { sheet: 'item', id: first } : null)
 
+  const [tab, setTab] = useState<'pieces' | 'insights'>('pieces')
   const owned = useMemo(() => (items ?? []).filter((i) => i.owned), [items])
   const worn = useMemo(() => wornPieces(data.wears), [data.wears])
   const browse = useBrowse(owned, types, worn)
@@ -43,12 +45,20 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
         <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
 
+      {owned.length > 0 && (
+        <div className="wrap">
+          <Chip on={tab === 'pieces'} onClick={() => setTab('pieces')}>My pieces</Chip>
+          <Chip on={tab === 'insights'} onClick={() => setTab('insights')}>Insights</Chip>
+        </div>
+      )}
       {waiting > 0 && (
         <p className="problem">
           {waiting === 1 ? 'One new photo is' : `${waiting} new photos are`} waiting. <button className="quiet" onClick={() => onSeveral()}>Continue</button>
         </p>
       )}
-      <Browse browse={browse} actions={(i) => pieceActions(i, data, () => setOpen({ sheet: 'edit', item: i, start: i }), () => onBuild(i))} onOpen={(id) => setOpen({ sheet: 'item', id })} />
+      {tab === 'insights' && owned.length > 0 ? (
+        <Insights data={data} owned={owned} onOpen={(id) => setOpen({ sheet: 'item', id })} />
+      ) : <Browse browse={browse} actions={(i) => pieceActions(i, data, () => setOpen({ sheet: 'edit', item: i, start: i }), () => onBuild(i))} onOpen={(id) => setOpen({ sheet: 'item', id })} />}
 
       {items && !owned.length && (
         <div className="center">
@@ -70,7 +80,10 @@ export function Wardrobe({ data, onBuild, first, waiting, onSeveral }: Props) {
           onClose={close}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
-            if (!open.item) browse.reset()
+            if (!open.item) {
+              browse.reset()
+              setTab('pieces')
+            }
             close()
           }}
         />

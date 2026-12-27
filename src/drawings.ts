@@ -94,9 +94,12 @@ const COLORS: [RegExp, string][] = [
   [/orange|laranja/, '#ee7a2e'], [/yellow|gold|amarelo/, '#f0c03a'], [/purple|violet|roxo/, '#8c5a94'], [/beige|sand|tan|camel|bege/, '#d9bd8b'], [/brown|castanho|marrom/, '#8a5430'],
 ]
 
+/** The color that a name such as "navy" is drawn in. */
+export const shade = (colorName: string) => COLORS.find(([name]) => name.test(colorName.toLowerCase()))?.[1] ?? '#9d93a3'
+
 /** SVG markup built only from the fixed shapes and colors above, never from anything typed in. */
 export function drawing(kind: string, slot: Slot, colorName = '', align: 'top' | 'center' | 'bottom' = 'center'): string {
   const [w, h, draw] = DRAWINGS[DRAWN_AS[kind] ?? kind] ?? DRAWINGS[familyOf(kind)] ?? DRAWINGS[FOR_SLOT[slot]]!
-  const color = COLORS.find(([name]) => name.test(colorName.toLowerCase()))?.[1] ?? '#9d93a3'
+  const color = shade(colorName)
   return `<svg viewBox="-3 -3 ${w + 6} ${h + 6}" preserveAspectRatio="xMidY${{ top: 'Min', center: 'Mid', bottom: 'Max' }[align]}" aria-hidden="true">${draw(color, mix(color, '#1a1030', 0.38), mix(color, '#ffffff', 0.5))}</svg>`
 }

@@ -41,6 +41,7 @@ let known: Record<string, string[]> | undefined
 /** Reads the colors of all pieces one by one in the background, and gives what is known so far. */
 export function useItemColors(items: Item[]): () => Record<string, string[]> {
   known ??= JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string[]>
+  const [, showRead] = useState(0)
   const unread = items.filter((i) => i.photo && i.photoUrl && !known![i.photo] && !i.details.Color)
   const key = unread.map((i) => i.id).join()
   useEffect(() => {
@@ -50,7 +51,9 @@ export function useItemColors(items: Item[]): () => Record<string, string[]> {
         if (stopped) return
         known![i.photo!] = await read(i.photoUrl!).catch(() => [])
       }
-      if (unread.length) localStorage.setItem(KEY, JSON.stringify(known))
+      if (!unread.length) return
+      localStorage.setItem(KEY, JSON.stringify(known))
+      if (!stopped) showRead((n) => n + 1)
     })()
     return () => {
       stopped = true

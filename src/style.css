@@ -116,9 +116,10 @@ label input { font-weight: 400; font-size: 16px; }
 .dots .ico { stroke-width: 3.4; }
 .foot .dots { margin-right: -6px; }
 .dots:hover, .dots[aria-expanded='true'] { background: var(--tile); color: var(--ink); }
-.marks { position: absolute; right: 9px; top: 9px; display: flex; gap: 5px; }
-.marks i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
-.marks .ico { width: 16px; height: 16px; }
+/* One above the other at the edge, because the pieces leave the most room there. */
+.badges { position: absolute; right: 3px; top: 8px; display: flex; flex-direction: column-reverse; gap: 3px; }
+.badges i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--go); }
+.badges .ico { width: 14px; height: 14px; }
 .liked .ico { fill: currentColor; }
 .menu { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 190px; max-width: min(280px, calc(100vw - 16px)); padding: 6px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); }
 .menu:popover-open { display: grid; gap: 2px; }
@@ -404,12 +405,21 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .event > .ico:last-child { flex: none; width: 15px; height: 15px; opacity: 0.6; }
 .event > span { display: grid; }
 .coming { display: grid; gap: 8px; }
-.today > .weather { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; }
-.weather .box { width: 100%; max-width: 560px; }
 p > a { color: var(--go); }
+.today .top { flex-wrap: wrap; gap: 6px 24px; }
+.hello { display: contents; }
+.day-info { flex: 1 0 100%; }
+.today .coming { order: 1; flex: 1 0 100%; margin-top: 10px; }
+.day-info { display: grid; gap: 2px; font-weight: 500; }
+.today .day-info p { margin: 0; }
+.weather button { display: flex; align-items: center; gap: 6px; padding: 0; font-weight: 500; border-radius: 8px; }
+.weather button .ico { color: var(--go); }
 .weather b { font-weight: 600; }
-.weather > a { padding-left: 4px; }
-.today > .coming { display: flex; flex-wrap: wrap; margin-bottom: 18px; }
+.weather p { font-weight: 400; }
+.weather p a { font-size: 12px; color: inherit; text-decoration: none; white-space: nowrap; }
+.weather p a:hover { text-decoration: underline; }
+.place { max-width: 560px; margin-bottom: 18px; }
+.today .coming { display: flex; flex-wrap: wrap; }
 .months, .dates { display: grid; gap: 6px; }
 .months { grid-template-columns: repeat(6, 1fr); }
 .dates { grid-template-columns: repeat(7, 1fr); }
@@ -470,7 +480,6 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .today section { display: grid; gap: 12px; align-content: start; }
 .today > section { margin-top: 30px; }
 .today .grid { margin-top: 0; }
-.today .top p { margin-bottom: 4px; }
 .duo { display: grid; gap: 30px; margin-top: 22px; }
 .idea-fit { background: var(--t1); animation: show 0.3s ease-out; }
 .look-at { width: 100%; }
@@ -481,6 +490,16 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .fan span:nth-child(3) { background: var(--t3); transform: rotate(9deg) translate(-12px, 8px); }
 .today .open .fan span:nth-child(2) { box-shadow: 0 0 0 4px var(--field); }
 .fan svg { width: 100%; height: 100%; display: block; }
+
+/* insights */
+.insights section { margin-top: 30px; }
+.insights h2 + p { margin-top: 4px; }
+.bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; max-width: 640px; }
+.bars button { width: 100%; display: grid; grid-template-columns: 22px 72px minmax(0, 1fr) 3ch; align-items: center; gap: 12px; padding: 0 10px; border-radius: 14px; text-align: left; font-weight: 500; }
+.bars button:hover, .bars [aria-pressed='true'] { background: var(--tile); }
+.bars b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.track i { display: block; height: 12px; min-width: 6px; border-radius: 0 4px 4px 0; background: var(--go); }
 
 /* outfits */
 .flat { position: relative; aspect-ratio: 430 / 706; height: 100%; max-width: 100%; margin: auto; }
@@ -594,6 +613,13 @@ button.piece[aria-pressed='true'] { filter: drop-shadow(0 0 3px var(--ink)); }
   nav button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 50px; padding: 0 14px; font-size: 16px; }
   nav [aria-current] { background: var(--tile); }
   nav .home, nav .ideas, nav .friends, nav .tonews, nav .account { display: flex; gap: 12px; }
+  .today .top { align-items: flex-start; }
+  .today .top { flex-wrap: nowrap; }
+  .hello { display: block; }
+  .day-info { flex: none; text-align: right; }
+  .weather button { margin-left: auto; min-height: 34px; }
+  .weather p a { display: block; }
+  .place { margin-left: auto; }
   .today .open { height: min(54dvh, 480px); }
   .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
   .today .rows { grid-template-columns: repeat(6, minmax(0, 1fr)); }

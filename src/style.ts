@@ -28,7 +28,7 @@ export function fitsWeather(i: Item, { feels }: Weather): boolean {
   const told = seasonsOf(i)
   const now: Season[] = feels < 6 ? ['Winter', 'Fall'] : feels < 14 ? ['Winter', 'Fall', 'Spring'] : feels < 19 ? ['Spring', 'Fall'] : feels < 26 ? ['Spring', 'Summer'] : ['Summer']
   if (told.length) return told.some((s) => now.includes(s))
-  return !(feels < 16 && isWarm(i.kind)) && !(feels > 17 && isCold(i.kind))
+  return !(feels < 19 && isWarm(i.kind)) && !(feels > 17 && isCold(i.kind))
 }
 /** Whether a piece keeps the rain out. */
 export const isRainproof = (i: Item) => ['raincoat', 'windbreaker', 'parka', 'trench-coat', 'poncho', 'softshell-jacket', 'rain-boots'].includes(i.kind) || /\b(rain|waterproof|water-resistant)\b/i.test(textOf(i))

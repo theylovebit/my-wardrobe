@@ -33,37 +33,31 @@ interface Props {
   place?: Place
   now: Now
   region: Region
-  onSave: (place?: Place) => Promise<void>
+  /** Whether the choice of the city is open. */
+  open: boolean
+  onOpen: () => void
 }
 
-/** The weather of today in one line, and below it the choice of the city. */
-export function WeatherLine({ place, now, region, onSave }: Props) {
-  const [open, setOpen] = useState(false)
+/** The weather of today in a few words. A tap opens the choice of the city. */
+export function WeatherLine({ place, now, region, open, onOpen }: Props) {
   const { weather } = now
   return (
     <div className="weather" role="group" aria-label="Weather">
-      <button className={place ? 'event' : 'quiet with'} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button aria-expanded={open} onClick={onOpen}>
         {!place ? (
           <><Icon name="sun" />Add your city for the weather</>
         ) : weather ? (
-          <>
-            <Icon name={weather.sky} />
-            <span><b>{degrees(weather.high, region)} <span className="soft">{degrees(weather.low, region)}</span> {skyName(weather)}</b><span className="soft small">{place.name.split(',')[0]}. {advice(weather)}</span></span>
-          </>
+          <><Icon name={weather.sky} /><b>{degrees(weather.high, region)}</b> <span className="soft">{degrees(weather.low, region)}</span> {skyName(weather)}</>
         ) : (
-          <>
-            <Icon name="cloud" />
-            <span>{now.state === 'failed' ? 'No weather right now' : 'Looking up the weather…'}<span className="soft small">{place.name.split(',')[0]}</span></span>
-          </>
+          <><Icon name="cloud" />{now.state === 'failed' ? 'No weather right now' : 'Looking up the weather…'}</>
         )}
       </button>
-      {weather && !open && <a className="soft small" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a>}
-      {open && <PlaceForm place={place} onSave={onSave} onClose={() => setOpen(false)} />}
+      {weather && place && <p className="soft small">{place.name.split(',')[0]}. {advice(weather)} <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p>}
     </div>
   )
 }
 
-function PlaceForm({ place, onSave, onClose }: { place?: Place; onSave: Props['onSave']; onClose: () => void }) {
+export function PlaceForm({ place, onSave, onClose }: { place?: Place; onSave: (place?: Place) => Promise<void>; onClose: () => void }) {
   const [text, setText] = useState('')
   const [places, setPlaces] = useState<Place[]>()
   const [busy, setBusy] = useState(false)
@@ -90,7 +84,7 @@ function PlaceForm({ place, onSave, onClose }: { place?: Place; onSave: Props['o
   }
 
   return (
-    <form className="box" onSubmit={search}>
+    <form className="box place" onSubmit={search}>
       <label>
         Your city
         <input autoFocus maxLength={80} autoComplete="off" placeholder={place?.name ?? 'For example, Utrecht'} value={text} onChange={(e) => setText(e.target.value)} />

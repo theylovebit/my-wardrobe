@@ -53,7 +53,7 @@ export function Card({ name, note, liked, posted, actions, className, onOpen, ch
       <button className="tile" aria-labelledby={id} aria-description={posted ? 'Posted' : undefined} onClick={onOpen}>
         {children}
         {(liked || posted) && (
-          <span className="marks">
+          <span className="badges">
             {posted && <i className="posted" title="Posted"><Icon name="send" /></i>}
             {liked && <i className="liked"><Icon name="heart" /></i>}
           </span>

@@ -1,6 +1,12 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 49,
+    date: '2026-12-27',
+    name: 'Insights',
+    changes: ['Your wardrobe has a new page called Insights: what you wear most, which pieces deserve another turn, and which colors you own a lot of. Tap a color to see its pieces.', 'On Today, the date and the weather sit together in the corner, small and tidy.', 'The heart and the post icon on your fits sit in the corner, so they no longer cover a cap.'],
+  },
+  {
     version: 48,
     date: '2026-12-27',
     name: 'Weather and backup',
