@@ -1,5 +1,5 @@
-import type { Counts, Vote } from '../data/social'
 import { useState } from 'react'
+import type { Counts, Vote } from '../data/social'
 import type { PieceFacts, Post } from '../post'
 import { Icon } from './bits'
 import { tint } from './Cards'
@@ -20,52 +20,51 @@ interface Props {
   /** What is in the two fits, where the post itself doesn't know. */
   pieces?: [PieceFacts[], PieceFacts[]]
 }
-/** Two fits, held like a hand of cards. A tap says which one is better. */
+/** Two fits, held like a hand of cards, and below or beside them what people chose. A tap says which one is better. */
 export function Question({ post, vote, counts, busy, onVote, pieces }: Props) {
   const [front, setFront] = useState<Vote>()
   const ahead = onVote ? vote : front
   const second = post.second!
   const all = counts ? counts[0] + counts[1] : 0
-  const side = (n: Vote) => {
-    const name = second.names[n - 1]!
-    const picture = n === 1 ? post : second
-    const inside = (
-      <>
-        <Postcard picture={picture} tint={sideTint(post.id, n)}>{vote === n && <i className="chosen"><Icon name="check" /></i>}</Postcard>
-        <strong>{name}</strong>
-        {counts && (
-          <>
-            <span className="track"><i style={{ width: `${all ? (counts[n - 1]! / all) * 100 : 0}%` }} /></span>
-            <span className="soft small">{votes(counts[n - 1]!)}</span>
-          </>
-        )}
-      </>
-    )
-    return (
-      <button
-        key={n}
-        type="button"
-        aria-label={`${onVote ? 'Choose' : 'Look at'} ${name}${counts ? `, ${votes(counts[n - 1]!)}` : ''}`}
-        aria-pressed={ahead === n}
-        disabled={busy}
-        onClick={() => (onVote ? vote !== n && onVote(n) : setFront(front === n ? undefined : n))}
-      >
-        {inside}
-      </button>
-    )
-  }
   const known = [post.pieces, second.pieces ?? []].map((p, i) => (p.length ? p : pieces?.[i] ?? []))
   const inFront = ahead ? known[ahead - 1]! : []
   return (
-    <div className="question">
-      <div role="group" aria-label={post.name}>{side(1)}{side(2)}</div>
-      {onVote && !vote && <p className="soft small">Tap the one you like more.</p>}
-      {!onVote && !front && <p className="soft small">Tap a fit to see what’s in it.</p>}
-      {ahead && inFront.length > 0 && (
-        <ul className="wrap inside" aria-label={`In ${second.names[ahead - 1]}`} key={ahead}>
-          {inFront.map((p, i) => <li key={i} className="tag">{[p.color, p.brand, p.type].filter(Boolean).join(' ')}</li>)}
-        </ul>
-      )}
-    </div>
+    <>
+      <div className="frame">
+        <div className="question" role="group" aria-label={post.name}>
+          {([1, 2] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${onVote ? 'Choose' : 'Look at'} ${second.names[n - 1]}${counts ? `, ${votes(counts[n - 1]!)}` : ''}`}
+              aria-pressed={ahead === n}
+              disabled={busy}
+              onClick={() => (onVote ? vote !== n && onVote(n) : setFront(front === n ? undefined : n))}
+            >
+              <Postcard picture={n === 1 ? post : second} tint={sideTint(post.id, n)}>{vote === n && <i className="chosen"><Icon name="check" /></i>}</Postcard>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="answers">
+        {!ahead && <p className="soft">{onVote ? 'Tap the one you like more.' : 'Tap a fit to see what’s in it.'}</p>}
+        {counts && (
+          <div className="result" aria-hidden="true">
+            {counts.map((c, i) => (
+              <div key={i}>
+                <strong>{second.names[i]}</strong>
+                <span className="soft small">{votes(c)}</span>
+                <span className="track"><i style={{ width: `${all ? (c / all) * 100 : 0}%` }} /></span>
+              </div>
+            ))}
+          </div>
+        )}
+        {ahead && inFront.length > 0 && (
+          <ul className="wrap inside" aria-label={`In ${second.names[ahead - 1]}`} key={ahead}>
+            {inFront.map((p, i) => <li key={i} className="tag">{[p.color, p.brand, p.type].filter(Boolean).join(' ')}</li>)}
+          </ul>
+        )}
+      </div>
+    </>
   )
 }

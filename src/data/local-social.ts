@@ -109,7 +109,7 @@ export class LocalSocial implements Social {
     return { faces: { ...w.faces, [id]: { ...w.faces[id], me: on ? [...mine, face] : mine } } }
   })
   async post(id: string) {
-    return this.posts(this.visible(this.world)).find((p) => p.id === id)
+    return this.posts([this.own, ...this.visible(this.world)]).find((p) => p.id === id)
   }
   comments = async (postId: string) => this.under(postId)
   private under(postId: string): Comment[] {

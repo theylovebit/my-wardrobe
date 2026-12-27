@@ -1,17 +1,21 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import type { Someone } from '../data/social'
+import type { Covered } from '../covers'
+import type { FriendPost, Social, Someone } from '../data/social'
 import type { Outfit } from '../outfit'
-import { pictureOfFit, type Post, type PostPiece, postOf } from '../post'
+import { pictureOfFit, pinnedFirst, type Post, type PostPiece, postOf } from '../post'
 import { Arrange } from './Arrange'
 import { useFreshBackground } from './Backdrop'
-import { Icon, messageOf, Sheet } from './bits'
+import { Chip, Icon, keepPlace, messageOf, Sheet } from './bits'
 import { backOf, Card, tint, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
-import { Avatar, EditProfile } from './Profile'
+import { EditProfile } from './Profile'
+import { ProfileHead } from './ProfileHead'
 import { Postcard } from './Postcard'
 import { Question, sideTint } from './Question'
+import { PostedBy } from './Reacts'
 import { ScanPost } from './Scan'
+import { useBack } from './useBack'
 
 export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Action => ({
   name: 'Delete post',
@@ -22,7 +26,10 @@ export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Acti
   },
 })
 
-export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note?: (p: Post) => string; actions?: (p: Post) => Action[]; onOpen: (id: string) => void }) {
+export const pinPost = (p: Post, data: WardrobeData): Action => ({ name: p.pinned_at ? 'Unpin' : 'Pin to the top', run: () => data.pinPost(p, !p.pinned_at) })
+
+/** `pins` marks the posts that stay at the top. */
+export function PostGrid({ posts, pins, note, actions, onOpen }: { posts: Post[]; pins?: boolean; note?: (p: Post) => string; actions?: (p: Post) => Action[]; onOpen: (id: string) => void }) {
   const tints = tintsFor(posts.map((p) => p.id))
   return (
     <div className="grid rows">
@@ -33,56 +40,93 @@ export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note
           ) : (
             <Postcard picture={p} tint={tints[n]!} />
           )}
+          {pins && p.pinned_at && <i className="pin" title="Pinned"><Icon name="pin" /></i>}
         </Card>
       ))}
     </div>
   )
 }
 
-export function PostSheet({ post, actions, talk, choices, onClose, children }: { post: Post; actions?: Action[]; /** What people say about it. */ talk?: ReactNode; /** The two fits of a question, unless they are only to look at. */ choices?: ReactNode; onClose: () => void; children?: ReactNode }) {
+interface SheetProps {
+  post: Post
+  /** Who it is from. */
+  by?: ReactNode
+  actions?: Action[]
+  /** The buttons below the fit. */
+  marks?: ReactNode
+  /** What people say about it. */
+  talk?: ReactNode
+  /** The two fits of a question, unless they are only to look at. */
+  choices?: ReactNode
+  onClose: () => void
+  children?: ReactNode
+}
+/** An opened post: the fit is large, and the talk is beside it where there is room. */
+export function PostSheet({ post, by, actions, marks, talk, choices, onClose, children }: SheetProps) {
   const [shown, setShown] = useState(-1)
   return (
-    <Sheet title={post.name} onClose={onClose} action={actions && <Menu actions={actions} />}>
-      <div className={post.second ? 'split' : 'split opened'}>
-        {post.second ? choices ?? <Question post={post} /> : <ScanPost post={post} shown={shown} onShow={setShown} />}
-        <div className="stack">
-          {children}
-          <div className="said">
-            {post.caption && <p className="about">{post.caption}</p>}
-            <p className="soft small">Posted on {new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-          </div>
-          {talk}
-        </div>
+    <Sheet title={post.name} className="viewer" head={by ?? <span />} onClose={onClose} action={actions && <Menu actions={actions} />}>
+      {post.second ? choices || <Question post={post} /> : <div className="frame" style={{ background: tint(post.id) }}><ScanPost post={post} shown={shown} onShow={setShown} /></div>}
+      {marks}
+      <div className="words">
+        <h2>{post.name}</h2>
+        {post.caption && <p>{post.caption}</p>}
+        {children}
       </div>
+      {talk}
     </Sheet>
   )
 }
 
-/** Someone's profile as other people see it. Without posts, it is private to whoever is looking. */
-export function PersonView({ person, followsYou, posts, onOpen, children }: { person: Pick<Someone, 'username' | 'name' | 'photoUrl' | 'open'> & { about: string }; followsYou?: boolean; posts?: Post[]; onOpen: (id: string) => void; children?: ReactNode }) {
+type Visited = Pick<Someone, 'username' | 'name' | 'photoUrl' | 'open'> & Covered & { about: string }
+interface ViewProps {
+  person: Visited
+  followsYou?: boolean
+  /** Without posts, the profile is private to whoever is looking. */
+  posts?: Post[]
+  /** Only what the person shows, and only if there is any. */
+  saved?: Post[]
+  favorites?: Post[]
+  /** Stands beside the name. */
+  follow?: ReactNode
+  onOpen: (id: string) => void
+}
+/** Someone's profile as other people see it. */
+export function PersonView({ person, followsYou, posts, saved = [], favorites = [], follow, onOpen }: ViewProps) {
+  const [tab, setPicked] = useState<'posts' | 'saved' | 'favorites'>('posts')
+  const setTab = (next: typeof tab) => {
+    keepPlace()
+    setPicked(next)
+  }
+  const shown = tab === 'saved' && saved.length ? saved : tab === 'favorites' && favorites.length ? favorites : posts
   return (
     <>
-      <div className="person">
-        <Avatar url={person.photoUrl} />
-        <div>
-          <h2>{person.name || person.username}</h2>
-          <p className="soft">@{person.username}</p>
-          <div className="wrap standing">
+      <ProfileHead
+        person={person}
+        beside={follow}
+        facts={
+          <>
             <span className="tag"><Icon name={person.open ? 'globe' : 'lock'} />{person.open ? 'Public' : 'Private'}</span>
             {followsYou && <span className="tag">Follows you</span>}
-          </div>
+          </>
+        }
+        about={posts && person.about}
+      />
+      {posts && saved.length + favorites.length > 0 && (
+        <div className="shelves">
+          <Chip on={shown === posts} onClick={() => setTab('posts')}>Posts</Chip>
+          {saved.length > 0 && <Chip on={shown === saved} onClick={() => setTab('saved')}>Saved</Chip>}
+          {favorites.length > 0 && <Chip on={shown === favorites} onClick={() => setTab('favorites')}>Favorites</Chip>}
         </div>
-        {posts && person.about && <p className="about">{person.about}</p>}
-        {children}
-      </div>
-      {!posts ? (
+      )}
+      {!shown ? (
         <div className="center closed">
           <Icon name="lock" />
           <p>This profile is private.</p>
           <p className="soft">Only followers can see the description and the posts.</p>
         </div>
-      ) : posts.length ? (
-        <PostGrid posts={posts} onOpen={onOpen} />
+      ) : shown.length ? (
+        <PostGrid key={tab} posts={shown === posts ? pinnedFirst(shown) : shown} pins={shown === posts} onOpen={onOpen} />
       ) : (
         <p className="center soft">No posts yet.</p>
       )}
@@ -90,22 +134,47 @@ export function PersonView({ person, followsYou, posts, onOpen, children }: { pe
   )
 }
 
-/** Shows people their own profile through someone else's eyes. */
-export function AsOthers({ data, onClose }: { data: WardrobeData; onClose: () => void }) {
+/** Shows people their own profile through someone else's eyes, as the page that others get. */
+export function AsOthers({ data, social, onClose }: { data: WardrobeData; social: Social; onClose: () => void }) {
   const [who, setWho] = useState<'follower' | 'other'>('other')
   const [openId, setOpenId] = useState<string>()
-  const post = data.posts.find((p) => p.id === openId)
-  const sees = who === 'follower' || data.profile.open
+  const [shows, setShows] = useState({ saved: false, favorites: false })
+  const [kept, setKept] = useState<FriendPost[]>([])
+  useBack(onClose)
+  useEffect(() => {
+    scrollTo(0, 0)
+    social.shown().then((s) => {
+      setShows(s)
+      if (s.saved) return social.saved().then(setKept)
+    }).catch(() => {})
+  }, [social])
+  const follower = who === 'follower'
+  const loved = new Set(data.outfits.filter((o) => o.favorite).map((o) => o.id))
+  const post = [...data.posts, ...kept].find((p) => p.id === openId)
   return (
-    <Sheet title="How others see you" onClose={onClose}>
-      <div className="switch" role="group" aria-label="Who is looking">
-        <button aria-pressed={who === 'other'} onClick={() => setWho('other')}>Everyone else</button>
-        <button aria-pressed={who === 'follower'} onClick={() => setWho('follower')}>A follower</button>
+    <>
+      <div className="lookbar">
+        <strong>How others see you</strong>
+        <div className="switch" role="group" aria-label="Who is looking">
+          <button aria-pressed={!follower} onClick={() => setWho('other')}>Everyone else</button>
+          <button aria-pressed={follower} onClick={() => setWho('follower')}>A follower</button>
+        </div>
+        <button className="main" onClick={onClose}>Done</button>
       </div>
-      <PersonView person={{ ...data.profile, username: data.profile.username ?? '', open: !!data.profile.open }} posts={sees ? data.posts : undefined} onOpen={setOpenId} />
-      <p className="soft small">Your wardrobe, measurements, lists and calendar are never shown to anyone.</p>
-      {post && <PostSheet post={post} onClose={() => setOpenId(undefined)} />}
-    </Sheet>
+      <div className="page profile">
+        <PersonView
+          key={who}
+          person={{ ...data.profile, username: data.profile.username ?? '', open: !!data.profile.open }}
+          posts={follower || data.profile.open ? data.posts : undefined}
+          saved={follower && shows.saved ? kept : undefined}
+          favorites={follower && shows.favorites ? data.posts.filter((p) => p.outfit_id && loved.has(p.outfit_id)) : undefined}
+          follow={<span className={follower ? 'quiet with fake' : 'main fake'}>{follower ? <><Icon name="check" />Following</> : data.profile.open ? 'Follow' : 'Ask to follow'}</span>}
+          onOpen={setOpenId}
+        />
+        <p className="soft small">Your wardrobe, measurements, lists and calendar are never shown to anyone.</p>
+        {post && <PostSheet post={post} by={<PostedBy who={{ ...data.profile, username: data.profile.username ?? '', ...(post as Partial<FriendPost>).by }} at={post.created_at} />} onClose={() => setOpenId(undefined)} />}
+      </div>
+    </>
   )
 }
 

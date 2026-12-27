@@ -1,16 +1,20 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
-import { ago } from '../ago'
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { googleIsOn } from '../data/supabase'
-import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Social, type Someone } from '../data/social'
-import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
-import { tintsFor } from './Cards'
+import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Peek, type Social, type Someone } from '../data/social'
+import { hasBackground } from '../post'
 import { canAsk } from './actions'
+import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
+import { backOf, tint, tintsFor } from './Cards'
+import { CommentForm, Said } from './Comments'
 import type { WardrobeData } from './data'
-import { type Action, Menu } from './Menu'
-import { FriendPostSheet, useMarks } from './Person'
+import { Flat } from './Flat'
+import { type Action, Menu, MenuButton } from './Menu'
+import { OwnPostSheet } from './OwnPost'
+import { FriendPostSheet, withOwn } from './Person'
 import { InThisFit, Postcard } from './Postcard'
 import { Avatar, EditProfile } from './Profile'
 import { Question } from './Question'
+import { PostedBy, Reacts, useMarks } from './Reacts'
 
 /** How often to look for something new while the app is open. */
 const LOOK_AGAIN = 2 * 60_000
@@ -75,72 +79,126 @@ export const blockAction = (who: Someone, social: Social, done: () => unknown): 
   },
 })
 
-/** Everyone who waits for an answer. */
-export function Requests({ friends, social, onPerson }: { friends: Friendships; social: Social; onPerson: (id: string) => void }) {
+/** Answers someone who wants to follow. */
+export function useAnswers(friends: Friendships, social: Social) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  if (!friends.requests.length) return null
-  const answer = async (job: () => Promise<void>) => {
+  const answer = (job: (id: string) => Promise<void>) => async (id: string) => {
     setBusy(true)
     setProblem('')
     try {
-      await job()
+      await job(id)
       await friends.reload()
     } catch (e) {
       setProblem(messageOf(e))
     }
     setBusy(false)
   }
+  return { busy, problem, accept: answer(social.accept), decline: answer(social.removeFollower), follow: answer(social.follow) }
+}
+
+/** Everyone who waits for an answer. */
+export function Requests({ friends, social, onPerson }: { friends: Friendships; social: Social; onPerson?: (id: string) => void }) {
+  const { busy, problem, accept, decline } = useAnswers(friends, social)
+  if (!friends.requests.length) return null
   return (
-    <section className="asks">
-      <h2>Follow requests</h2>
-      <p className="soft small">They see your description and posts once you accept. They aren’t told if you decline.</p>
+    <section className="asks" aria-label="Follow requests">
       {problem && <p className="problem" role="alert">{problem}</p>}
       <ul className="humans">
         {friends.requests.map((who) => (
-          <PersonRow key={who.id} who={who} onOpen={() => onPerson(who.id)}>
+          <PersonRow key={who.id} who={who} note="wants to follow you" onOpen={onPerson && (() => onPerson(who.id))}>
             <div className="acts">
-              <button className="quiet" disabled={busy} aria-label={`Decline ${who.username}`} onClick={() => void answer(() => social.removeFollower(who.id))}>Decline</button>
-              <button className="main" disabled={busy} aria-label={`Accept ${who.username}`} onClick={() => void answer(() => social.accept(who.id))}>Accept</button>
+              <button className="quiet" disabled={busy} aria-label={`Decline ${who.username}`} onClick={() => void decline(who.id)}>Decline</button>
+              <button className="main" disabled={busy} aria-label={`Accept ${who.username}`} onClick={() => void accept(who.id)}>Accept</button>
             </div>
           </PersonRow>
         ))}
       </ul>
+      <p className="soft small">They see your description and posts once you accept. They aren’t told if you decline.</p>
     </section>
   )
 }
 
-/** One post in the feed, big enough to enjoy without opening it. */
+/** One post in the feed. On a wide page, the fit is on the left and everything about it on the right. */
 function FeedPost({ post, tint, social, onChange, onOpen, onPerson }: { post: FriendPost; tint: string; social: Social; onChange: (p: FriendPost) => void; onOpen: () => void; onPerson: () => void }) {
-  const { busy, problem, like, save, vote } = useMarks(post, social, onChange)
+  const marks = useMarks(post, social, onChange)
+  const now = useRef(post)
+  now.current = post
+  const latest = post.second ? post.latest.slice(-1) : post.latest
+  const sent = async () => {
+    const all = await social.comments(post.id)
+    onChange({ ...now.current, comments: all.length, latest: all.slice(-2) })
+  }
   return (
-    <article className="card feedpost" aria-label={post.name}>
-      <button className="open-person" onClick={onPerson}>
-        <Avatar url={post.by.photoUrl} />
-        <span><strong>{post.by.name || post.by.username}</strong><span className="soft small">{ago(post.created_at)}</span></span>
-      </button>
-      {post.second && <h3>{post.name}</h3>}
+    <article className="feedpost" aria-label={post.name}>
+      <PostedBy who={post.by} name={post.mine ? 'You' : undefined} at={post.created_at} onOpen={onPerson} />
       {post.second ? (
-        <Question post={post} vote={post.vote} counts={post.counts} busy={busy === 'vote'} onVote={vote} />
+        <Question post={post} vote={post.vote} counts={post.counts} busy={marks.busy === 'vote'} onVote={post.mine ? undefined : marks.vote} />
       ) : (
-        <div className="onpost">
-          <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
-            <Postcard picture={post} tint={tint} />
-          </button>
+        <div className="frame" style={{ background: tint }}>
+          <button className="look-at" aria-label={`Open ${post.name}`} onClick={onOpen}><Postcard picture={post} tint="none" /></button>
           <InThisFit post={post} />
         </div>
       )}
-      <div className="reacts">
-        <button className="icon bare heart" aria-label="Like" aria-pressed={post.liked} disabled={busy === 'liked'} onClick={like}><Icon name="heart" /></button>
-        <button className="icon bare talk" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
-        <button className="icon bare heart" aria-label="Save" aria-pressed={post.saved} disabled={busy === 'saved'} onClick={save}><Icon name="mark" /></button>
-      </div>
       <div className="words">
-        {!post.second && <strong>{post.name}</strong>}
+        <h2>{post.name}</h2>
         {post.caption && <p>{post.caption}</p>}
       </div>
-      {problem && <p className="problem" role="alert">{problem}</p>}
+      <Reacts post={post} marks={marks}>
+        <button className="talks" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
+      </Reacts>
+      <div className="talk">
+        {latest.length ? (
+          <>
+            {post.comments > latest.length && <button className="link" onClick={onOpen}>See all {post.comments} comments</button>}
+            <ul>{latest.map((c) => <li key={c.id}><Said comment={c} /></li>)}</ul>
+          </>
+        ) : (
+          <p className="soft">{post.mine ? 'No comments yet.' : 'No comments yet. Be the first to say something.'}</p>
+        )}
+        <CommentForm postId={post.id} social={social} hint={post.mine ? 'Answer your friends' : undefined} onSent={sent} />
+      </div>
     </article>
+  )
+}
+
+/** After this long, a post is not new anymore, even if it was never opened. */
+const NEW_FOR = 14 * 24 * 3600_000
+
+/** Friends as round pictures. A ring says that there is a post one hasn't opened yet. */
+function Stories({ people, posts, seen, onOpen }: { people: Someone[]; posts: FriendPost[]; seen: Record<string, string>; onOpen: (who: Someone, newest?: FriendPost) => void }) {
+  const all = people.map((who) => {
+    const newest = posts.find((p) => p.by.id === who.id)
+    const at = newest ? Date.parse(newest.created_at) : 0
+    return { who, newest, at, fresh: at > Date.now() - NEW_FOR && at > (Date.parse(seen[who.id] ?? '') || 0) }
+  }).sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.at - a.at)
+  return (
+    <div className="stories" role="group" aria-label="Your friends">
+      {all.map(({ who, newest, fresh }) => (
+        <button key={who.id} className={fresh ? 'fresh' : undefined} aria-label={`${who.name || who.username}${fresh ? ', new post' : ''}`} onClick={() => onOpen(who, newest)}>
+          <Avatar url={who.photoUrl} />
+          <span>{who.name || who.username}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Someone as a card, with their newest fits. */
+function PersonCard({ who, note, peeks = [], onOpen, children }: { who: Someone; note?: string; peeks?: Peek[]; onOpen: () => void; children: ReactNode }) {
+  return (
+    <li className="friend">
+      <button className="peeks" aria-label={`Open the profile of ${who.name || who.username}`} onClick={onOpen}>
+        {[0, 1, 2].map((i) => {
+          const p = peeks[i]
+          return <span key={i} className={p && hasBackground(p) ? 'whole' : undefined} style={{ background: tint(p?.id ?? who.id + i) }}>{p?.photoUrl && <img src={p.photoUrl} alt="" loading="lazy" />}</span>
+        })}
+      </button>
+      <Avatar url={who.photoUrl} />
+      <strong>{who.name || who.username}</strong>
+      <span className="soft small">@{who.username}{note && `, ${note}`}</span>
+      <div className="acts">{children}</div>
+    </li>
   )
 }
 
@@ -149,16 +207,18 @@ interface Props {
   social: Social
   friends: Friendships
   onPerson: (id: string) => void
+  /** Opens the person's own profile. */
+  onMe: () => void
   /** Opens the question about two fits. */
   onAsk: () => void
 }
-export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
+export function Friends({ data, social, friends, onPerson, onMe, onAsk }: Props) {
   const { circle, reload } = friends
-  /** On a phone there is room for only one of them. */
-  const [tab, setTab] = useState<'posts' | 'people'>('posts')
+  const [tab, setTab] = useState<'feed' | 'people'>(() => (history.state?.people ? 'people' : 'feed'))
   const [text, setText] = useState('')
   const [found, setFound] = useState<Someone[]>()
-  const [posts, setPosts] = useState<FriendPost[]>()
+  const [loaded, setPosts] = useState<FriendPost[]>()
+  const [peeks, setPeeks] = useState<Record<string, Peek[]>>({})
   const [older, setOlder] = useState(false)
   const [openId, setOpenId] = useState<string>()
   const [sheet, setSheet] = useState<'invite' | 'username'>()
@@ -166,6 +226,7 @@ export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const { username } = data.profile
+  const posts = loaded && withOwn(loaded, data.posts)
 
   const run = useCallback(async (job: () => Promise<unknown>) => {
     setProblem('')
@@ -188,6 +249,10 @@ export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
   useEffect(() => {
     if (username) void run(refresh)
   }, [username, run, refresh])
+  const known = [...circle.following, ...circle.followers].map((l) => l.who.id).sort().join()
+  useEffect(() => {
+    if (tab === 'people' && known) social.peeks([...new Set(known.split(','))]).then(setPeeks, () => {})
+  }, [tab, known, social])
   useEffect(() => {
     if (text.trim().length < 2) return setFound(undefined)
     let old = false
@@ -209,23 +274,49 @@ export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
     })
     setBusy(false)
   }
-  const post = posts?.find((p) => p.id === openId)
   const change = (p: FriendPost) => setPosts((all) => all?.map((x) => (x.id === p.id ? p : x)))
   const tints = tintsFor(posts?.map((p) => p.id) ?? [])
   const followsMe = new Set(circle.followers.filter((f) => f.accepted).map((f) => f.who.id))
   const iFollow = new Set(circle.following.map((f) => f.who.id))
+  const accepted = circle.following.filter((f) => f.accepted).map((f) => f.who)
   const onlyFollowers = circle.followers.filter((f) => f.accepted && !iFollow.has(f.who.id))
-  const noteOn = (id: string) => (circle.following.some((f) => f.who.id === id && f.accepted) ? 'you follow' : iFollow.has(id) ? 'asked' : followsMe.has(id) ? 'follows you' : undefined)
+  const noteOn = (id: string) => (accepted.some((w) => w.id === id) ? 'you follow' : iFollow.has(id) ? 'asked' : followsMe.has(id) ? 'follows you' : undefined)
   const removeAction = (who: Someone): Action => ({ name: 'Remove follower', ask: `Remove @${who.username}? They stop seeing what only followers see, and aren’t told.`, yes: 'Remove', run: async () => { await social.removeFollower(who.id); await refresh() } })
 
+  /** Opens a post, and takes the ring off if it is the newest one of that friend. */
+  function openPost(p: FriendPost) {
+    setOpenId(p.id)
+    const seen = data.settings.seen ?? {}
+    if (p.mine || Date.parse(seen[p.by.id] ?? '') >= Date.parse(p.created_at)) return
+    const still = Object.fromEntries(Object.entries(seen).filter(([id]) => iFollow.has(id)))
+    // It is only a ring, so nobody needs to hear about it if this fails.
+    data.saveSettings({ ...data.settings, seen: { ...still, [p.by.id]: p.created_at } }).catch(() => {})
+  }
+  const post = posts?.find((p) => p.id === openId)
+  const pair = data.outfits.filter(canAsk).slice(0, 2)
+  const show = (next: typeof tab) => {
+    setTab(next)
+    setText('')
+    // Coming back from someone's profile leads to the same tab.
+    history.replaceState({ ...history.state, people: next === 'people' }, '')
+  }
+
   return (
-    <div className="page">
+    <div className="page friendspage">
       <header className="top">
         <h1>Friends</h1>
-        <div className="acts">
-          {owner && <button className="quiet" onClick={() => setSheet('invite')}>Invite friends</button>}
-          {username && data.outfits.filter(canAsk).length > 1 && <button className="quiet" onClick={onAsk}><Icon name="shirt" />Which one?</button>}
-        </div>
+        {username && (
+          <div className="switch" role="group" aria-label="What to show">
+            <button aria-pressed={tab === 'feed'} onClick={() => show('feed')}>Feed</button>
+            <button aria-pressed={tab === 'people'} aria-label={friends.requests.length ? 'People, someone wants to follow you' : 'People'} onClick={() => show('people')}>People{friends.requests.length > 0 && <i />}</button>
+          </div>
+        )}
+        {(tab === 'people' || !username) && (
+          <div className="find">
+            {username && <input type="search" placeholder="Find people by name or username" aria-label="Find people" value={text} onChange={(e) => setText(e.target.value)} />}
+            {owner && <button className="quiet" onClick={() => setSheet('invite')}>Invite friends</button>}
+          </div>
+        )}
       </header>
       {(problem || friends.problem) && <p className="problem" role="alert">{problem || friends.problem}</p>}
       {!username ? (
@@ -237,96 +328,108 @@ export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
             <button className="main" onClick={() => setSheet('username')}>Choose a username</button>
           </div>
         )
+      ) : tab === 'people' ? (
+        found ? (
+          found.length ? (
+            <ul className="humans people-search">{found.map((w) => <PersonRow key={w.id} who={w} note={noteOn(w.id)} onOpen={() => onPerson(w.id)} />)}</ul>
+          ) : (
+            <p className="center soft">Nobody here is called “{text.trim()}”.</p>
+          )
+        ) : (
+          <>
+            <Requests friends={friends} social={social} onPerson={onPerson} />
+            <section>
+              <h2>You follow</h2>
+              {circle.following.length ? (
+                <ul className="crowd">
+                  {circle.following.map(({ who, accepted }) => (
+                    <PersonCard key={who.id} who={who} peeks={peeks[who.id]} note={!accepted ? 'asked' : followsMe.has(who.id) ? 'follows you too' : undefined} onOpen={() => onPerson(who.id)}>
+                      <button className="quiet" onClick={() => onPerson(who.id)}>See profile</button>
+                      <MenuButton actions={[{ name: accepted ? 'Unfollow' : 'Take back the request', run: act(() => social.unfollow(who.id)) }, ...(followsMe.has(who.id) ? [removeAction(who)] : []), blockAction(who, social, refresh)]}>{accepted ? 'Following' : 'Asked'}</MenuButton>
+                    </PersonCard>
+                  ))}
+                </ul>
+              ) : (
+                <p className="soft">Nobody yet. Find people with the search above.</p>
+              )}
+            </section>
+            {onlyFollowers.length > 0 && (
+              <section>
+                <h2>{circle.following.length ? 'Also follow you' : 'Follow you'}</h2>
+                <ul className="crowd">
+                  {onlyFollowers.map(({ who }) => (
+                    <PersonCard key={who.id} who={who} peeks={peeks[who.id]} onOpen={() => onPerson(who.id)}>
+                      <button className="main" disabled={busy} aria-label={`Follow ${who.username} back`} onClick={act(() => social.follow(who.id))}>Follow back</button>
+                      <Menu actions={[removeAction(who), blockAction(who, social, refresh)]} />
+                    </PersonCard>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {circle.blocked.length > 0 && (
+              <section>
+                <h2>Blocked</h2>
+                <ul className="humans people-search">
+                  {circle.blocked.map((who) => (
+                    <PersonRow key={who.id} who={who}><button className="quiet" disabled={busy} onClick={act(() => social.unblock(who.id))}>Unblock</button></PersonRow>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )
       ) : (
         <>
-          <div className="find people-search">
-            <input type="search" placeholder="Find people by name or username" aria-label="Find people" value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-          {found ? (
-            found.length ? (
-              <ul className="humans people-search">{found.map((w) => <PersonRow key={w.id} who={w} note={noteOn(w.id)} onOpen={() => onPerson(w.id)} />)}</ul>
-            ) : (
-              <p className="center soft">Nobody here is called “{text.trim()}”.</p>
-            )
-          ) : (
-            <>
-              <Requests friends={friends} social={social} onPerson={onPerson} />
-              <div className="switch phone" role="group" aria-label="What to show">
-                <button aria-pressed={tab === 'posts'} onClick={() => setTab('posts')}>Posts</button>
-                <button aria-pressed={tab === 'people'} onClick={() => setTab('people')}>People</button>
-              </div>
-              <div className="social" data-tab={tab}>
-                <section aria-label="Posts">
-                  {posts?.length ? (
-                    <>
-                      <div className="feed">
-                        {posts.map((p, n) => <FeedPost key={p.id} post={p} tint={tints[n]!} social={social} onChange={change} onOpen={() => setOpenId(p.id)} onPerson={() => onPerson(p.by.id)} />)}
-                      </div>
-                      {older && (
-                        <div className="btns tools"><button className="quiet" disabled={busy} onClick={async () => {
-                          setBusy(true)
-                          await run(async () => {
-                            const more = await social.feed(posts.at(-1)!.created_at)
-                            setPosts([...posts, ...more])
-                            setOlder(more.length === PAGE)
-                          })
-                          setBusy(false)
-                        }}>Show older posts</button></div>
-                      )}
-                    </>
-                  ) : (
-                    posts && (
-                      <div className="center">
-                        <Drawn pieces={['tee', 'pullover', 'sneakers']} />
-                        <p className="soft">{circle.following.some((f) => f.accepted) ? 'The people you follow haven’t posted yet.' : 'Posts from people you follow show up here. Find someone with the search above.'}</p>
-                      </div>
-                    )
-                  )}
-                </section>
-                <aside aria-label="People">
-                  <People title="You follow" empty="Nobody yet. Find people with the search above.">
-                    {circle.following.map(({ who, accepted }) => (
-                      <PersonRow key={who.id} who={who} note={!accepted ? 'asked' : followsMe.has(who.id) ? 'follows you too' : undefined} onOpen={() => onPerson(who.id)}>
-                        <Menu actions={[{ name: accepted ? 'Unfollow' : 'Take back the request', run: act(() => social.unfollow(who.id)) }, ...(followsMe.has(who.id) ? [removeAction(who)] : []), blockAction(who, social, refresh)]} />
-                      </PersonRow>
-                    ))}
-                  </People>
-                  {onlyFollowers.length > 0 && (
-                    <People title={circle.following.length ? 'Also follow you' : 'Follow you'}>
-                      {onlyFollowers.map(({ who }) => (
-                        <PersonRow key={who.id} who={who} onOpen={() => onPerson(who.id)}>
-                          <button className="quiet" disabled={busy} aria-label={`Follow ${who.username} back`} onClick={act(() => social.follow(who.id))}>Follow back</button>
-                          <Menu actions={[removeAction(who), blockAction(who, social, refresh)]} />
-                        </PersonRow>
-                      ))}
-                    </People>
-                  )}
-                  {circle.blocked.length > 0 && (
-                    <People title="Blocked">
-                      {circle.blocked.map((who) => (
-                        <PersonRow key={who.id} who={who}><button className="quiet" disabled={busy} onClick={act(() => social.unblock(who.id))}>Unblock</button></PersonRow>
-                      ))}
-                    </People>
-                  )}
-                </aside>
-              </div>
-            </>
+          {(accepted.length > 0 || pair.length > 1) && (
+            <div className="crown">
+              {accepted.length > 0 && <Stories people={accepted} posts={posts ?? []} seen={data.settings.seen ?? {}} onOpen={(who, newest) => (newest ? openPost(newest) : onPerson(who.id))} />}
+              {pair.length > 1 && (
+                <button className="askcard" onClick={onAsk}>
+                  <span className="hand" aria-hidden="true">
+                    {pair.map((o) => <span key={o.id} style={{ background: backOf(o, tint(o.id)) }}><Flat pieces={o.pieces} layout={o.layout} items={data.items!} types={data.types} /></span>)}
+                  </span>
+                  <span><strong>Can’t decide?</strong> <span>Show your friends two fits and let them pick.</span></span>
+                </button>
+              )}
+            </div>
+          )}
+          {posts && !accepted.length && (
+            <div className="center">
+              <Drawn pieces={['tee', 'pullover', 'sneakers']} />
+              <p className="soft">Posts from people you follow show up here.</p>
+              <button className="main" onClick={() => show('people')}>Find people</button>
+            </div>
+          )}
+          {posts && posts.length > 0 && (
+            <div className="feed">
+              {posts.map((p, n) => <FeedPost key={p.id} post={p} tint={tints[n]!} social={social} onChange={change} onOpen={() => openPost(p)} onPerson={() => (p.mine ? onMe() : onPerson(p.by.id))} />)}
+            </div>
+          )}
+          {posts && accepted.length > 0 && !posts.length && (
+            <div className="center">
+              <Drawn pieces={['tee', 'pullover', 'sneakers']} />
+              <p className="soft">The people you follow haven’t posted yet.</p>
+            </div>
+          )}
+          {older && loaded && (
+            <div className="btns tools"><button className="quiet" disabled={busy} onClick={async () => {
+              setBusy(true)
+              await run(async () => {
+                const more = await social.feed(loaded.at(-1)!.created_at)
+                setPosts([...loaded, ...more])
+                setOlder(more.length === PAGE)
+              })
+              setBusy(false)
+            }}>Show older posts</button></div>
           )}
         </>
       )}
-      {post && <FriendPostSheet key={post.id} post={post} social={social} onChange={change} onPerson={() => onPerson(post.by.id)} onClose={() => setOpenId(undefined)} />}
+      {post && (post.mine
+        ? <OwnPostSheet key={post.id} post={post} data={data} social={social} onChange={change} onClose={() => setOpenId(undefined)} />
+        : <FriendPostSheet key={post.id} post={post} social={social} onChange={change} onPerson={() => onPerson(post.by.id)} onClose={() => setOpenId(undefined)} />)}
       {sheet === 'invite' && <InviteSheet social={social} onClose={() => setSheet(undefined)} />}
       {sheet === 'username' && <EditProfile title="Choose a username" data={data} mustName onClose={() => setSheet(undefined)} />}
     </div>
-  )
-}
-
-function People({ title, empty, children }: { title: string; empty?: string; children: ReactNode[] }) {
-  return (
-    <section>
-      <h2>{title}</h2>
-      {children.length ? <ul className="humans">{children}</ul> : <p className="soft">{empty}</p>}
-    </section>
   )
 }
 

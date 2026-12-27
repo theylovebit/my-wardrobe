@@ -34,6 +34,8 @@ const ICONS = {
   pencil: 'M4 20L5 15.5 16.5 4 20 7.5 8.5 19ZM13.5 7L17 10.5',
   people: 'M9 5a3.4 3.4 0 1 0 0 6.8A3.4 3.4 0 0 0 9 5M2.5 19.5Q3 14.5 9 14.5T15.5 19.5M15.5 5.4a3.4 3.4 0 0 1 0 6M18 14.9Q21.2 15.8 21.5 19.5',
   mark: 'M6.5 4H17.5V20.5L12 16 6.5 20.5Z',
+  pin: 'M9 3.5H15L14.5 10 18 14H6L9.5 10ZM12 14V21',
+  ruler: 'M2 8H22V16H2ZM6 8V11M10 8V12.5M14 8V11M18 8V12.5',
   lock: 'M6 11H18V20.5H6ZM8.5 11V8A3.5 3.5 0 0 1 15.5 8V11',
   globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12H20.5M12 3.5Q7.5 8 7.5 12T12 20.5Q16.5 16 16.5 12T12 3.5',
   bell: 'M6 17V11A6 6 0 0 1 18 11V17L20 18.5H4ZM10 21.2H14',
@@ -83,6 +85,9 @@ export function Chip({ on, ...rest }: { on?: boolean; children: ReactNode; onCli
 
 interface SheetProps {
   title: string
+  /** Stands at the top in place of the title. */
+  head?: ReactNode
+  className?: string
   action?: ReactNode
   /** Fills the whole phone screen, and most of a computer's. */
   full?: boolean
@@ -109,7 +114,7 @@ export const Legal = () => (
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 
-export function Sheet({ title, action, full, guard, changed, onClose, children }: SheetProps) {
+export function Sheet({ title, head, className, action, full, guard, changed, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   /** What was in each field before someone typed in it. */
   const typed = useRef(new Map<Field, string>())
@@ -175,9 +180,9 @@ export function Sheet({ title, action, full, guard, changed, onClose, children }
         leave()
       }}
     >
-      <div className={full ? 'sheet full' : 'sheet'}>
+      <div className={['sheet', full && 'full', className].filter(Boolean).join(' ')}>
         <header>
-          <h2>{title}</h2>
+          {head ?? <h2>{title}</h2>}
           {action}
           <button type="button" className="icon" aria-label="Close" onClick={leave}>
             <Icon name="close" />

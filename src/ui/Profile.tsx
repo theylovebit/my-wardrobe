@@ -2,19 +2,21 @@ import { type FormEvent, useEffect, useState } from 'react'
 import type { Social } from '../data/social'
 import type { PhotoChange, Profile as Person } from '../data/store'
 import type { Outfit } from '../outfit'
-import { toUsername, USERNAME } from '../post'
+import { pinnedFirst, toUsername, USERNAME } from '../post'
 import { PhotoField } from './Pictures'
 import { squarePhoto } from '../photo'
-import { MEASURES, type Settings, USUAL } from '../sizes'
+import { type Settings, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, keepPlace, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
 import { Birthday } from './Birthday'
-import { SavedPosts } from './Person'
+import { KeptPosts } from './Person'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { Figure } from './Figure'
 import { Measurements } from './Measurements'
 import { OutfitSheet } from './Outfits'
-import { AsOthers, deletePost, PostGrid } from './Posts'
+import { AsOthers, deletePost, pinPost, PostGrid } from './Posts'
+import { CoverPicker, ProfileHead } from './ProfileHead'
 import { OwnPostSheet } from './OwnPost'
 import { SettingsSheet } from './SettingsSheet'
 import { SizeGuide } from './SizeGuide'
@@ -39,7 +41,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
   const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
   const [fitId, setFitId] = useState<string>()
   const [postId, setPostId] = useState<string>()
-  const [picked, setPicked] = useState<'posts' | 'fits' | 'favorites' | 'saved' | 'body'>()
+  const [picked, setPicked] = useState<'posts' | 'liked' | 'saved' | 'fits' | 'favorites' | 'body'>()
   const setTab = (next: typeof picked) => {
     keepPlace()
     setPicked(next)
@@ -51,37 +53,42 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
   const shown = tab === 'fits' ? mine : favorites
   const fit = data.outfits.find((o) => o.id === fitId)
   const body = settings.body ?? {}
-  const stats = [...USUAL.map((u) => ({ ...u, value: body[u.id] })), ...MEASURES.map((m) => ({ ...m, value: body[m.id] && `${body[m.id]} cm` }))].filter((s) => s.value)
+  const usual = USUAL.filter((u) => body[u.id])
+  const known = Object.values(body).some(Boolean)
   const close = () => setOpen(undefined)
+  if (open === 'others') return <AsOthers data={data} social={social} onClose={close} />
 
   return (
     <div className="page profile">
-      <header className="person">
-        <Avatar url={profile.photoUrl} />
-        <div className="who">
-          <h1>{profile.name || 'Your profile'}</h1>
-          <button className="icon bare" aria-label="Edit profile" disabled={!data.items} onClick={() => setOpen('edit')}><Icon name="pencil" /></button>
-        </div>
-        <button className="icon" aria-label="Settings" onClick={() => setOpen('settings')}><Icon name="gear" /></button>
-        {profile.username && (
-          <div className="handle">
-            <span className="soft">@{profile.username}</span>
+      <ProfileHead
+        person={profile}
+        beside={<button className="icon bare" aria-label="Edit profile" disabled={!data.items} onClick={() => setOpen('edit')}><Icon name="pencil" /></button>}
+        facts={profile.username && (
+          <>
             <span className="tag"><Icon name={profile.open ? 'globe' : 'lock'} />{profile.open ? 'Public' : 'Private'}</span>
             <button className="link" onClick={() => setOpen('others')}>How others see you</button>
-          </div>
+          </>
         )}
-        {profile.about ? <p className="about">{profile.about}</p> : !profile.photoUrl && <p className="about soft">Add a picture and a few words about your style.</p>}
-      </header>
-      <div className="wrap">
+        about={profile.about || (!profile.photoUrl && <span className="soft">Add a picture and a few words about your style.</span>)}
+      >
+        <div className="oncover">
+          {profile.username && <CoverPicker person={profile} onPick={data.saveCover} />}
+          <button className="icon" aria-label="Settings" onClick={() => setOpen('settings')}><Icon name="gear" /></button>
+        </div>
+      </ProfileHead>
+      <div className="shelves" role="group" aria-label="What to show">
         <Chip on={tab === 'posts'} onClick={() => setTab('posts')}>Posts</Chip>
+        {profile.username && <Chip on={tab === 'liked'} onClick={() => setTab('liked')}>Liked</Chip>}
+        {profile.username && <Chip on={tab === 'saved'} onClick={() => setTab('saved')}>Saved</Chip>}
+        <hr />
         <Chip on={tab === 'fits'} onClick={() => setTab('fits')}>My fits</Chip>
         <Chip on={tab === 'favorites'} onClick={() => setTab('favorites')}>Favorites</Chip>
-        {profile.username && <Chip on={tab === 'saved'} onClick={() => setTab('saved')}>Saved</Chip>}
-        <Chip on={tab === 'body'} onClick={() => setTab('body')}>Measurements</Chip>
+        <hr />
+        <button className="chip ruled" aria-label="Measurements" title="Measurements" aria-pressed={tab === 'body'} onClick={() => setTab('body')}><Icon name="ruler" /></button>
       </div>
       {tab === 'posts' ? (
         data.posts.length ? (
-          <PostGrid posts={data.posts} actions={(p) => [deletePost(p, data)]} onOpen={setPostId} />
+          <PostGrid posts={pinnedFirst(data.posts)} pins actions={(p) => [pinPost(p, data), deletePost(p, data)]} onOpen={setPostId} />
         ) : (
           data.items && (
             <div className="center">
@@ -90,15 +97,23 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
             </div>
           )
         )
-      ) : tab === 'saved' ? (
-        <SavedPosts social={social} onPerson={onPerson} />
+      ) : tab === 'liked' || tab === 'saved' ? (
+        <KeptPosts key={tab} part={tab} data={data} social={social} onPerson={onPerson} />
       ) : tab === 'body' ? (
         <section className="body">
-          <p className="soft">{stats.length ? 'Only you can see these.' : 'Save your sizes and measurements here, so you have them with you in a shop. Only you can see them.'}</p>
-          {stats.length > 0 && <dl>{stats.map((s) => <div key={s.id}><dt>{s.name}</dt><dd>{s.value}</dd></div>)}</dl>}
-          <div className="btns tools">
-            <button className="main" disabled={!data.items} onClick={() => setOpen('body')}>Edit measurements</button>
-            <button className="quiet" onClick={() => setOpen('guide')}>Size guide</button>
+          <Figure body={body} />
+          <div>
+            {usual.length > 0 && (
+              <>
+                <h2>What you usually wear</h2>
+                <dl>{usual.map((u) => <div key={u.id}><dt>{u.name}</dt><dd>{body[u.id]}</dd></div>)}</dl>
+              </>
+            )}
+            <p className="soft">{known ? 'Body measurements are in cm. Only you can see these.' : 'Save your sizes and measurements here, so you have them with you in a shop. Only you can see them.'}</p>
+            <div className="btns tools">
+              <button className="main" disabled={!data.items} onClick={() => setOpen('body')}>Edit measurements</button>
+              <button className="quiet" onClick={() => setOpen('guide')}>Size guide</button>
+            </div>
           </div>
         </section>
       ) : (
@@ -113,7 +128,6 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
 
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
       {post && <OwnPostSheet key={post.id} post={post} data={data} social={social} onClose={() => setPostId(undefined)} />}
-      {open === 'others' && <AsOthers data={data} onClose={close} />}
       {open === 'edit' && <EditProfile data={data} onClose={close} />}
       {open === 'settings' && <SettingsSheet data={data} social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}

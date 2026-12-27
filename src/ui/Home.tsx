@@ -12,7 +12,7 @@ import { useWardrobe } from './data'
 import { Friends, useCircle } from './Friends'
 import { Future, type FutureTab } from './Future'
 import { Ideas } from './Ideas'
-import { NewsPage } from './NewsPage'
+import { NewsPage, NewsPanel } from './NewsPage'
 import { Outfits, type OutfitsTab } from './Outfits'
 import { PersonPage } from './Person'
 import { Avatar, FirstProfile, Profile } from './Profile'
@@ -91,6 +91,8 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   const [sharing, setSharing] = useState<Outfit>()
   /** The fits to ask friends about, by their ids. */
   const [asking, setAsking] = useState<string[]>()
+  /** On a wide page, notifications lie over whatever is open. A phone has a page for them. */
+  const [newsOpen, setNewsOpen] = useState(false)
   const online = useOnline(data.reload)
   // The theme belongs to the person, so it is the same on the phone and the computer.
   const theme = data.items && (data.settings.theme ?? 'berry')
@@ -106,6 +108,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
       const next = viewNow()
       setView(next)
       setPersonId(personNow())
+      setNewsOpen(false)
       if (next !== 'wardrobe') setPiece(undefined)
       scrollTo(0, 0)
     }
@@ -178,8 +181,14 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
       />
     )
 
+  /** Also closes the notifications when their page is open below them already. */
+  const leave = (v: View) => {
+    setNewsOpen(false)
+    go(v)
+  }
+  const current = (v: View) => (view === v && !newsOpen ? 'page' : undefined)
   const tab = (v: View, icon: 'hanger' | 'shirt' | 'star' | 'bag', name: string, short = name) => (
-    <button aria-label={name} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
+    <button aria-label={name} aria-current={current(v)} onClick={() => leave(v)}>
       <Icon name={icon} />
       <span className="short">{short}</span>
       <span className="full">{name}</span>
@@ -187,31 +196,31 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   )
   // The bar at the bottom of a phone is full, so there these are at the top of every page.
   const todayButton = (
-    <button className="home" aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}>
+    <button className="home" aria-current={current('today')} onClick={() => leave('today')}>
       <Icon name="sun" />
       Today
     </button>
   )
   const ideasButton = (
-    <button className="ideas" aria-current={view === 'ideas' ? 'page' : undefined} onClick={() => go('ideas')}>
+    <button className="ideas" aria-current={current('ideas')} onClick={() => leave('ideas')}>
       <Icon name="bulb" />
       Ideas
     </button>
   )
   const friendsButton = (
-    <button className="friends" aria-current={view === 'friends' || view === 'person' ? 'page' : undefined} onClick={() => go('friends')}>
+    <button className="friends" aria-current={current('friends') ?? current('person')} onClick={() => leave('friends')}>
       <Icon name="people" />
       Friends
     </button>
   )
   const newsButton = (
-    <button className="tonews" aria-label={friends.unread ? 'Notifications, something new' : 'Notifications'} aria-current={view === 'news' ? 'page' : undefined} onClick={() => go('news')}>
+    <button className="tonews" aria-label={friends.unread ? 'Notifications, something new' : 'Notifications'} aria-current={view === 'news' || newsOpen ? 'page' : undefined} onClick={() => (view !== 'news' && matchMedia('(min-width: 820px)').matches ? setNewsOpen(!newsOpen) : go('news'))}>
       <span className="bell"><Icon name="bell" />{friends.unread && <i />}</span>
       <span className="full">Notifications</span>
     </button>
   )
   const accountButton = (
-    <button className="account" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}>
+    <button className="account" aria-current={current('profile')} onClick={() => leave('profile')}>
       <Avatar url={data.profile.photoUrl} />
       Profile
     </button>
@@ -234,6 +243,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         {newsButton}
         {accountButton}
       </nav>
+      {newsOpen && <NewsPanel data={data} social={social} friends={friends} onPerson={openPerson} onFriends={() => leave('friends')} onClose={() => setNewsOpen(false)} />}
       <main>
         <div className="topbar">
           {todayButton}
@@ -271,7 +281,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'friends' ? (
-          <Friends data={data} social={social} friends={friends} onPerson={openPerson} onAsk={() => setAsking([])} />
+          <Friends data={data} social={social} friends={friends} onPerson={openPerson} onMe={() => go('profile')} onAsk={() => setAsking([])} />
         ) : view === 'person' && personId ? (
           <PersonPage key={personId} id={personId} social={social} friends={friends} onBack={() => (history.length > 1 ? history.back() : go('friends'))} onGone={() => go('friends')} />
         ) : view === 'news' ? (
