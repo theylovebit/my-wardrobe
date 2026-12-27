@@ -1,4 +1,4 @@
-import { type Plans, withoutOutfit } from '../calendar'
+import { type Plan, type Plans, readPlans, withoutEvent, withoutOutfit, withoutPlan, withPlan } from '../calendar'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
@@ -135,7 +135,7 @@ export class LocalStore implements Store {
   }
 
   private get plans(): Plans {
-    return JSON.parse(localStorage.getItem('plans') ?? '{}')
+    return readPlans(JSON.parse(localStorage.getItem('plans') ?? '{}'), this.wears)
   }
   private set plans(plans: Plans) {
     localStorage.setItem('plans', JSON.stringify(plans))
@@ -207,9 +207,12 @@ export class LocalStore implements Store {
     this.plans = withoutOutfit(this.plans, id)
   }
 
-  async savePlan(day: string, outfitId: string | null) {
-    const { [day]: _before, ...rest } = this.plans
-    this.plans = outfitId ? { ...rest, [day]: outfitId } : rest
+  async savePlan(day: string, plan: Plan) {
+    this.plans = withPlan(this.plans, day, plan)
+  }
+
+  async removePlan(day: string, outfitId: string) {
+    this.plans = withoutPlan(this.plans, day, outfitId)
   }
 
   private get events(): Event[] {
@@ -222,6 +225,7 @@ export class LocalStore implements Store {
 
   async removeEvent(id: string) {
     localStorage.setItem('events', JSON.stringify(this.events.filter((e) => e.id !== id)))
+    this.plans = withoutEvent(this.plans, id)
   }
 
   async saveSettings(settings: Settings) {

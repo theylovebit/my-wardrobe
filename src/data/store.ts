@@ -1,4 +1,4 @@
-import type { Plans } from '../calendar'
+import type { Plan, Plans } from '../calendar'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
@@ -73,12 +73,14 @@ export interface Store {
   saveOutfit(outfit: Outfit): Promise<void>
   /** Also clears the days it was planned for. */
   removeOutfit(id: string): Promise<void>
-  /** Plans an outfit for a day, or clears the day with null. */
-  savePlan(day: string, outfitId: string | null): Promise<void>
+  /** Adds a fit to a day, or changes the one that is there already. */
+  savePlan(day: string, plan: Plan): Promise<void>
+  removePlan(day: string, outfitId: string): Promise<void>
   /** Replaces what was worn on a day. An empty list clears it. */
   saveWorn(day: string, pieces: string[]): Promise<void>
   /** Adds or changes something in the calendar. */
   saveEvent(event: Event): Promise<void>
+  /** Its fits stay on their days. */
   removeEvent(id: string): Promise<void>
   /** Keeps a photo that lies behind a fit. */
   addPhoto(photo: Blob): Promise<{ photo: string; photoUrl: string }>

@@ -3,6 +3,7 @@ import { comingDays, dayKey, dayName } from '../calendar'
 import { frontOf, type Outfit, searchFits, topsOf } from '../outfit'
 import { useShuffle } from './useShuffle'
 import { FIT_SORTS, type Sort, sorted } from '../sort'
+import { tagsOf } from '../tags'
 import { findType } from '../wardrobe'
 import { timesText, wornFits } from '../worn'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
@@ -11,6 +12,7 @@ import { fitActions } from './actions'
 import { FitGrid } from './Cards'
 import { postedFits, postOf } from '../post'
 import type { WardrobeData } from './data'
+import { FitFilter, useFitFilter } from './FitFilter'
 import { Menu } from './Menu'
 import { ScanFit } from './Scan'
 import { SortSelect } from './SortSelect'
@@ -34,10 +36,11 @@ export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
   const shuffle = useShuffle(data)
   const [text, setText] = useState('')
   const [sort, setSort] = useState<Sort>('new')
-  const worn = wornFits(data.plans, data.wears)
+  const worn = wornFits(data.plans)
   const posted = postedFits(data.posts)
   const anyPosted = outfits.some((o) => posted.has(o.id))
-  const shown = sorted(searchFits(outfits, items, data.types, text), sort, worn, posted)
+  const filter = useFitFilter(outfits, items, data.types)
+  const shown = sorted(searchFits(filter.shown, items, data.types, text), sort, worn, posted)
   const open = outfits.find((o) => o.id === openId)
 
   return (
@@ -59,11 +62,12 @@ export function Outfits({ data, tab, day, onTab, onEdit, onShuffle }: Props) {
               <div className="find">
                 <input type="search" placeholder="Search your fits" aria-label="Search your fits" value={text} onChange={(e) => setText(e.target.value)} />
               </div>
+              <FitFilter {...filter} />
               <SortSelect value={sort === 'posted' && !anyPosted ? 'new' : sort} options={anyPosted ? FIT_SORTS : undefined} onChange={setSort} />
             </>
           )}
           <FitGrid fits={shown} posts={data.posts} items={items} types={data.types} note={sort === 'most' || sort === 'least' ? (o) => timesText(worn.get(o.id)) : undefined} actions={(o) => fitActions(o, data, onEdit)} onOpen={setOpenId} />
-          {outfits.length > 0 && !shown.length && <p className="center soft">Nothing matches “{text}”.</p>}
+          {outfits.length > 0 && !shown.length && <p className="center soft">{text.trim() ? `Nothing matches “${text}”.` : 'No fit is for all of this yet.'}</p>}
         </>
       )}
       {tab === 'fits' && data.items && !outfits.length && (
@@ -85,6 +89,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
   const [problem, setProblem] = useState('')
   const items = data.items ?? []
   const front = frontOf(topsOf(outfit.pieces, items, data.types), data.types)
+  const tags = tagsOf(outfit, items, data.types)
 
   return (
     <Sheet
@@ -102,6 +107,8 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="split">
       <ScanFit outfit={outfit} outfits={data.outfits} items={items} types={data.types} frontOff={frontOff} shownId={shownId} onShow={setShownId} />
       <div className="stack">
+      {outfit.note && <p className="about">{outfit.note}</p>}
+      {tags.length > 0 && <div className="wrap" role="group" aria-label="Made for">{tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
       <p className="soft small">Tap a piece to see its details.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="btns">
@@ -124,10 +131,9 @@ export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const days = comingDays(data.plans, outfit.id, today)
-  const worn = wornFits(data.plans, data.wears).get(outfit.id)
-  const wornToday = worn?.last === today
-  const planned = data.outfits.find((o) => o.id === data.plans[today] && o.id !== outfit.id)
-  const other = day && data.plans[day] !== outfit.id ? data.outfits.find((o) => o.id === data.plans[day]) : undefined
+  const worn = wornFits(data.plans).get(outfit.id)
+  const wornToday = !!data.plans[today]?.some((p) => p.outfit === outfit.id && p.worn)
+  const others = day ? data.outfits.filter((o) => o.id !== outfit.id && data.plans[day]?.some((p) => p.outfit === o.id)) : []
 
   async function run(job: () => Promise<void>) {
     setBusy(true)
@@ -144,8 +150,7 @@ export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }
     <>
       {days.length > 0 && <p>Planned for: {days.map((d) => dayName(d, today)).join(', ')}.</p>}
       <p>{timesText(worn)}{worn && `, last ${wornToday ? 'today' : `on ${dayName(worn.last, today)}`}`}.</p>
-      <button className={wornToday ? 'quiet on' : 'quiet'} aria-pressed={wornToday} disabled={busy || !outfit.pieces.length} onClick={() => void run(() => data.saveWorn(today, wornToday ? null : outfit))}>{wornToday ? '✓ Worn today' : 'I’m wearing this today'}</button>
-      {planned && <p className="soft small">Today is planned with {planned.name}. Wearing this one replaces it.</p>}
+      <button className={wornToday ? 'quiet on' : 'quiet'} aria-pressed={wornToday} disabled={busy || !outfit.pieces.length} onClick={() => void run(() => data.saveWorn(today, outfit, !wornToday))}>{wornToday ? '✓ Worn today' : 'I’m wearing this today'}</button>
       {day === undefined ? (
         <button className="quiet" onClick={() => setDay(today)}><Icon name="calendar" />Plan for a day</button>
       ) : (
@@ -154,10 +159,10 @@ export function PlanDay({ outfit, data }: { outfit: Outfit; data: WardrobeData }
             Which day?
             <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
           </label>
-          {other && <p className="soft small">This replaces {other.name} on that day.</p>}
+          {others.length > 0 && <p className="soft small">Goes next to {others.map((o) => o.name).join(' and ')} on that day.</p>}
           <div className="btns">
             <button className="quiet" onClick={() => setDay(undefined)}>Cancel</button>
-            <button className="main" disabled={busy || !day} onClick={() => void run(async () => { await data.savePlan(day, outfit.id); setDay(undefined) })}>Save the day</button>
+            <button className="main" disabled={busy || !day} onClick={() => void run(async () => { await data.savePlan(day!, outfit.id, data.plans[day!]?.find((p) => p.outfit === outfit.id)?.event); setDay(undefined) })}>Save the day</button>
           </div>
         </div>
       )}

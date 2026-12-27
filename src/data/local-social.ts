@@ -1,7 +1,7 @@
 import type { Post } from '../post'
-import { type Comment, type Counts, type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie, type Vote } from './social'
+import { type Comment, type Counts, type Face, type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie, type Vote } from './social'
 
-type Friend = Someone & { about: string; posts: Omit<Post, 'photo'>[] }
+type Friend = Someone & { about: string; cover?: string; posts: Omit<Post, 'photo'>[] }
 interface World {
   people: Friend[]
   ties: Record<string, Tie>
@@ -10,6 +10,10 @@ interface World {
   blocked: string[]
   likes: string[]
   saves: string[]
+  /** For each post, who else liked it. */
+  hearts: Record<string, string[]>
+  /** For each post, who sent which reactions. The person is 'me'. */
+  faces: Record<string, Record<string, Face[]>>
   invites: Invite[]
   shown: Shown
   /** Written by the person when `by` is left out. */
@@ -19,7 +23,7 @@ interface World {
   news: (Omit<News, 'who' | 'fresh'> & { by: string })[]
   seenNews: string
 }
-const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], invites: [], comments: [], votes: {}, shown: { saved: false, favorites: false }, news: [], seenNews: '' }
+const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], hearts: {}, faces: {}, invites: [], comments: [], votes: {}, shown: { saved: false, favorites: false }, news: [], seenNews: '' }
 
 const countsOf = (w: World, postId: string): Counts => {
   const all = Object.values(w.votes[postId] ?? {})
@@ -35,8 +39,20 @@ export class LocalSocial implements Social {
     const w = this.world
     localStorage.setItem('friends', JSON.stringify({ ...w, ...edit(w) }))
   }
+  private get me() {
+    return { id: 'me', open: false, ...JSON.parse(localStorage.getItem('profile') ?? '{}') } as Someone
+  }
+  /** The person's own posts. Their pictures are in the other store, and the screens fill them in. */
+  private get own(): Friend {
+    return { about: '', ...this.me, posts: JSON.parse(localStorage.getItem('posts') ?? '[]') }
+  }
   private posts(friends: Friend[], w = this.world): FriendPost[] {
-    return friends.flatMap(({ posts, about: _about, ...by }) => posts.map((p) => ({ ...p, photo: '', by, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id), comments: w.comments.filter((c) => c.postId === p.id).length, vote: w.votes[p.id]?.me, counts: w.votes[p.id]?.me && countsOf(w, p.id) }))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const total = (id: string, face: Face) => Object.values(w.faces[id] ?? {}).filter((f) => f.includes(face)).length
+    return friends.flatMap(({ posts, about: _about, ...by }) => posts.map((p) => {
+      const under = this.under(p.id)
+      const mine = by.id === 'me'
+      return { ...p, photo: '', by, mine, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id), hearts: (w.hearts[p.id]?.length ?? 0) + Number(w.likes.includes(p.id)), faces: [total(p.id, 1), total(p.id, 2), total(p.id, 3)] as [number, number, number], sent: w.faces[p.id]?.me ?? [], comments: under.length, latest: under.slice(-2), vote: w.votes[p.id]?.me, counts: mine || w.votes[p.id]?.me ? countsOf(w, p.id) : undefined }
+    })).sort((a, b) => b.created_at.localeCompare(a.created_at))
   }
   private visible = (w: World) => w.people.filter((p) => !w.blocked.includes(p.id))
 
@@ -49,7 +65,7 @@ export class LocalSocial implements Social {
     const person = this.visible(w).find((p) => p.id === id)!
     const tie = w.ties[id] ?? 'none'
     const sees = person.open || tie === 'following'
-    return { person, about: sees ? person.about : '', tie, posts: sees ? this.posts([person]) : undefined, saved: [], favorites: [] }
+    return { person, about: sees ? person.about : '', cover: sees ? person.cover : undefined, tie, posts: sees ? this.posts([person]) : undefined, saved: [], favorites: [] }
   }
   async circle() {
     const w = this.world
@@ -68,20 +84,37 @@ export class LocalSocial implements Social {
   sawNews = (until: string) => this.change(() => ({ seenNews: until }))
   async feed(before?: string) {
     const w = this.world
-    return before ? [] : this.posts(w.people.filter((p) => w.ties[p.id] === 'following'))
+    return before ? [] : this.posts([this.own, ...w.people.filter((p) => w.ties[p.id] === 'following')])
   }
   async saved() {
     return this.posts(this.visible(this.world)).filter((p) => p.saved)
   }
-  async likedBy() {
-    return []
+  async liked() {
+    return this.posts([this.own, ...this.visible(this.world)]).filter((p) => p.liked)
   }
+  async peeks(ids: string[]) {
+    const w = this.world
+    return Object.fromEntries(this.visible(w).filter((p) => ids.includes(p.id) && (p.open || w.ties[p.id] === 'following')).map((p) => [p.id, this.posts([p]).slice(0, 3)]))
+  }
+  async likedBy(postId: string) {
+    const w = this.world
+    return this.visible(w).filter((p) => w.hearts[postId]?.includes(p.id))
+  }
+  async reactionsOn(postId: string) {
+    const w = this.world
+    return this.visible(w).flatMap((who) => (w.faces[postId]?.[who.id] ?? []).map((face) => ({ who, face })))
+  }
+  setFace = (id: string, face: Face, on: boolean) => this.change((w) => {
+    const mine = (w.faces[id]?.me ?? []).filter((f) => f !== face)
+    return { faces: { ...w.faces, [id]: { ...w.faces[id], me: on ? [...mine, face] : mine } } }
+  })
   async post(id: string) {
     return this.posts(this.visible(this.world)).find((p) => p.id === id)
   }
-  async comments(postId: string): Promise<Comment[]> {
+  comments = async (postId: string) => this.under(postId)
+  private under(postId: string): Comment[] {
     const w = this.world
-    const me = { id: 'me', open: false, ...JSON.parse(localStorage.getItem('profile') ?? '{}') } as Someone
+    const me = this.me
     return w.comments.filter((c) => c.postId === postId).flatMap(({ by, ...c }) => {
       const who = by ? this.visible(w).find((p) => p.id === by) : me
       return who ? [{ ...c, who, mine: !by }] : []

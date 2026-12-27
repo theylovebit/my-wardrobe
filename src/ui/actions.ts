@@ -1,3 +1,4 @@
+import { nextName } from '../names'
 import type { Outfit } from '../outfit'
 import { cleanCut, WHOLE } from '../photo'
 import { postOf } from '../post'
@@ -24,6 +25,7 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
     ...(o.future || !o.pieces.length ? [] : [{ name: post ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
     ...(canAsk(o) && data.outfits.filter(canAsk).length > 1 ? [{ name: 'Ask friends', run: () => onEdit({ ...o, then: 'ask' as const }) }] : []),
     ...(o.pieces.length ? [{ name: 'Share', run: () => onEdit({ ...o, then: 'share' as const }) }] : []),
+    { name: 'Make another version', run: () => onEdit({ ...o, id: crypto.randomUUID(), name: nextName(o.name, data.outfits.map((f) => f.name)), favorite: false, from: o.id }) },
     {
       name: 'Copy',
       run: async () => {

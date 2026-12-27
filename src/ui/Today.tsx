@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { dayKey, dayName } from '../calendar'
-import { comingUp, REMIND } from '../events'
+import { dayKey, dayName, isReady } from '../calendar'
+import { comingUp, eventsOn, REMIND } from '../events'
 import type { Outfit } from '../outfit'
 import { useShuffle } from './useShuffle'
-import { Drawn, messageOf } from './bits'
+import { Chip, Drawn, messageOf } from './bits'
 import { fitActions } from './actions'
 import { backOf, FitGrid, PieceGrid } from './Cards'
 import type { WardrobeData } from './data'
@@ -34,7 +34,9 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   const owned = (data.items ?? []).filter((i) => i.owned)
   const now = new Date()
   const today = dayKey(now)
-  const fit = outfits.find((o) => o.id === plans[today])
+  const fits = (plans[today] ?? []).flatMap((p) => outfits.find((o) => o.id === p.outfit) ?? [])
+  const [frontId, setFront] = useState<string>()
+  const fit = fits.find((o) => o.id === frontId) ?? fits[0]
   const shuffle = useShuffle(data)
   const [openId, setOpenId] = useState<string>()
   const open = outfits.find((o) => o.id === openId)
@@ -47,15 +49,16 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
   if (pieces.length && pieces !== idea) setIdea(pieces)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const worn = !!data.wears[today] && !!fit
+  const worn = !!plans[today]?.some((p) => p.outfit === fit?.id && p.worn)
   const coming = comingUp(data.events, today, (settings.remind ?? REMIND) + 1).slice(0, 3)
+  const forEvent = (id: string) => eventsOn(data.events, today).find((e) => plans[today]?.some((p) => p.outfit === id && p.event === e.id))?.name
   const favorites = outfits.filter((o) => !o.future && o.favorite)
 
   async function wear() {
     setBusy(true)
     setProblem('')
     try {
-      await data.saveWorn(today, worn ? null : fit!)
+      await data.saveWorn(today, fit!, !worn)
     } catch (e) {
       setProblem(messageOf(e))
     }
@@ -72,7 +75,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
               {coming.map(({ day, event }) => (
                 <button key={day + event.id} className="event" onClick={() => onCalendar(day)}>
                   <EventIcon event={event} />
-                  <span>{event.name}<span className="soft small">{dayName(day, today)}{plans[day] ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
+                  <span>{event.name}<span className="soft small">{dayName(day, today)}{isReady(plans, day, event.id) ? ', your fit is ready' : ', no fit chosen yet'}</span></span>
                 </button>
               ))}
             </div>
@@ -107,6 +110,11 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                 <>
                   <button className="big tall look-at" style={{ background: backOf(fit) }} aria-label={`Open ${fit.name}`} onClick={() => setOpenId(fit.id)}><Flat pieces={fit.pieces} layout={fit.layout} items={data.items} types={types} /></button>
                   <strong>{fit.name}</strong>
+                  {fits.length > 1 && (
+                    <div className="wrap" role="group" aria-label="Fits for today">
+                      {fits.map((o) => <Chip key={o.id} on={o === fit} onClick={() => setFront(o.id)}>{forEvent(o.id) ?? o.name}</Chip>)}
+                    </div>
+                  )}
                   <div className="btns">
                     <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>
                     <button className="quiet" onClick={() => onCalendar()}>Change</button>

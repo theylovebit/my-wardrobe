@@ -1,6 +1,19 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 55,
+    date: '2026-12-27',
+    name: 'Fits for every day and occasion',
+    changes: [
+      'A fit can have a description, and tags for seasons and occasions. The app suggests the tags from your pieces, and you can filter and search your fits by them.',
+      'The calendar holds several fits a day, as a small stack of cards. Each can be for one of your events.',
+      'Plan the week: seven days in a row. Drag a fit onto a day, or tap it.',
+      'Fit ideas for an event: your own fits that suit a wedding, a party or a day at the gym come first.',
+      'Make another version: copy a fit from its three dots and change one piece.',
+      'Pieces you don’t own yet glow in your theme’s color only when you look at them inside a fit.',
+    ],
+  },
+  {
     version: 54,
     date: '2026-12-27',
     name: 'Many small things',

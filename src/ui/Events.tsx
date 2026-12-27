@@ -6,7 +6,7 @@ import type { WardrobeData } from './data'
 export const EventIcon = ({ event }: { event: Event }) => <Icon name={event.kind === 'birthday' ? 'cake' : 'flag'} />
 
 /** The birthdays and events of one day, and a form to add or change them. */
-export function DayEvents({ data, day }: { data: WardrobeData; day: string }) {
+export function DayEvents({ data, day, onIdeas }: { data: WardrobeData; day: string; /** Shows the fits that suit an event. */ onIdeas?: (event: Event) => void }) {
   const [form, setForm] = useState<Event>()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -51,10 +51,15 @@ export function DayEvents({ data, day }: { data: WardrobeData; day: string }) {
   return (
     <div className="events">
       {eventsOn(data.events, day).map((e) =>
-        e.id === OWN_BIRTHDAY ? (
-          <p key={e.id} className="event"><EventIcon event={e} />{e.name}</p>
-        ) : (
-          form?.id !== e.id && <button key={e.id} className="event" aria-label={`Change ${e.name}`} onClick={() => show(e)}><EventIcon event={e} />{e.name}<Icon name="pencil" /></button>
+        form?.id !== e.id && (
+          <div key={e.id} className="eventrow">
+            {e.id === OWN_BIRTHDAY ? (
+              <p className="event"><EventIcon event={e} />{e.name}</p>
+            ) : (
+              <button className="event" aria-label={`Change ${e.name}`} onClick={() => show(e)}><EventIcon event={e} />{e.name}<Icon name="pencil" /></button>
+            )}
+            {onIdeas && <button className="quiet" aria-label={`Fit ideas for ${e.name}`} onClick={() => onIdeas(e)}><Icon name="hanger" />Fit ideas</button>}
+          </div>
         ),
       )}
       {form ? (

@@ -77,20 +77,44 @@ test('saving again replaces the pieces, and a removed piece leaves its outfits',
   expect((await as(OWNER, 'select item_id from outfit_items')).rows).toEqual([{ item_id: TEE }])
 })
 
-test('the calendar holds one of your own fits per day, and a deleted fit leaves it', async () => {
+test('a day holds several of your own fits, each for an event of your own, and a deleted fit leaves it', async () => {
   const other = '00000000-0000-0000-0000-00000000000e'
-  const plan = (id: string) => `insert into plans (day, outfit_id) values ('2026-12-31', '${id}') on conflict (user_id, day) do update set outfit_id = excluded.outfit_id`
+  const wedding = '00000000-0000-0000-0000-0000000000e1'
+  const plan = (id: string, event?: string) => `insert into plans (day, outfit_id, event_id) values ('2026-12-31', '${id}', ${event ? `'${event}'` : 'null'}) on conflict (user_id, day, outfit_id) do update set event_id = excluded.event_id`
   await as(OWNER, save(other, 'Party', TEE))
+  await as(OWNER, `insert into events (id, day, name) values ('${wedding}', '2026-12-31', 'Wedding')`)
   await as(OWNER, plan(FIT))
-  await as(OWNER, plan(other))
-  expect((await as(OWNER, 'select outfit_id from plans')).rows).toEqual([{ outfit_id: other }])
+  await as(OWNER, plan(other, wedding))
+  await as(OWNER, plan(other, wedding))
+  expect((await as(OWNER, 'select outfit_id, event_id, worn from plans order by created_at')).rows).toEqual([{ outfit_id: FIT, event_id: null, worn: false }, { outfit_id: other, event_id: wedding, worn: false }])
   expect((await as(FRIEND, 'select * from plans')).rows).toHaveLength(0)
+  expect((await as(FRIEND, 'update plans set worn = true')).affectedRows).toBe(0)
   expect((await as(FRIEND, 'delete from plans')).affectedRows).toBe(0)
   await expect(as(FRIEND, plan(other))).rejects.toThrow(/foreign key/)
   await expect(as(FRIEND, `insert into plans (user_id, day, outfit_id) values ('${OWNER}', '2027-01-01', '${other}')`)).rejects.toThrow(/row-level security/)
   await expect(as(null, 'select * from plans')).rejects.toThrow(/permission denied/)
+  // Someone else's event cannot be used, not even with a fit of one's own.
+  const mine = '00000000-0000-0000-0000-00000000000f'
+  await as(FRIEND, `select save_outfit('${mine}', 'Mine', false, '{}'::uuid[])`)
+  await expect(as(FRIEND, plan(mine, wedding))).rejects.toThrow(/foreign key/)
+  await as(FRIEND, `delete from outfits where id = '${mine}'`)
+  // Without its event, the fit stays on the day.
+  await as(OWNER, `delete from events where id = '${wedding}'`)
+  expect((await as(OWNER, `select event_id from plans where outfit_id = '${other}'`)).rows).toEqual([{ event_id: null }])
   await as(OWNER, `delete from outfits where id = '${other}'`)
-  expect((await as(OWNER, 'select * from plans')).rows).toHaveLength(0)
+  expect((await as(OWNER, 'select outfit_id from plans')).rows).toEqual([{ outfit_id: FIT }])
+  await as(OWNER, 'delete from plans')
+})
+
+test('a fit keeps its note and tags when an older version of the app saves it', async () => {
+  const words = async () => (await as(OWNER, `select note, tags from outfits where id = '${FIT}'`)).rows[0]
+  await as(OWNER, `select save_outfit(outfit_id => '${FIT}', outfit_name => 'Weekend', is_future => false, item_ids => '{}'::uuid[], about => 'With the red bag', labels => array['Winter', 'Date'])`)
+  expect(await words()).toEqual({ note: 'With the red bag', tags: ['Winter', 'Date'] })
+  await as(OWNER, save(FIT, 'Weekend', TEE))
+  expect(await words()).toEqual({ note: 'With the red bag', tags: ['Winter', 'Date'] })
+  await as(OWNER, `select save_outfit(outfit_id => '${FIT}', outfit_name => 'Weekend', is_future => false, item_ids => array['${TEE}']::uuid[], about => '', labels => '{}'::text[])`)
+  expect(await words()).toEqual({ note: '', tags: [] })
+  await expect(as(OWNER, `update outfits set note = repeat('x', 501)`)).rejects.toThrow()
 })
 
 test('the photo behind a picture is stored in full or not at all', async () => {

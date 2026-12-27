@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { type Plans, withoutOutfit } from '../calendar'
+import { type Plan, type Plans, withoutEvent, withoutOutfit, withoutPlan, withPlan } from '../calendar'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
 import { isCut, looksOther, newestFirst, PINS, type PieceFacts, pictureOfFit, type Post, type PostPiece, postOf } from '../post'
 import { DEFAULT_SETTINGS, type Settings, tidySize } from '../sizes'
 import { allTypes, type ClothingType, type Item, type Slot } from '../wardrobe'
-import type { Wears } from '../worn'
+import { notWearing, type Wears, wearing } from '../worn'
 import { messageOf } from './bits'
 
 const upsert = <T extends { id: string }>(list: T[], x: T) => (list.some((i) => i.id === x.id) ? list.map((i) => (i.id === x.id ? x : i)) : [x, ...list])
@@ -146,6 +146,17 @@ export function useWardrobe(store: Store) {
     if (fresh) void completePosts()
   }, [fresh])
 
+  async function keepWorn(day: string, pieces: string[]) {
+    await store.saveWorn(day, pieces)
+    setWears(({ [day]: _before, ...rest }) => (pieces.length ? { ...rest, [day]: pieces } : rest))
+  }
+  /** Takes the pieces of a fit off what was worn on a day, except those that another worn fit has too. */
+  function takeOff(day: string, outfitId: string) {
+    const piecesOf = (id: string) => outfits.find((o) => o.id === id)?.pieces ?? []
+    const others = (plans[day] ?? []).filter((p) => p.worn && p.outfit !== outfitId)
+    return keepWorn(day, notWearing(wears[day] ?? [], piecesOf(outfitId), others.map((p) => piecesOf(p.outfit))))
+  }
+
   return {
     items,
     types,
@@ -260,14 +271,12 @@ export function useWardrobe(store: Store) {
       setOutfits((all) => all.filter((o) => o.id !== id))
       setPlans((all) => withoutOutfit(all, id))
     },
-    /** Notes that a fit was worn on a day, or takes that back with null. */
-    async saveWorn(day: string, outfit: Outfit | null) {
-      if (outfit && plans[day] !== outfit.id) {
-        await store.savePlan(day, outfit.id)
-        setPlans((all) => ({ ...all, [day]: outfit.id }))
-      }
-      await store.saveWorn(day, outfit?.pieces ?? [])
-      setWears(({ [day]: _before, ...rest }) => (outfit ? { ...rest, [day]: outfit.pieces } : rest))
+    /** Notes that a fit was worn on a day, or takes that back. */
+    async saveWorn(day: string, outfit: Outfit, on: boolean) {
+      const plan: Plan = { ...plans[day]?.find((p) => p.outfit === outfit.id), outfit: outfit.id, worn: on }
+      await store.savePlan(day, plan)
+      setPlans((all) => withPlan(all, day, plan))
+      await (on ? keepWorn(day, wearing(wears[day] ?? [], outfit.pieces)) : takeOff(day, outfit.id))
     },
     async saveEvent(event: Event) {
       await store.saveEvent(event)
@@ -276,15 +285,19 @@ export function useWardrobe(store: Store) {
     async removeEvent(id: string) {
       await store.removeEvent(id)
       setEvents((all) => all.filter((e) => e.id !== id))
+      setPlans((all) => withoutEvent(all, id))
     },
-    async savePlan(day: string, outfitId: string | null) {
-      // What was worn belonged to the fit before.
-      if (wears[day] && plans[day] !== outfitId) {
-        await store.saveWorn(day, [])
-        setWears(({ [day]: _before, ...rest }) => rest)
-      }
-      await store.savePlan(day, outfitId)
-      setPlans(({ [day]: _before, ...rest }) => (outfitId ? { ...rest, [day]: outfitId } : rest))
+    /** Adds a fit to a day, or changes what it is for. */
+    async savePlan(day: string, outfitId: string, event?: string | null) {
+      const plan: Plan = { ...plans[day]?.find((p) => p.outfit === outfitId), outfit: outfitId, event }
+      await store.savePlan(day, plan)
+      setPlans((all) => withPlan(all, day, plan))
+    },
+    async removePlan(day: string, outfitId: string) {
+      // What was worn with it goes too.
+      if (plans[day]?.some((p) => p.outfit === outfitId && p.worn)) await takeOff(day, outfitId)
+      await store.removePlan(day, outfitId)
+      setPlans((all) => withoutPlan(all, day, outfitId))
     },
   }
 }

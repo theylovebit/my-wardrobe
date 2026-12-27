@@ -85,7 +85,7 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
         key={i.id}
         name={i.name}
         liked={i.favorite}
-        className={all ? 'wish wanted got' : 'wish wanted'}
+        className={all ? 'wish got' : 'wish'}
         note={[count, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}
         onOpen={() => setOpen({ sheet: 'look', id: i.id })}
         actions={actionsFor(i)}

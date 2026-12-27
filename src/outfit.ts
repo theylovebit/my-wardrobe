@@ -1,3 +1,4 @@
+import { tagsOf } from './tags'
 import { familyOf, searchable } from './catalog'
 import type { Arranged } from './arrange'
 import type { Background } from './background'
@@ -11,6 +12,10 @@ export interface Outfit {
   /** Ids of the pieces. Where each one goes follows from its type. */
   pieces: string[]
   favorite?: boolean
+  /** A few words about it, only for the person themselves. */
+  note?: string
+  /** Seasons and occasions it is for. Without any chosen, they follow from its pieces. */
+  tags?: string[] | null
   /** Where the person put the pieces. Without it, they are laid out automatically. */
   layout?: Arranged[] | null
   /** What lies behind it. Without it, that is a color of the theme. */
@@ -23,6 +28,8 @@ export interface Outfit {
   then?: 'share' | 'ask'
   /** Only while building: the idea that this follows, by its id. */
   idea?: string
+  /** Only while building: the fit that this is another version of, by its id. */
+  from?: string
 }
 
 interface Choice {
@@ -46,12 +53,12 @@ export const STEPS: { name: string; choices: Choice[] }[] = [
 /** The pieces of an outfit that are not owned yet. */
 export const missingFrom = (o: Outfit, items: Item[]) => items.filter((i) => !i.owned && o.pieces.includes(i.id))
 
-/** Finds fits by their name, or by the name or type of a piece in them. */
+/** Finds fits by their name, description or tags, or by the name or type of a piece in them. */
 export function searchFits(fits: Outfit[], items: Item[], types: ClothingType[], text: string): Outfit[] {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   return fits.filter((o) => {
     const pieces = items.filter((i) => o.pieces.includes(i.id))
-    const hay = searchable([o.name, ...pieces.flatMap((i) => [i.name, findType(types, i.kind).name])].join(' '))
+    const hay = searchable([o.name, o.note ?? '', ...tagsOf(o, items, types), ...pieces.flatMap((i) => [i.name, findType(types, i.kind).name])].join(' '))
     return words.every((w) => hay.includes(w))
   })
 }
