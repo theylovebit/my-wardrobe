@@ -28,6 +28,20 @@ function together(a: Item, b: Item, types: ClothingType[]): boolean {
   return x !== y || (x === 'accessories' && familyOf(a.kind) !== familyOf(b.kind))
 }
 
+/** Shades that look alike in a wardrobe. */
+const ALIKE = [['White', 'Cream', 'Beige'], ['Black', 'Charcoal'], ['Blue', 'Navy', 'Denim', 'Light blue'], ['Brown', 'Tan', 'Camel'], ['Red', 'Burgundy']]
+
+/** Own pieces that are nearly the same as this one: the same kind, in the same or a very close color. */
+export function similarTo(piece: Item, items: Item[], colors: Record<string, string[]> = {}, most = 4): Item[] {
+  const color = colorOfPiece(piece, colors[piece.id])
+  const alike = (other?: string) => !color || !other || color === other || ALIKE.some((group) => group.includes(color) && group.includes(other))
+  const points = (i: Item) => (colorOfPiece(i, colors[i.id]) === color && color ? 2 : 0) + (i.kind === piece.kind ? 1 : 0)
+  return items
+    .filter((i) => i.owned && i.id !== piece.id && familyOf(i.kind) === familyOf(piece.kind) && alike(colorOfPiece(i, colors[i.id])))
+    .sort((a, b) => points(b) - points(a))
+    .slice(0, most)
+}
+
 /** Own pieces that suit a piece by type, color, season and occasion, the best first. */
 export function goesWith(piece: Item, items: Item[], types: ClothingType[], { colors = {}, now = new Date() }: Known = {}, most = 8): Item[] {
   const color = (i: Item) => colorOfPiece(i, colors[i.id]) ?? (familyOf(i.kind) === 'jeans' ? 'Denim' : undefined)

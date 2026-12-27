@@ -1,6 +1,19 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 58,
+    date: '2026-12-27',
+    name: 'I got it!',
+    changes: [
+      'I got it! One press moves a piece you bought from To buy or Future pieces to your wardrobe. You can undo it right away.',
+      'When that was the last piece for a future fit, you can move the fit to Outfits right there. To buy shows which pieces complete a fit.',
+      'Future fits can be posted. The post says that it is one, and which pieces aren’t owned yet.',
+      'A future fit shows what the missing pieces cost, if they have a price on your to-buy list.',
+      'A piece you’re thinking of buying shows what you already own that is much like it.',
+      'Share your to-buy list as a picture. Prices are only on it if you turn them on.',
+    ],
+  },
+  {
     version: 57,
     date: '2026-12-27',
     name: 'Collections',

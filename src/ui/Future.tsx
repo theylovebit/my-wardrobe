@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { missingFrom, type Outfit } from '../outfit'
-import { isIdea, wish } from '../tobuy'
+import { costOf, isIdea, money, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
 import { deletePiece, edgeActions, fitActions, pieceActions, severalPieces } from './actions'
 import { Browse, BrowseSome, useBrowse } from './Browse'
 import { Collections, CollectSheet, SelectBar, usePicking } from './Collections'
-import { FitsOf, GoesWell } from './PieceExtras'
+import { useGotIt } from './GotIt'
+import { AlreadyHave, FitsOf, GoesWell } from './PieceExtras'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -44,14 +45,21 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   /** A fit that was opened from a piece, on top of it. */
   const [fitId, setFitId] = useState<string>()
   const above = outfits.find((o) => o.id === fitId)
+  const { gotIt, party } = useGotIt(data)
   const { picking, begin, end } = usePicking()
   const to = (t: FutureTab) => () => { end(); onTab(t) }
   const look = (id: string) => setOpen({ sheet: 'piece', id })
   const actionsFor = (i: Item) => [
     ...pieceActions(i, data, () => setOpen({ sheet: 'edit', isNew: false, start: i }), () => onNew([i.id]), () => setCollecting(i.id)).slice(0, -1),
+    { name: 'I got it!', run: () => gotIt(i) },
     ...(i.to_buy ? [] : [{ name: 'Add to To buy', run: () => data.saveItem(wish(i)) }]),
     deletePiece(i, data),
   ]
+  /** What the missing pieces cost, as far as they have a price. */
+  const priceOf = (some: Item[]) => {
+    const { total, unknown } = costOf(some)
+    return { text: total ? money(total, data.settings.region) : '', unknown }
+  }
   const missing = fit ? missingFrom(fit, items) : []
   const close = () => setOpen(undefined)
   const addPiece = (photo?: File) => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false }, photo })
@@ -107,8 +115,9 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           onOpen={(id) => setOpen({ sheet: 'fit', id })}
           actions={(o) => fitActions(o, data, onEdit)}
           note={(o) => {
-            const n = missingFrom(o, items).length
-            return n ? `${n} ${n === 1 ? 'piece' : 'pieces'} to get` : 'You own everything'
+            const some = missingFrom(o, items)
+            const { text, unknown } = priceOf(some)
+            return some.length ? [`${some.length} ${some.length === 1 ? 'piece' : 'pieces'} to get`, text && (unknown ? `from ${text}` : text)].filter(Boolean).join(', ') : 'You own everything'
           }}
         />
       ) : tab === 'collections' && pieces.length > 0 ? (
@@ -145,12 +154,13 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
                     <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
                     <span>
                       <strong>{i.name}</strong>
-                      <span className="soft small">{[findType(types, i.kind).name, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}</span>
+                      <span className="soft small">{[i.to_buy?.price !== undefined && money(i.to_buy.price, data.settings.region), findType(types, i.kind).name, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}</span>
                     </span>
                     {i.to_buy ? <span className="tag listed"><Icon name="check" />On your list</span> : <button className="quiet" aria-label={`Add ${i.name} to To buy`} disabled={busy} onClick={() => void addToList(i)}>+ To buy</button>}
                   </li>
                 ))}
               </ul>
+              {priceOf(missing).text && <p className="sum"><strong>{priceOf(missing).text}</strong> <span className="soft">{priceOf(missing).unknown ? `plus ${priceOf(missing).unknown} without a price` : 'for everything you miss'}</span></p>}
               {problem && <p className="problem" role="alert">{problem}</p>}
             </section>
           ) : (
@@ -169,11 +179,13 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           actions={[{ name: 'Add to a collection', run: () => setCollecting(piece.id) }, ...edgeActions(piece, data), deletePiece(piece, data, close)]}
           below={
             <>
+              <AlreadyHave item={piece} data={data} />
               <GoesWell item={piece} data={data} onPair={(other) => onNew([piece.id, other.id])} />
               <FitsOf title="In these fits" fits={outfits.filter((o) => o.pieces.includes(piece.id))} data={data} onFit={setFitId} />
             </>
           }
         >
+          <button className="quiet" disabled={busy} onClick={() => void run('', () => gotIt(piece))}><Icon name="check" />I got it!</button>
           {piece.to_buy ? (
             <p className="soft small">It is on your to-buy list.</p>
           ) : (
@@ -181,6 +193,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           )}
         </ItemSheet>
       )}
+      {party}
       {above && <OutfitSheet key={above.id} outfit={above} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {collecting && <CollectSheet holds="pieces" ids={[collecting]} data={data} onClose={() => setCollecting(undefined)} />}
       {open?.sheet === 'edit' && (

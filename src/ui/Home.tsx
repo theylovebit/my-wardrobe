@@ -175,8 +175,10 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         fit={posting}
         onChange={setPosting}
         onDone={(posted) => {
+          const { future } = posting
+          if (future) setFutureTab('fits')
           setPosting(blank(false))
-          go(posted ? 'profile' : 'outfits')
+          go(posted ? 'profile' : future ? 'future' : 'outfits')
         }}
       />
     )

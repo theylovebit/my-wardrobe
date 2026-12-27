@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { pictureOfList } from '../listpicture'
 import type { Outfit } from '../outfit'
 import { canvasOf, readImage, toBlob } from '../photo'
 import { pictureOfFit } from '../post'
-import { Icon, messageOf, Sheet } from './bits'
+import type { Wanted } from '../tobuy'
+import { Chip, Icon, messageOf, Sheet } from './bits'
 import { backOf, tint } from './Cards'
 import type { WardrobeData } from './data'
 
@@ -10,34 +12,70 @@ const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.cl
 
 /** Makes one picture of a fit, to send to any chat. Nothing is posted in the app. */
 export function ShareSheet({ fit, data, onClose }: { fit: Outfit; data: WardrobeData; onClose: () => void }) {
+  async function make(frame: HTMLElement) {
+    const img = await readImage((await pictureOfFit(fit, data.items!, data.types, data.openPhoto)).picture)
+    // Chats show see-through pictures on black or as stickers, so the color behind the fit goes along.
+    const { canvas, ctx } = canvasOf(img.naturalWidth, img.naturalHeight)
+    ctx.fillStyle = getComputedStyle(frame).backgroundColor
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0)
+    return toBlob(canvas, 'image/png')
+  }
+  return <SharePicture name={fit.name} make={make} frame="big tall toshare" background={fit.background ? undefined : backOf(fit, tint(fit.id))} onClose={onClose} />
+}
+
+const TILES = ['--t0', '--t1', '--t2', '--t3', '--t4', '--t5']
+/** Makes one picture of the to-buy list. */
+export function ShareList({ list, data, onClose }: { list: Wanted[]; data: WardrobeData; onClose: () => void }) {
+  const [prices, setPrices] = useState(false)
+  function make(frame: HTMLElement) {
+    // The colors are written as light-dark(), so the browser works them out on something that is on the page.
+    const colorOf = (name: string) => {
+      frame.style.color = `var(${name})`
+      const { color } = getComputedStyle(frame)
+      frame.style.color = ''
+      return color
+    }
+    return pictureOfList(list, data.types, data.openPhoto, { ground: colorOf('--bg'), tiles: TILES.map(colorOf), ink: colorOf('--ink'), soft: colorOf('--soft') }, prices ? data.settings.region : undefined)
+  }
+  return (
+    <SharePicture key={String(prices)} name="My to-buy list" make={make} frame="big listed-picture" onClose={onClose}>
+      {list.some((i) => i.to_buy.price !== undefined) && <div className="wrap"><Chip on={prices} onClick={() => setPrices(!prices)}>Show prices</Chip></div>}
+    </SharePicture>
+  )
+}
+
+interface Props {
+  name: string
+  /** Gets the box that the picture will be shown in. */
+  make: (frame: HTMLElement) => Promise<Blob>
+  frame: string
+  background?: string
+  onClose: () => void
+  children?: ReactNode
+}
+function SharePicture({ name, make, frame: className, background, onClose, children }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const [made, setMade] = useState<{ file: File; url: string }>()
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState('')
-  const { openPhoto, items, types } = data
 
   useEffect(() => {
     let gone = false
     let url = ''
-    async function make() {
-      const img = await readImage((await pictureOfFit(fit, items!, types, openPhoto)).picture)
-      if (gone) return
-      // Chats show see-through pictures on black or as stickers, so the color behind the fit goes along.
-      const { canvas, ctx } = canvasOf(img.naturalWidth, img.naturalHeight)
-      ctx.fillStyle = getComputedStyle(frame.current!).backgroundColor
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(img, 0, 0)
-      const file = new File([await toBlob(canvas, 'image/png')], `${fit.name.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'My fit'}.png`, { type: 'image/png' })
-      if (gone) return
-      url = URL.createObjectURL(file)
-      setMade({ file, url })
-    }
-    make().catch((e) => !gone && setProblem(`The picture could not be made. ${messageOf(e)}`))
+    make(frame.current!)
+      .then((picture) => {
+        if (gone) return
+        const file = new File([picture], `${name.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'My fit'}.png`, { type: 'image/png' })
+        url = URL.createObjectURL(file)
+        setMade({ file, url })
+      })
+      .catch((e) => !gone && setProblem(`The picture could not be made. ${messageOf(e)}`))
     return () => {
       gone = true
       URL.revokeObjectURL(url)
     }
-    // The fit cannot change while this is open.
+    // What is shown cannot change while this is open.
   }, [])
 
   async function run(job: () => Promise<void>, done: string) {
@@ -58,9 +96,10 @@ export function ShareSheet({ fit, data, onClose }: { fit: Outfit; data: Wardrobe
   }
   const sends = !!made && !!navigator.canShare?.({ files: [made.file] })
   return (
-    <Sheet title={`Share ${fit.name}`} onClose={onClose}>
-      <div ref={frame} className="big tall toshare" style={{ background: fit.background ? undefined : backOf(fit, tint(fit.id)) }} aria-busy={!made && !problem}>{made && <img src={made.url} alt={fit.name} />}</div>
+    <Sheet title={`Share ${name}`} onClose={onClose}>
+      <div ref={frame} className={className} style={{ background }} aria-busy={!made && !problem}>{made && <img src={made.url} alt={name} />}</div>
       <p className="soft small">Send this picture with WhatsApp or any other chat. It isn’t posted in the app.</p>
+      {children}
       {note && <p role="status">{note}</p>}
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="btns">

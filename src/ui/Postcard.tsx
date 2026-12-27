@@ -1,16 +1,20 @@
 import { type PointerEvent, type ReactNode, useRef, useState } from 'react'
-import { hasBackground, type Post } from '../post'
+import { hasBackground, notOwned, type PieceFacts, type Post } from '../post'
 import { Icon } from './bits'
 
 /** A posted fit as a card. A background of its own reaches the edges, and every other fit lies on `tint`. */
-export function Postcard({ picture, tint, className, children }: { picture: { photo: string; photoUrl?: string }; tint: string; className?: string; children?: ReactNode }) {
+export function Postcard({ picture, tint, className, children }: { picture: { photo: string; photoUrl?: string } & { pieces?: PieceFacts[] }; tint: string; className?: string; children?: ReactNode }) {
   return (
     <span className={['pic postcard', hasBackground(picture) && 'whole', className].filter(Boolean).join(' ')} style={{ background: tint }}>
       <img src={picture.photoUrl} alt="" loading="lazy" decoding="async" />
+      <NotOwned post={picture} />
       {children}
     </span>
   )
 }
+
+/** Marks a posted fit with pieces that the person doesn't have yet. */
+export const NotOwned = ({ post }: { post: { pieces?: PieceFacts[] } }) => notOwned(post) > 0 && <span className="tag new wishful">Future fit</span>
 
 /** A small button on a post that says which pieces are in it, on hovering or tapping. */
 export function InThisFit({ post, onOpen }: { post: Post; onOpen?: () => void }) {

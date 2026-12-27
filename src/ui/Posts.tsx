@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import type { Covered } from '../covers'
 import type { FriendPost, Social, Someone } from '../data/social'
 import type { Outfit } from '../outfit'
-import { pictureOfFit, pinnedFirst, type Post, type PostPiece, postOf } from '../post'
+import { notOwned, pictureOfFit, pinnedFirst, type Post, type PostPiece, postOf } from '../post'
 import { Arrange } from './Arrange'
 import { useFreshBackground } from './Backdrop'
 import { Chip, Icon, keepPlace, messageOf, Sheet } from './bits'
@@ -265,7 +265,7 @@ function SharePost({ data, fit, onClose, onDone }: { data: WardrobeData; fit: Ou
           <textarea rows={2} maxLength={500} placeholder="Say something about it, if you like" value={caption} onChange={(e) => setCaption(e.target.value)} />
         </label>
         <p className="audience"><Icon name={profile.open ? 'globe' : 'lock'} />{profile.open ? 'Everyone signed in to the app will see this.' : 'Only your followers will see this.'}</p>
-        <p className="soft small">{before ? 'This brings your post back to the top. Its likes and saves stay.' : 'Later changes to this fit or its pieces show on the post too.'} People can tap a piece to see its type, color and brand. Sizes and prices are never shown.</p>
+        <p className="soft small">{before ? 'This brings your post back to the top. Its likes and saves stay.' : 'Later changes to this fit or its pieces show on the post too.'} People can tap a piece to see its type, color and brand. Sizes and prices are never shown.{made && notOwned(made) > 0 && ' Pieces you don’t own yet are marked.'}</p>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="btns stick">
           <button type="button" className="quiet" onClick={onClose}>Back</button>

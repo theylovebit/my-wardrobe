@@ -1,4 +1,4 @@
-import type { Outfit } from './outfit'
+import { missingFrom, type Outfit } from './outfit'
 import type { Region } from './sizes'
 import type { Item } from './wardrobe'
 
@@ -44,19 +44,27 @@ export function readPrice(text: string): number | undefined {
   return price < 1_000_000 ? price : undefined
 }
 
-/** Ticks off one more. Once all are bought, the next tap starts over. */
-export const tick = (i: Wanted): Wanted => ({ ...i, to_buy: { ...i.to_buy, got: i.to_buy.got < i.to_buy.amount ? i.to_buy.got + 1 : 0 } })
-
-/** One bought piece for the wardrobe, and what stays on the list when more are wanted. */
-export function moveOne(i: Wanted, newId: string, today: string): { piece: Item; rest?: Wanted } {
-  const { amount, got, price } = i.to_buy
-  const owned = { ...i, owned: true, to_buy: null, favorite: false, bought: { on: today, ...(price !== undefined && { price }) } }
-  if (amount === 1) return { piece: owned }
-  return {
-    piece: { ...owned, id: newId, photo: null, photoUrl: undefined, source: null },
-    rest: { ...i, to_buy: { ...i.to_buy, amount: amount - 1, got: Math.max(0, got - 1) } },
-  }
+/** The piece as part of the wardrobe, and what stays on the list when more are wanted. The piece itself moves, so that its future fits know it is owned. */
+export function gotOne(i: Item, newId: string, today: string): { piece: Item; rest?: Wanted } {
+  const { amount, got, price } = i.to_buy ?? { amount: 1, got: 0 }
+  // On the list the heart means "want most", and that is over now.
+  const piece = { ...i, owned: true, to_buy: null, favorite: !i.to_buy && i.favorite, bought: { on: today, ...(price !== undefined && { price }) } }
+  if (amount === 1) return { piece }
+  return { piece, rest: { ...i, id: newId, photo: null, photoUrl: undefined, source: null, to_buy: { ...i.to_buy!, amount: amount - 1, got: Math.max(0, got - 1), idea: undefined } } }
 }
+
+/** The future fits that only miss this piece. */
+export const completes = (i: Item, fits: Outfit[], items: Item[]) =>
+  fits.filter((o) => {
+    const missing = o.future ? missingFrom(o, items) : []
+    return missing.length === 1 && missing[0]!.id === i.id
+  })
+
+/** What one of each of these pieces costs together, and how many have no price. */
+export const costOf = (pieces: Item[]) => ({
+  total: pieces.reduce((n, i) => n + (i.to_buy?.price ?? 0), 0),
+  unknown: pieces.filter((i) => i.to_buy?.price === undefined).length,
+})
 
 /** What came from the list, the newest first, and what that cost together. */
 export function history(items: Item[]) {

@@ -1,7 +1,8 @@
-import { goesWith } from '../matches'
+import { useState } from 'react'
+import { goesWith, similarTo } from '../matches'
 import type { Outfit } from '../outfit'
 import { findType, type Item } from '../wardrobe'
-import { Picture, pictureOf } from './bits'
+import { Picture, pictureOf, Sheet } from './bits'
 import { FitGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
 import { useItemColors } from './useColors'
@@ -41,6 +42,36 @@ export function GoesWell({ item, data, onPair }: { item: Item; data: WardrobeDat
       <h3>Goes well with</h3>
       <p className="soft small">Tap one to start a fit with both.</p>
       <PieceRow pieces={good} data={data} label={(i) => `Start a fit with ${i.name}`} onPick={onPair} />
+    </section>
+  )
+}
+
+/** Below a piece that isn't owned: what is much like it in the wardrobe already. */
+export function AlreadyHave({ item, data }: { item: Item; data: WardrobeData }) {
+  const items = data.items!
+  const colors = useItemColors(items)
+  const [open, setOpen] = useState<Item>()
+  const alike = similarTo(item, items, colors())
+  if (!alike.length) return null
+  return (
+    <section>
+      <h3>You already own something like this</h3>
+      <PieceRow pieces={alike} data={data} label={(i) => `Look at ${i.name}`} onPick={setOpen} />
+      {open && (
+        <Sheet title={open.name} onClose={() => setOpen(undefined)}>
+          <div className="versus">
+            {[open, item].map((i) => (
+              <figure key={i.id}>
+                <span className="pic" style={{ background: tint(i.id) }}><Picture {...pictureOf(i, findType(data.types, i.kind))} /></span>
+                <figcaption>
+                  <strong>{i.owned ? 'Yours' : 'New'}</strong>
+                  <span className="soft small">{[findType(data.types, i.kind).name, i.details.Color, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </Sheet>
+      )}
     </section>
   )
 }

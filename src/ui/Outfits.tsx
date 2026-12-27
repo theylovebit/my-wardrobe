@@ -114,7 +114,7 @@ export function OutfitSheet({ outfit, data, onClose, onEdit, children }: { outfi
       <div className="btns">
         {children && <div className="wide more">{children}</div>}
         {front && <button className="quiet" onClick={() => { setFrontOff(!frontOff); setShownId(undefined) }}>{frontOff ? 'Show' : 'Hide'} {findType(data.types, front.kind).name.toLowerCase()}</button>}
-        {!outfit.future && <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />{postOf(data.posts, outfit.id) ? 'Post again' : 'Post'}</button>}
+        <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, posting: true })}><Icon name="send" />{postOf(data.posts, outfit.id) ? 'Post again' : 'Post'}</button>
         <button className="quiet" disabled={!outfit.pieces.length} onClick={() => onEdit({ ...outfit, then: 'share' })}><Icon name="share" />Share</button>
         <button className="main" onClick={() => onEdit(outfit)}><Icon name="pencil" />Edit</button>
       </div>

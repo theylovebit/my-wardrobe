@@ -1,25 +1,25 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
-import { dayKey } from '../calendar'
 import type { Outfit } from '../outfit'
 import type { Settings } from '../sizes'
-import { costLeft, history, isIdea, isWanted, money, moveOne, piecesLeft, readPrice, splitNote, tick, type Wanted } from '../tobuy'
+import { completes, costLeft, history, isIdea, isWanted, money, piecesLeft, readPrice, splitNote, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
+import { useGotIt } from './GotIt'
 import { ItemSheet } from './ItemSheet'
 import type { Action } from './Menu'
 import { OutfitSheet } from './Outfits'
-import { FitsOf } from './PieceExtras'
+import { AlreadyHave, FitsOf } from './PieceExtras'
 import { usePictures } from './Pictures'
+import { ShareList } from './Share'
 
-type Open = { sheet: 'look'; id: string } | { sheet: 'add' | 'edit'; start: Item; photo?: File } | { sheet: 'move'; start: Item; rest?: Wanted }
+type Open = { sheet: 'look'; id: string } | { sheet: 'add' | 'edit'; start: Item; photo?: File }
 
 const TEXTS = {
   add: { title: 'Add to your list', submit: 'Add to list' },
   edit: { title: 'Edit', submit: 'Save' },
-  move: { title: 'Move to your wardrobe', submit: 'Add to wardrobe' },
 }
 
 export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o: Outfit) => void; /** Starts a future fit with these pieces. */ onNew: (pieces: string[]) => void }) {
@@ -30,7 +30,8 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   const [fitId, setFitId] = useState<string>()
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
-  const [moved, setMoved] = useState('')
+  const [sharing, setSharing] = useState(false)
+  const { gotIt, party } = useGotIt(data)
   const [budgeting, setBudgeting] = useState(false)
 
   const list = items.filter(isWanted)
@@ -44,22 +45,15 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
     ...PARTS.map((p) => ({ name: p.name, rows: list.filter((i) => !i.favorite && partOf(findType(types, i.kind)) === p.id) })),
   ].filter((g) => g.rows.length)
 
-  async function toggle(i: Wanted) {
+  async function got(i: Wanted) {
     setBusy(i.id)
     setProblem('')
-    setMoved('')
     try {
-      await data.saveItem(tick(i))
+      await gotIt(i)
     } catch (e) {
       setProblem(messageOf(e))
     }
     setBusy('')
-  }
-
-  function move(i: Wanted) {
-    const { piece, rest } = moveOne(i, crypto.randomUUID(), dayKey(new Date()))
-    setMoved('')
-    setOpen({ sheet: 'move', start: piece, rest })
   }
 
   /** Something from future fits only leaves the list. */
@@ -68,39 +62,38 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   function actionsFor(i: Wanted): Action[] {
     const { link } = splitNote(i.to_buy.note)
     return [
+      { name: 'I got it!', run: () => got(i) },
       { name: i.favorite ? 'No longer want most' : 'Want most', run: () => data.saveItem({ ...i, favorite: !i.favorite }) },
       { name: 'Edit', run: () => setOpen({ sheet: 'edit', start: i }) },
       ...(link ? [{ name: 'Open link', run: () => void window.open(link, '_blank', 'noreferrer') }] : []),
-      ...(i.to_buy.got ? [{ name: 'Move to wardrobe', run: () => move(i) }] : []),
       { name: 'Take off the list', run: () => takeOff(i), ask: `Take “${i.name}” off your list?`, yes: 'Take it off' },
     ]
   }
 
   function wish(i: Wanted) {
-    const { amount, got, note, price } = i.to_buy
+    const { amount, note, price } = i.to_buy
     const { text, link } = splitNote(note)
-    const all = got === amount
-    const count = amount > 1 ? (got ? `${got} of ${amount} bought` : `${amount} to buy`) : all && 'Bought'
+    const done = completes(i, outfits, items).length
     return (
       <Card
         key={i.id}
         name={i.name}
         liked={i.favorite}
-        className={all ? 'wish got' : 'wish'}
-        note={[count, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}
+        className="wish"
+        note={[amount > 1 && `${amount} to buy`, i.details.Brand, i.details.Size].filter(Boolean).join(', ')}
         onOpen={() => setOpen({ sheet: 'look', id: i.id })}
         actions={actionsFor(i)}
         more={
           <>
             {text && <p className="soft small extra">{text}</p>}
-            {(link || got > 0) && (
+            {(link || done > 0) && (
               <div className="wrap extra">
-                {got > 0 && <button className="chip on" onClick={() => move(i)}>Move to wardrobe</button>}
+                {done > 0 && <span className="tag new with"><Icon name="star" />Completes {done === 1 ? 'a future fit' : `${done} future fits`}</span>}
                 {link && <a className="chip" href={link} target="_blank" rel="noreferrer">Open link</a>}
               </div>
             )}
-            <button className="tick" role="checkbox" aria-checked={all ? true : got ? 'mixed' : false} aria-label={`Bought ${i.name}`} disabled={busy === i.id} onClick={() => void toggle(i)}>
-              <i>{all ? <Icon name="check" /> : got || null}</i>
+            <button className="tick" title="I got it!" aria-label={`I got it: ${i.name}`} disabled={busy === i.id} onClick={() => void got(i)}>
+              <i><Icon name="check" /></i>
             </button>
           </>
         }
@@ -119,10 +112,12 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
     <div className="page">
       <header className="top">
         <h1>To buy</h1>
-        <button className="main" disabled={!data.items} onClick={() => add()}>Add to list</button>
+        <div className="wrap">
+          {list.length > 0 && <button className="quiet with" onClick={() => setSharing(true)}><Icon name="share" />Share</button>}
+          <button className="main" disabled={!data.items} onClick={() => add()}>Add to list</button>
+        </div>
       </header>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {moved && <p className="problem" role="status">{moved} is in your wardrobe now.</p>}
 
       {list.length > 0 && <Budget list={list} settings={settings} onEdit={() => setBudgeting(true)} />}
       <div className="board-groups">
@@ -163,7 +158,9 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
       )}
 
       {budgeting && <BudgetSheet settings={settings} onSave={data.saveSettings} onClose={() => setBudgeting(false)} />}
-      {looked && <Look item={looked} data={data} fits={fits} actions={actionsFor(looked)} onClose={() => setOpen(undefined)} onEdit={() => setOpen({ sheet: 'edit', start: looked })} onMove={() => move(looked)} onNew={() => onNew([looked.id])} onFit={setFitId} />}
+      {looked && <Look item={looked} data={data} fits={fits} actions={actionsFor(looked)} onClose={() => setOpen(undefined)} onEdit={() => setOpen({ sheet: 'edit', start: looked })} onGot={() => gotIt(looked)} onNew={() => onNew([looked.id])} onFit={setFitId} />}
+      {party}
+      {sharing && <ShareList list={list} data={data} onClose={() => setSharing(false)} />}
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
       {open && open.sheet !== 'look' && (
         <EditSheet
@@ -175,10 +172,6 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
           onClose={() => setOpen(undefined)}
           onSave={async (item, photo) => {
             await data.saveItem(item, photo)
-            if (open.sheet === 'move') {
-              if (open.rest) await data.saveItem(open.rest)
-              setMoved(item.name)
-            }
             setOpen(undefined)
           }}
           onRemove={
@@ -203,17 +196,19 @@ interface LookProps {
   actions: Action[]
   onClose: () => void
   onEdit: () => void
-  onMove: () => void
+  onGot: () => Promise<void>
   onNew: () => void
   onFit: (id: string) => void
 }
 /** Everything about a piece on the list, and the future fits it is for. */
-function Look({ item, data, fits, actions, onClose, onEdit, onMove, onNew, onFit }: LookProps) {
-  const { amount, got, note, price } = item.to_buy
+function Look({ item, data, fits, actions, onClose, onEdit, onGot, onNew, onFit }: LookProps) {
+  const { amount, note, price } = item.to_buy
   const { text, link } = splitNote(note)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
   const facts: [string, ReactNode][] = [
     ...(price !== undefined ? [['Price', `${money(price, data.settings.region)}${amount > 1 ? ' each' : ''}`] as [string, string]] : []),
-    ...(amount > 1 || got ? [['Bought', `${got} of ${amount}`] as [string, string]] : []),
+    ...(amount > 1 ? [['To buy', String(amount)] as [string, string]] : []),
     ...(text ? [['Note', text] as [string, string]] : []),
   ]
   return (
@@ -221,21 +216,20 @@ function Look({ item, data, fits, actions, onClose, onEdit, onMove, onNew, onFit
       item={item}
       type={findType(data.types, item.kind)}
       facts={facts}
-      actions={actions.filter((a) => !/Edit|want most|Move|link/i.test(a.name))}
+      actions={actions.filter((a) => !/Edit|want most|got|link/i.test(a.name))}
       onClose={onClose}
       onEdit={onEdit}
       onFavorite={() => data.saveItem({ ...item, favorite: !item.favorite })}
       favorite="Want most"
       onBuild={onNew}
       build="Build a future fit"
-      below={<FitsOf title="For these future fits" fits={fits} data={data} onFit={onFit} />}
+      below={<><FitsOf title="For these future fits" fits={fits} data={data} onFit={onFit} /><AlreadyHave item={item} data={data} /></>}
     >
-      {(got > 0 || link) && (
-        <div className="btns">
-          {got > 0 && <button className="quiet" onClick={onMove}><Icon name="hanger" />Move to wardrobe</button>}
-          {link && <a className="quiet" href={link} target="_blank" rel="noreferrer"><Icon name="bag" />Open link</a>}
-        </div>
-      )}
+      <div className="btns">
+        <button className="quiet" disabled={busy} onClick={() => { setBusy(true); onGot().catch((e) => { setProblem(messageOf(e)); setBusy(false) }) }}><Icon name="check" />I got it!</button>
+        {link && <a className="quiet" href={link} target="_blank" rel="noreferrer"><Icon name="bag" />Open link</a>}
+      </div>
+      {problem && <p className="problem" role="alert">{problem}</p>}
     </ItemSheet>
   )
 }

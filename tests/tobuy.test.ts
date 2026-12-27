@@ -1,19 +1,26 @@
 import { expect, test } from 'vitest'
-import { costLeft, history, isIdea, money, moveOne, readPrice, splitNote, tick, type Wanted, wish } from '../src/tobuy'
+import { completes, costLeft, costOf, gotOne, history, isIdea, money, readPrice, splitNote, type Wanted, wish } from '../src/tobuy'
 
 const jacket = (amount: number, got = 0): Wanted => ({ id: 'a', name: 'Jacket', kind: 'jacket', owned: false, details: { Color: 'Black' }, photo: 'a.webp', to_buy: { amount, got, note: '' } })
 
-test('ticking counts up to the amount and then starts over', () => {
-  expect(tick(jacket(2)).to_buy.got).toBe(1)
-  expect(tick(jacket(2, 1)).to_buy.got).toBe(2)
-  expect(tick(jacket(2, 2)).to_buy.got).toBe(0)
+test('a bought piece moves as itself, and more of them stay on the list', () => {
+  expect(gotOne(jacket(1, 1), 'b', '2026-12-26')).toEqual({ piece: { ...jacket(1), owned: true, to_buy: null, favorite: false, bought: { on: '2026-12-26' } } })
+  const { piece, rest } = gotOne(jacket(3, 2), 'b', '2026-12-26')
+  expect(piece).toMatchObject({ id: 'a', owned: true, photo: 'a.webp', to_buy: null })
+  expect(rest).toMatchObject({ id: 'b', owned: false, photo: null, to_buy: { amount: 2, got: 1 } })
+  // A future piece that was never on the list stays a favorite.
+  expect(gotOne({ ...jacket(1), to_buy: null, favorite: true }, 'b', '2026-12-26').piece).toMatchObject({ owned: true, favorite: true })
 })
 
-test('the last piece moves as itself, earlier ones as new pieces', () => {
-  expect(moveOne(jacket(1, 1), 'b', '2026-12-26')).toEqual({ piece: { ...jacket(1), owned: true, to_buy: null, favorite: false, bought: { on: '2026-12-26' } } })
-  const { piece, rest } = moveOne(jacket(3, 2), 'b', '2026-12-26')
-  expect(piece).toMatchObject({ id: 'b', owned: true, photo: null, to_buy: null })
-  expect(rest).toMatchObject({ id: 'a', owned: false, photo: 'a.webp', to_buy: { amount: 2, got: 1 } })
+test('a piece completes the future fits that miss nothing else', () => {
+  const [a, b, c] = [jacket(1), { ...jacket(1), id: 'b' }, { ...jacket(1), id: 'c', owned: true, to_buy: null }]
+  const fit = (id: string, pieces: string[], future = true) => ({ id, name: id, future, pieces })
+  const fits = [fit('one', ['a', 'c']), fit('two', ['a', 'b']), fit('normal', ['a'], false), fit('owned', ['c'])]
+  expect(completes(a!, fits, [a!, b!, c!]).map((o) => o.id)).toEqual(['one'])
+})
+
+test('a future fit adds up the prices it knows', () => {
+  expect(costOf([{ ...jacket(1), to_buy: { amount: 2, got: 0, note: '', price: 40 } }, jacket(1), { ...jacket(1), to_buy: null }])).toEqual({ total: 40, unknown: 2 })
 })
 
 test('a link is taken out of the note, and only web links count', () => {

@@ -8,7 +8,7 @@ import type { Action } from './Menu'
 
 const favorite = (on: boolean | undefined, run: () => unknown): Action => ({ name: on ? 'Remove from favorites' : 'Add to favorites', run })
 
-/** Whether friends can be asked about this fit. Future pieces are only for the person themselves. */
+/** Whether friends can be asked about this fit. */
 export const canAsk = (o: Outfit) => !o.future && o.pieces.length > 0
 
 /** What the three dots of a fit offer. done runs after a copy or a delete. */
@@ -21,8 +21,7 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
   return [
     { name: 'Arrange', run: () => onEdit({ ...o, arranging: true }) },
     { name: 'Edit', run: () => onEdit(o) },
-    // Future pieces are only for the person themselves.
-    ...(o.future || !o.pieces.length ? [] : [{ name: post ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
+    ...(!o.pieces.length ? [] : [{ name: post ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
     ...(canAsk(o) && data.outfits.filter(canAsk).length > 1 ? [{ name: 'Ask friends', run: () => onEdit({ ...o, then: 'ask' as const }) }] : []),
     ...(o.pieces.length ? [{ name: 'Share', run: () => onEdit({ ...o, then: 'share' as const }) }] : []),
     { name: 'Make another version', run: () => onEdit({ ...o, id: crypto.randomUUID(), name: nextName(o.name, data.outfits.map((f) => f.name)), favorite: false, from: o.id }) },

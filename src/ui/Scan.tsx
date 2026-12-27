@@ -5,7 +5,7 @@ import { type Plan, planScan, type Rect, shownPart } from '../scan'
 import type { ClothingType, Item } from '../wardrobe'
 import { backOf, tint } from './Cards'
 import { Flat, place } from './Flat'
-import { InThisFit } from './Postcard'
+import { InThisFit, NotOwned } from './Postcard'
 
 interface ScannerProps {
   /** Which piece is shown, counted in the order they lie. */
@@ -127,6 +127,7 @@ export function ScanPost({ post, shown, onShow }: PostProps) {
           <button key={i} type="button" className={p.future ? 'piece wanted' : 'piece'} style={place(p)} aria-label={p.type} aria-pressed={i === shown} onClick={() => onShow(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && onShow(i)} />
         ))}
       </div>
+      <NotOwned post={post} />
       <InThisFit post={post} onOpen={() => onShow(-1)} />
     </Scanner>
   )

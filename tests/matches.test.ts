@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { checkName, type Collection, collectionsOf, withMembers, withoutMember } from '../src/collections'
-import { goesWith } from '../src/matches'
+import { goesWith, similarTo } from '../src/matches'
 import { BUILT_IN_TYPES, type Item } from '../src/wardrobe'
 
 const item = (id: string, kind: string, details: Item['details'] = {}, owned = true): Item => ({ id, name: id, kind, owned, details, photo: null })
@@ -37,4 +37,10 @@ test('collections take things in and out, and know their names', () => {
   expect(checkName('  My   trip ', all)).toEqual({ name: 'My trip' })
   expect(checkName('trip', all)).toHaveProperty('problem')
   expect(checkName(' ', all)).toHaveProperty('problem')
+})
+
+test('similar pieces are the same kind in nearly the same color', () => {
+  const of = (id: string, kind: string, Color?: string, owned = true): Item => ({ id, name: id, kind, owned, details: Color ? { Color } : {}, photo: null })
+  const mine = [of('navy', 'jeans', 'Navy'), of('blue', 'jeans', 'Blue'), of('black', 'jeans', 'Black'), of('tee', 't-shirt', 'Blue'), of('wish', 'jeans', 'Blue', false)]
+  expect(similarTo(of('new', 'jeans', 'Blue', false), mine).map((i) => i.id)).toEqual(['blue', 'navy'])
 })

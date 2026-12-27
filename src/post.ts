@@ -58,7 +58,7 @@ export const postOf = (posts: Post[], outfitId: string) => newestFirst(posts).fi
 export const postedFits = (posts: Post[]) => new Set(posts.flatMap((p) => p.outfit_id ?? []))
 
 /** Whether others would see a difference between two versions of a piece. */
-export const looksOther = (a: Item | undefined, b: Item) => !a || a.photo !== b.photo || a.kind !== b.kind || a.details.Color !== b.details.Color || a.details.Brand !== b.details.Brand
+export const looksOther = (a: Item | undefined, b: Item) => !a || a.photo !== b.photo || a.kind !== b.kind || a.details.Color !== b.details.Color || a.details.Brand !== b.details.Brand || a.owned !== b.owned
 
 /** Whether the picture has its own background. Only these are JPEGs, because the others are see-through. */
 export const hasBackground = (post: Pick<Post, 'photo'>) => post.photo.endsWith('.jpg')
@@ -115,6 +115,15 @@ export function framed<T extends Laid>(pieces: T[]): T[] {
 const SCALE = 2.2
 const tidy = (n: number) => Math.round(n * 10) / 10
 
+/** The photo of a piece, or its drawing, to paint with. */
+export async function imageOf(item: Item, type: ClothingType, open: (path: string) => Promise<Blob>): Promise<HTMLImageElement> {
+  // A drawing needs a name for its kind of file and a size of its own to become a picture.
+  return readImage(item.photo ? await open(item.photo) : new Blob([drawing(type.id, type.slot, item.details.Color).replace(/viewBox="(\S+) (\S+) (\S+) (\S+)"/, '$& xmlns="http://www.w3.org/2000/svg" width="$3" height="$4"')], { type: 'image/svg+xml' }))
+}
+
+/** How many pieces of a posted fit the person doesn't have yet. */
+export const notOwned = (post: { pieces?: PieceFacts[] }) => post.pieces?.filter((p) => p.future).length ?? 0
+
 /** Draws a fit as one picture, and notes where each piece is on it. Nothing of a piece goes along but its type, color and brand. */
 export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingType[], open: (path: string) => Promise<Blob>): Promise<{ picture: Blob; pieces: PostPiece[]; /** Where the pieces were before the fit was made to fit the picture. */ laid: PostPiece[] }> {
   const { canvas, ctx } = canvasOf(STAGE.width * SCALE, STAGE.height * SCALE)
@@ -130,9 +139,7 @@ export async function pictureOfFit(fit: Outfit, items: Item[], types: ClothingTy
   const pictures: HTMLImageElement[] = []
   for (const p of layOut(fit.pieces, items, types, { layout: fit.layout })) {
     const { Color, Brand } = p.item.details
-    // A drawing needs a name for its kind of file and a size of its own to become a picture.
-    const picture = p.item.photo ? await open(p.item.photo) : new Blob([drawing(p.type.id, p.type.slot, Color).replace(/viewBox="(\S+) (\S+) (\S+) (\S+)"/, '$& xmlns="http://www.w3.org/2000/svg" width="$3" height="$4"')], { type: 'image/svg+xml' })
-    const img = await readImage(picture)
+    const img = await imageOf(p.item, p.type, open)
     const turn = p.turn ?? 0
     const at = turned(p, shownPart(p, img.naturalWidth / img.naturalHeight, p.align), turn)
     pictures.push(img)
