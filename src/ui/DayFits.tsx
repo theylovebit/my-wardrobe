@@ -35,20 +35,21 @@ export function DayFits({ data, day, today, busy, run, onOpen, onChoose, front: 
   const at = Math.max(0, plans.findIndex((p) => p.outfit === frontId))
   const front = plans[at]
   if (!front) return null
-  const next = () => onFront(plans[(at + 1) % plans.length]!.outfit)
+  const after = plans.length > 1 ? plans[(at + 1) % plans.length]!.outfit : undefined
+  const next = () => after && onFront(after)
   const face = (o: Outfit) => <span className="big" style={{ background: backOf(o, tint(o.id)) }}><Flat pieces={o.pieces} layout={o.layout} items={data.items ?? []} types={data.types} /></span>
   const events = eventsOn(data.events, day).filter((e) => e.id !== OWN_BIRTHDAY)
   const { fit, worn } = front
 
   return (
     <>
-      <Deck id={fit.id} cards={plans.length} onNext={next} old={(id) => { const o = data.outfits.find((f) => f.id === id); return o && face(o) }}>
-        {(dealt) => <button key={fit.id} className={dealt ? 'planned dealt' : 'planned'} aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>{face(fit)}</button>}
+      <Deck id={fit.id} next={after} cards={plans.length} onNext={next} label={fit.name}>
+        {(id) => {
+          const o = data.outfits.find((f) => f.id === id)
+          return o && <button className="planned" aria-label={`Open ${o.name}`} onClick={() => onOpen(o.id)}>{face(o)}</button>
+        }}
       </Deck>
-      <div className="undercard">
-        <strong aria-live="polite">{fit.name}</strong>
-        {plans.length > 1 && <button className="quiet" onClick={next}><Icon name="right" />Next fit</button>}
-      </div>
+      {after && <div className="undercard"><button className="quiet" onClick={next}><Icon name="right" />Next fit</button></div>}
       {events.length > 0 && (
         <div className="wrap for" role="group" aria-label="What is this fit for?">
           <span className="soft small">For</span>

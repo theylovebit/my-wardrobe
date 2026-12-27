@@ -1,6 +1,16 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 66,
+    date: '2026-12-27',
+    name: 'Cards you can swipe',
+    changes: [
+      'The fits of a day and the ideas on Today move like real cards. The one in front goes aside in one piece and slides under the deck.',
+      'Pull a card left or right to see the next fit, with your finger or the mouse. Both sides do the same, and the buttons stay.',
+      'The name of a fit shows for a moment when its card appears. Point at the card or turn it over to see it again. In the calendar, tap the card to open the fit.',
+    ],
+  },
+  {
     version: 65,
     date: '2026-12-27',
     name: 'Your notes, built in',
