@@ -7,6 +7,7 @@ import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { backOf, tint, tintsFor } from './Cards'
 import { CommentForm, Said } from './Comments'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { Flat } from './Flat'
 import { type Action, Menu, MenuButton } from './Menu'
 import { OwnPostSheet } from './OwnPost'
@@ -304,7 +305,7 @@ export function Friends({ data, social, friends, onPerson, onMe, onAsk }: Props)
   return (
     <div className="page friendspage">
       <header className="top">
-        <h1>Friends</h1>
+        <div className="titled"><h1>Friends</h1><GuideButton area="friends" /></div>
         {username && (
           <div className="switch" role="group" aria-label="What to show">
             <button aria-pressed={tab === 'feed'} onClick={() => show('feed')}>Feed</button>
@@ -318,6 +319,7 @@ export function Friends({ data, social, friends, onPerson, onMe, onAsk }: Props)
           </div>
         )}
       </header>
+      <Guide area="friends" />
       {(problem || friends.problem) && <p className="problem" role="alert">{problem || friends.problem}</p>}
       {!username ? (
         data.items && (

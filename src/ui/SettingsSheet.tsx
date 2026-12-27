@@ -91,6 +91,7 @@ export function SettingsSheet({ data, social, settings, onSave, profile, onSaveP
       </section>
       <Backup data={data} />
       {problem && <p className="problem" role="alert">{problem}</p>}
+      <p><button type="button" className="link" onClick={() => { location.hash = 'help' }}>Help and questions</button></p>
       <p><WhatsNew text="What’s new in the app" /></p>
       {account && (
         <section className="stack">

@@ -11,6 +11,7 @@ import { Collections, CollectSheet, type Picking, SelectBar, usePicking } from '
 import { OutfitSheet } from './Outfits'
 import { FitsOf } from './PieceExtras'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { type Action, Menu } from './Menu'
 import { useBlobUrl } from './usePhoto'
 
@@ -79,9 +80,10 @@ export function Ideas({ data, onBuild, onEdit }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <h1>Ideas</h1>
+        <div className="titled"><h1>Ideas</h1><GuideButton area="ideas" /></div>
         {data.ideas.length > 0 && <button className="main" onClick={() => add()}>Add idea</button>}
       </header>
+      <Guide area="ideas" />
       {data.ideas.length > 0 && (
         <>
           <div className="wrap">

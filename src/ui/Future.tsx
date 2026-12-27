@@ -9,6 +9,7 @@ import { Collections, CollectSheet, SelectBar, usePicking } from './Collections'
 import { useGotIt } from './GotIt'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { EditSheet } from './EditSheet'
 import { usePictures } from './Pictures'
 import { OutfitSheet } from './Outfits'
@@ -89,11 +90,12 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <h1>Future pieces</h1>
+        <div className="titled"><h1>Future pieces</h1><GuideButton area="future" /></div>
         {tab === 'pieces' && (
           <button className="main" disabled={!data.items} onClick={() => addPiece()}>Add piece</button>
         )}
       </header>
+      <Guide area="future" />
       <div className="wrap">
         <Chip on={tab === 'pieces'} onClick={to('pieces')}>Pieces</Chip>
         <Chip on={tab === 'collections'} onClick={to('collections')}>Collections</Chip>
