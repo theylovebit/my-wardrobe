@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { googleIsOn } from '../data/supabase'
-import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Peek, type Social, type Someone } from '../data/social'
+import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Peek, type Shown, type Social, type Someone } from '../data/social'
 import { hasBackground } from '../post'
 import { canAsk } from './actions'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
@@ -488,13 +488,13 @@ function InviteSheet({ social, onClose }: { social: Social; onClose: () => void 
   )
 }
 
-/** Whether followers see what someone saved and which posts are their favorites. */
+/** Whether followers see what someone saved and which posts are their favorites, and whether others see numbers on their posts. */
 export function ShownSwitches({ social }: { social: Social }) {
-  const [shown, setShown] = useState<{ saved: boolean; favorites: boolean }>()
+  const [shown, setShown] = useState<Shown>()
   const [problem, setProblem] = useState('')
   useEffect(() => void social.shown().then(setShown, (e) => setProblem(messageOf(e))), [social])
   if (!shown) return problem ? <p className="problem" role="alert">{problem}</p> : null
-  const flip = (part: 'saved' | 'favorites') => {
+  const flip = (part: keyof Shown) => {
     const next = { ...shown, [part]: !shown[part] }
     setShown(next)
     setProblem('')
@@ -511,6 +511,12 @@ export function ShownSwitches({ social }: { social: Social }) {
         <Chip on={shown.favorites} onClick={() => flip('favorites')}>Favorites</Chip>
       </div>
       <p className="soft small">Of your favorites, they only see the ones you posted.</p>
+      <h3>Likes and reactions on your posts</h3>
+      <div className="wrap">
+        <Chip on={!shown.quiet} onClick={() => shown.quiet && flip('quiet')}>Everyone sees how many</Chip>
+        <Chip on={shown.quiet} onClick={() => !shown.quiet && flip('quiet')}>Only I see how many</Chip>
+      </div>
+      <p className="soft small">Only you see who they are from, either way.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
     </>
   )

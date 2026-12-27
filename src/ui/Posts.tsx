@@ -138,7 +138,7 @@ export function PersonView({ person, followsYou, posts, saved = [], favorites = 
 export function AsOthers({ data, social, onClose }: { data: WardrobeData; social: Social; onClose: () => void }) {
   const [who, setWho] = useState<'follower' | 'other'>('other')
   const [openId, setOpenId] = useState<string>()
-  const [shows, setShows] = useState({ saved: false, favorites: false })
+  const [shows, setShows] = useState({ saved: false, favorites: false, quiet: false })
   const [kept, setKept] = useState<FriendPost[]>([])
   useBack(onClose)
   useEffect(() => {

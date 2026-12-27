@@ -1088,9 +1088,19 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   const box = async () => (await photo.boundingBox())!
   /** It is laid down with a short movement first. */
   const still = () => expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  /** Where the photo is, once nothing around it changes its size anymore. */
+  const settled = async () => {
+    await still()
+    let last = await box()
+    await expect.poll(async () => {
+      const [before, now] = [last, await box()]
+      last = now
+      return JSON.stringify(before) === JSON.stringify(now)
+    }, { intervals: [150] }).toBe(true)
+    return last
+  }
   await expect(photo).toBeVisible()
-  await still()
-  const first = await box()
+  const first = await settled()
   const drag = async (from: { x: number; y: number }, x: number, y: number) => {
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
@@ -1109,7 +1119,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await photo.click({ position: { x: 20, y: 20 } })
   await button('Smaller photo').click()
   await expect.poll(async () => (await box()).width).toBeLessThan(bigger.width)
-  const kept = await box()
+  const kept = await settled()
   // Behind the fit it only fades. It is held at any spot without a piece, and the button stays where it is.
   const flip = page.locator('.flip')
   const spot = await flip.boundingBox()
@@ -1137,8 +1147,8 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
   await tee.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('.around')).toBeVisible()
+  const rests = await settled()
   const lies = (await tee.boundingBox())!
-  const rests = await box()
   await drag({ x: lies.x + lies.width / 2, y: lies.y + lies.height / 2 }, 30, 60)
   expect((await tee.boundingBox())!.y).toBeCloseTo(lies.y + 60, 0)
   expect(await box()).toEqual(rests)
@@ -2778,6 +2788,18 @@ test('the feed holds friends and the person’s own posts, with reactions, rings
   await fire.click()
   await expect(fire).toHaveText('🔥1')
 
+  // Whoever posted it can keep the numbers to themselves.
+  const quiet = (on: boolean) => page.evaluate((on) => {
+    const w = JSON.parse(localStorage.getItem('friends')!)
+    localStorage.setItem('friends', JSON.stringify({ ...w, people: w.people.map((p: object) => ({ ...p, quiet: on })) }))
+  }, on)
+  await quiet(true)
+  await reload(page)
+  await expect(fire).toHaveText('🔥')
+  await quiet(false)
+  await reload(page)
+  await expect(fire).toHaveText('🔥1')
+
   // On a wide page, a comment needs no window.
   await post('alex fit').getByLabel('Your comment').fill('Lovely')
   await post('alex fit').getByRole('button', { name: 'Send' }).click()
@@ -2794,6 +2816,11 @@ test('the feed holds friends and the person’s own posts, with reactions, rings
   // Liked posts are found in the profile.
   await post('alex fit').getByRole('button', { name: 'Like' }).click()
   await button('Profile').filter({ visible: true }).click()
+  await button('Settings').click()
+  await button('Only I see how many').click()
+  await expect(button('Only I see how many')).toHaveAttribute('aria-pressed', 'true')
+  await button('Close').click()
+  await settled(page)
   await button('Liked').click()
   await expect(card(page, 'alex fit')).toBeVisible()
 })
