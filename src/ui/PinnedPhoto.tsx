@@ -7,6 +7,8 @@ import { Icon } from './bits'
 const KEY = 'idea-photo'
 /** Which idea lies behind the fit, so that it stays there while the pieces are being arranged. */
 const BEHIND = 'idea-behind'
+/** How strong the photo is while it lies behind the fit. */
+const FADE = 'idea-fade'
 const STEP = 1.25
 type Finger = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'type'>
 const ARROWS: Record<string, Point> = { ArrowLeft: { x: -20, y: 0 }, ArrowRight: { x: 20, y: 0 }, ArrowUp: { x: 0, y: -20 }, ArrowDown: { x: 0, y: 20 } }
@@ -18,6 +20,7 @@ export function PinnedPhoto({ id, src, name }: { id: string; src: string; name: 
   const [ratio, setRatio] = useState<number>()
   const [clip, setClip] = useState<Clip | undefined>(() => JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined)
   const [behind, setBehind] = useState(() => sessionStorage.getItem(BEHIND) === id)
+  const [fade, setFade] = useState(() => Number(localStorage.getItem(FADE)) || 0.45)
   const [tools, setTools] = useState<boolean>()
   const fingers = useRef(new Map<number, Point>())
   /** Where the photo and the fingers were when a finger last came or went. */
@@ -142,7 +145,7 @@ export function PinnedPhoto({ id, src, name }: { id: string; src: string; name: 
   return (
     <>
       <div className={behind ? 'board behind' : 'board'} ref={board}>
-        <div className="pinned" style={box ? { left: box.left, top: box.top, width: box.w, height: box.h } : { visibility: 'hidden' }}>
+        <div className="pinned" style={box ? { left: box.left, top: box.top, width: box.w, height: box.h, opacity: behind ? fade : undefined } : { visibility: 'hidden' }}>
           <button
             aria-label={`Photo of ${name}`}
             aria-expanded={showTools}
@@ -158,6 +161,12 @@ export function PinnedPhoto({ id, src, name }: { id: string; src: string; name: 
       </div>
       {showTools && (
         <div className="views">
+          {behind && (
+            <label className="fade">
+              <Icon name="sun" />
+              <input type="range" aria-label="How strong the photo is" min={0.15} max={0.95} step={0.05} value={fade} onChange={(e) => { setFade(+e.target.value); localStorage.setItem(FADE, e.target.value) }} />
+            </label>
+          )}
           <button type="button" className="quiet icon" aria-label="Smaller photo" onClick={() => grow(1 / STEP)}><Icon name="minus" /></button>
           <button type="button" className="quiet icon" aria-label="Bigger photo" onClick={() => grow(STEP)}><Icon name="plus" /></button>
           <button type="button" className="quiet flip" onClick={flip}>{behind ? 'Bring to front' : 'Put behind my fit'}</button>

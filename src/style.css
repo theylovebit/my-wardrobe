@@ -571,7 +571,6 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
 .switch [aria-pressed='true'] { background: var(--bg); font-weight: 600; }
 /* The photo of an idea behind the fit: above the background and below the pieces. */
 .board.behind { z-index: -1; }
-.board.behind .pinned { opacity: 0.45; }
 .board.behind .pinned, .board.behind .pinned * { pointer-events: none; }
 .stage:has(> .behind) { cursor: grab; touch-action: none; }
 .stage:has(> .behind):active { cursor: grabbing; }
@@ -595,6 +594,7 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
 /* At the right, because Undo and Background are at the left. */
 .views { position: absolute; z-index: 3; inset: auto 10px 10px 84px; display: flex; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .views > * { pointer-events: auto; }
+.views .fade { position: absolute; right: 0; bottom: calc(100% + 8px); width: 226px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 22px; background: var(--bg); touch-action: none; }
 .views .flip { min-width: 164px; }
 .views .quiet { background: var(--bg); border-color: transparent; }
 .panel { display: grid; gap: 6px; padding: 6px 16px max(12px, env(safe-area-inset-bottom)); }
@@ -777,4 +777,33 @@ dialog[open]::backdrop { animation: show 0.22s ease-out; }
 /* very small phones */
 @media (max-width: 350px) {
   .topbar button { padding-inline: 5px; gap: 4px; font-size: 14px; }
+}
+
+/* collections, and choosing several */
+.sorting { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.sorting.end { justify-content: flex-end; }
+.tile .marked { position: absolute; left: 10px; top: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.tile[aria-pressed='true'] .marked { background: var(--go); border-color: var(--go); color: var(--on-go); }
+.tile .marked .ico { width: 17px; height: 17px; stroke-width: 3; }
+.tile[aria-pressed='true'] > .pic { box-shadow: inset 0 0 0 3px var(--go); }
+.pickbar { position: sticky; z-index: 1; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 12px auto 0; padding: 8px 8px 8px 18px; border-radius: 30px; background: var(--bg); border: 1.5px solid var(--line); box-shadow: 0 8px 30px rgb(0 0 0 / 0.3); }
+.pickbar > span { flex: 1; font-weight: 500; line-height: 1.2; }
+.pickbar > button { flex: none; }
+.chip.with { display: inline-flex; align-items: center; gap: 6px; }
+.chip.with .ico { width: 17px; height: 17px; }
+.opened-top { display: flex; align-items: center; gap: 8px; margin: 16px 0 12px; }
+.opened-top h2 { flex: 1; }
+.opened-top .quiet { flex: none; }
+.card .pic.mosaic { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / 1.7fr 1fr; gap: 3px; padding: 0; aspect-ratio: 1 / 1; }
+.mosaic > span { overflow: hidden; background: var(--tile); padding: 8px; }
+.mosaic > span:first-child { grid-row: span 2; padding: 14px; }
+.idea-covers .mosaic > span { padding: 0; }
+.idea-covers .mosaic img { object-fit: cover; border-radius: 0; }
+.card .pic.add { display: grid; place-items: center; aspect-ratio: 1 / 1; border: 2px dashed var(--line); color: var(--soft); }
+.card .add .ico { width: 34px; height: 34px; }
+.small-picks { margin-inline: -18px; padding-inline: 18px; }
+.small-picks > .pick { width: 104px; font-size: 13px; }
+@media (min-width: 900px) {
+  .pickbar { bottom: 18px; }
+  .small-picks { margin-inline: 0; padding-inline: 3px; }
 }

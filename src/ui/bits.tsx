@@ -51,6 +51,8 @@ const ICONS = {
   share: 'M12 15V3.5M8 7.5L12 3.5 16 7.5M8 10H5.5V20.5H18.5V10H16',
   send: 'M3.5 11.5L20.5 3.5 14.5 20.5 11 13.5ZM11 13.5L20.5 3.5',
   palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.6-1.8.4-3.1 2.2-3.1H18c1.6 0 2.5-1.2 2.5-3C20.5 7 16.7 3.5 12 3.5M8 12h.01M10 8h.01M14.5 8h.01',
+  back: 'M15 5L8 12L15 19',
+  folder: 'M3.5 6H10L12 8.5H20.5V19H3.5Z',
   filter: 'M4 6H20M7 12H17M10 18H14',
 }
 /** A steady number for an id, so a tile keeps the same color and height. */

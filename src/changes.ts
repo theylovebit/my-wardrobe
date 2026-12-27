@@ -1,10 +1,23 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
-    version: 57,
+    version: 58,
     date: '2026-12-27',
     name: 'Hide the numbers',
     changes: ['In the settings of your profile, you choose whether others see how many likes and reactions your posts have.'],
+  },
+  {
+    version: 57,
+    date: '2026-12-27',
+    name: 'Collections',
+    changes: [
+      'Collections: group pieces or ideas that belong together, like a summer trip or rainy days. You find them in Wardrobe, Future pieces and Ideas.',
+      'Select several: mark some pieces or ideas and put them into a collection, make them favorites, or delete them together.',
+      'A piece shows the fits it is in as small cards, and you can open them right there.',
+      'Goes well with: a piece suggests others from your wardrobe that suit it. Tap one to start a fit with both.',
+      'Ideas can be favorites, and an idea shows the fits you made from it.',
+      'Building from an idea: a slider sets how strong the photo behind your fit is.',
+    ],
   },
   {
     version: 56,

@@ -4,6 +4,7 @@ import type { Outfit } from '../outfit'
 import type { Frame } from '../photo'
 import type { PieceFacts, Post, PostPiece } from '../post'
 import type { Settings } from '../sizes'
+import type { Collection } from '../collections'
 import type { ClothingType, Item, Slot } from '../wardrobe'
 import type { Wears } from '../worn'
 
@@ -43,6 +44,7 @@ export interface Idea {
   photo: string
   /** A link to the photo, made when loading. */
   photoUrl?: string
+  favorite?: boolean
 }
 
 export interface Contents {
@@ -55,6 +57,7 @@ export interface Contents {
   events: Event[]
   profile: Profile
   ideas: Idea[]
+  collections: Collection[]
   /** The person's own posts, newest first. */
   posts: Post[]
 }
@@ -92,6 +95,12 @@ export interface Store {
   /** Without a photo, the idea keeps the one it has. */
   saveIdea(idea: Idea, photo?: Blob): Promise<Idea>
   removeIdea(idea: Idea): Promise<void>
+  /** Adds a collection or renames it. What is in it changes with `collect`. */
+  saveCollection(collection: Collection): Promise<void>
+  /** What was in it stays. */
+  removeCollection(id: string): Promise<void>
+  /** Puts pieces or ideas into a collection, or takes them out. */
+  collect(collection: Collection, members: string[], on: boolean): Promise<void>
   /** Shows a fit to others, with a picture made for them. */
   addPost(post: Omit<Post, 'photo'>, picture: Blob): Promise<Post>
   /** Asks others which of two fits is better. `pieces` says what is in them. */

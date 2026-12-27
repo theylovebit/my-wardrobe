@@ -5,12 +5,13 @@ import type { Settings } from '../sizes'
 import { costLeft, history, isIdea, isWanted, money, moveOne, piecesLeft, readPrice, splitNote, tick, type Wanted } from '../tobuy'
 import { blankItem, findType, type Item, PARTS, partOf } from '../wardrobe'
 import { Drawn, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
-import { Card, FitGrid, tintsFor } from './Cards'
+import { Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { ItemSheet } from './ItemSheet'
 import type { Action } from './Menu'
 import { OutfitSheet } from './Outfits'
+import { FitsOf } from './PieceExtras'
 import { usePictures } from './Pictures'
 
 type Open = { sheet: 'look'; id: string } | { sheet: 'add' | 'edit'; start: Item; photo?: File } | { sheet: 'move'; start: Item; rest?: Wanted }
@@ -227,12 +228,7 @@ function Look({ item, data, fits, actions, onClose, onEdit, onMove, onNew, onFit
       favorite="Want most"
       onBuild={onNew}
       build="Build a future fit"
-      below={fits.length > 0 && (
-        <section className="itsfits">
-          <h3>For these future fits</h3>
-          <FitGrid fits={fits} posts={data.posts} items={data.items!} types={data.types} onOpen={onFit} />
-        </section>
-      )}
+      below={<FitsOf title="For these future fits" fits={fits} data={data} onFit={onFit} />}
     >
       {(got > 0 || link) && (
         <div className="btns">

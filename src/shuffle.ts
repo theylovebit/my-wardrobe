@@ -29,6 +29,14 @@ const FRIENDS = ['Blue Green', 'Olive Orange', 'Pink Red', 'Pink Purple', 'Blue 
 const BARE_SHOES = ['sandals', 'heels', 'flats', 'clogs']
 const BIG: Slot[] = ['base', 'outer', 'full', 'bottom', 'shoes']
 
+/** How well two colors go together, false if they don't, and undefined if one is not known. */
+export function colorsGo(a?: string, b?: string): number | false | undefined {
+  if (!a || !b) return
+  const strong = [a, b].filter((c) => !QUIET.includes(c))
+  if (strong.length < 2) return strong.length ? 1.5 : 1
+  return a === b ? 1 : FRIENDS.includes([a, b].sort().join(' ')) ? 1.2 : false
+}
+
 /** Remembers the answer for each piece. */
 function once<T>(ask: (i: Item) => T) {
   const known = new Map<Item, T>()

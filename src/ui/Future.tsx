@@ -3,8 +3,10 @@ import { missingFrom, type Outfit } from '../outfit'
 import { isIdea, wish } from '../tobuy'
 import { blankItem, findType, type Item } from '../wardrobe'
 import { Chip, Drawn, Icon, messageOf, Picture, pictureOf } from './bits'
-import { deletePiece, edgeActions, fitActions, pieceActions } from './actions'
-import { Browse, useBrowse } from './Browse'
+import { deletePiece, edgeActions, fitActions, pieceActions, severalPieces } from './actions'
+import { Browse, BrowseSome, useBrowse } from './Browse'
+import { Collections, CollectSheet, SelectBar, usePicking } from './Collections'
+import { FitsOf, GoesWell } from './PieceExtras'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
@@ -14,7 +16,7 @@ import { OutfitSheet } from './Outfits'
 
 type Open = { sheet: 'fit' | 'piece'; id: string } | { sheet: 'edit'; start: Item; isNew: boolean; photo?: File }
 
-export type FutureTab = 'pieces' | 'fits'
+export type FutureTab = 'pieces' | 'collections' | 'fits'
 
 interface Props {
   data: WardrobeData
@@ -38,6 +40,18 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   const browse = useBrowse(pieces, types)
   const fit = open?.sheet === 'fit' ? fits.find((o) => o.id === open.id) : undefined
   const piece = open?.sheet === 'piece' ? pieces.find((i) => i.id === open.id) : undefined
+  const [collecting, setCollecting] = useState<string>()
+  /** A fit that was opened from a piece, on top of it. */
+  const [fitId, setFitId] = useState<string>()
+  const above = outfits.find((o) => o.id === fitId)
+  const { picking, begin, end } = usePicking()
+  const to = (t: FutureTab) => () => { end(); onTab(t) }
+  const look = (id: string) => setOpen({ sheet: 'piece', id })
+  const actionsFor = (i: Item) => [
+    ...pieceActions(i, data, () => setOpen({ sheet: 'edit', isNew: false, start: i }), () => onNew([i.id]), () => setCollecting(i.id)).slice(0, -1),
+    ...(i.to_buy ? [] : [{ name: 'Add to To buy', run: () => data.saveItem(wish(i)) }]),
+    deletePiece(i, data),
+  ]
   const missing = fit ? missingFrom(fit, items) : []
   const close = () => setOpen(undefined)
   const addPiece = (photo?: File) => setOpen({ sheet: 'edit', isNew: true, start: { ...blankItem(), owned: false }, photo })
@@ -77,8 +91,9 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
         )}
       </header>
       <div className="wrap">
-        <Chip on={tab === 'pieces'} onClick={() => onTab('pieces')}>Pieces</Chip>
-        <Chip on={tab === 'fits'} onClick={() => onTab('fits')}>Future fits</Chip>
+        <Chip on={tab === 'pieces'} onClick={to('pieces')}>Pieces</Chip>
+        <Chip on={tab === 'collections'} onClick={to('collections')}>Collections</Chip>
+        <Chip on={tab === 'fits'} onClick={to('fits')}>Future fits</Chip>
       </div>
       {message && <p className="problem note" role="status">{message}</p>}
       {problem && <p className="problem note" role="alert">{problem}</p>}
@@ -96,16 +111,20 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
             return n ? `${n} ${n === 1 ? 'piece' : 'pieces'} to get` : 'You own everything'
           }}
         />
-      ) : (
-        <Browse
-          browse={browse}
-          actions={(i) => [
-            ...pieceActions(i, data, () => setOpen({ sheet: 'edit', isNew: false, start: i }), () => onNew([i.id])).slice(0, -1),
-            ...(i.to_buy ? [] : [{ name: 'Add to To buy', run: () => data.saveItem(wish(i)) }]),
-            deletePiece(i, data),
-          ]}
-          onOpen={(id) => setOpen({ sheet: 'piece', id })}
+      ) : tab === 'collections' && pieces.length > 0 ? (
+        <Collections
+          holds="pieces"
+          things={pieces}
+          data={data}
+          cover={(i) => <Picture {...pictureOf(i, findType(types, i.kind))} />}
+          show={(some, out) => <BrowseSome pieces={some} types={types} actions={(i) => [out(i), ...actionsFor(i)]} onOpen={look} />}
+          pick={(some, picking) => <BrowseSome pieces={some} types={types} onOpen={look} picking={picking} />}
         />
+      ) : (
+        <>
+          <Browse browse={browse} actions={actionsFor} onOpen={look} onSelect={() => begin()} picking={picking} />
+          {picking && <SelectBar holds="pieces" chosen={picking.chosen} actions={severalPieces(pieces.filter((i) => picking.chosen.includes(i.id)), data, end)} data={data} onDone={end} />}
+        </>
       )}
       {data.items && !(tab === 'fits' ? fits : pieces).length && (
         <div className="center">
@@ -143,12 +162,17 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
         <ItemSheet
           item={piece}
           type={findType(types, piece.kind)}
-          outfits={outfits.filter((o) => o.pieces.includes(piece.id)).map((o) => o.name)}
           onBuild={() => onNew([piece.id])}
           onClose={close}
           onEdit={() => setOpen({ sheet: 'edit', isNew: false, start: piece })}
           onFavorite={() => data.saveItem({ ...piece, favorite: !piece.favorite })}
-          actions={[...edgeActions(piece, data), deletePiece(piece, data, close)]}
+          actions={[{ name: 'Add to a collection', run: () => setCollecting(piece.id) }, ...edgeActions(piece, data), deletePiece(piece, data, close)]}
+          below={
+            <>
+              <GoesWell item={piece} data={data} onPair={(other) => onNew([piece.id, other.id])} />
+              <FitsOf title="In these fits" fits={outfits.filter((o) => o.pieces.includes(piece.id))} data={data} onFit={setFitId} />
+            </>
+          }
         >
           {piece.to_buy ? (
             <p className="soft small">It is on your to-buy list.</p>
@@ -157,6 +181,8 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
           )}
         </ItemSheet>
       )}
+      {above && <OutfitSheet key={above.id} outfit={above} data={data} onClose={() => setFitId(undefined)} onEdit={onEdit} />}
+      {collecting && <CollectSheet holds="pieces" ids={[collecting]} data={data} onClose={() => setCollecting(undefined)} />}
       {open?.sheet === 'edit' && (
         <EditSheet
           title={open.isNew ? 'Add a future piece' : 'Edit piece'}
