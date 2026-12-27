@@ -27,6 +27,7 @@ export const AREAS: Area[] = [
       ['check', 'Press “I’m wearing this” when you wear a fit. The app then knows what you wear most.'],
     ],
     more: [
+      'The name of a fit shows for a moment when its card appears. On a computer, point at the card to see it again.',
       'Add your city, and the page shows the weather and picks fits that suit it.',
       'Birthdays and events show up here a few days before. You choose how many days in the settings.',
       'Further down are your newest pieces and your favorite fits.',
@@ -64,7 +65,7 @@ export const AREAS: Area[] = [
       'Plan the week shows seven days in a row. Drag a fit onto a day, or tap it.',
       'Fit ideas, next to an event in the calendar, shows which of your fits suit it best.',
       'Make another version, in the three dots of a fit, copies it so that you can change a piece or two.',
-      'A day can have several fits, as a deck of cards. Pull the front card left or right to see the next one.',
+      'A day can have several fits, as a deck of cards. Pull the front card left or right to see the next one, or tap it to open the fit.',
     ],
     page: true,
   },
