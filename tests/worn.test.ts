@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { sorted } from '../src/sort'
-import { timesText, wornFits, wornPieces } from '../src/worn'
+import { notWearing, timesText, wearing, wornFits, wornPieces } from '../src/worn'
 
 const WEARS = { '2026-12-03': ['tee', 'jeans'], '2026-12-01': ['tee', 'boots'], '2026-12-05': ['jeans'] }
 
@@ -12,8 +12,8 @@ test('pieces are counted once a day, with the last day', () => {
 })
 
 test('a planned day only counts for a fit once it was worn', () => {
-  const plans = { '2026-12-03': 'friday', '2026-12-05': 'gym', '2026-12-24': 'friday' }
-  expect(wornFits(plans, WEARS)).toEqual(new Map([['friday', { times: 1, last: '2026-12-03' }], ['gym', { times: 1, last: '2026-12-05' }]]))
+  const plans = { '2026-12-03': [{ outfit: 'friday', worn: true }, { outfit: 'office' }], '2026-12-05': [{ outfit: 'gym', worn: true }], '2026-12-24': [{ outfit: 'friday' }] }
+  expect(wornFits(plans)).toEqual(new Map([['friday', { times: 1, last: '2026-12-03' }], ['gym', { times: 1, last: '2026-12-05' }]]))
 })
 
 test('sorting by wear starts with what was never worn, then with what was not worn for longest', () => {
@@ -28,4 +28,11 @@ test('sorting by wear starts with what was never worn, then with what was not wo
 test('posted fits can come first, and each group keeps its order', () => {
   const fits = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }))
   expect(sorted(fits, 'posted', new Map(), new Set(['b', 'd'])).map((f) => f.id)).toEqual(['b', 'd', 'a', 'c'])
+})
+
+test('two fits on one day share what was worn, and taking one back keeps the pieces of the other', () => {
+  const both = wearing(['tee', 'jeans'], ['tee', 'skirt'])
+  expect(both).toEqual(['tee', 'jeans', 'skirt'])
+  expect(notWearing(both, ['tee', 'jeans'], [['tee', 'skirt']])).toEqual(['tee', 'skirt'])
+  expect(notWearing(both, ['tee', 'skirt'], [])).toEqual([])
 })

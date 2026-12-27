@@ -1,37 +1,61 @@
-import { useState } from 'react'
-import { dateOf, dayKey, dayName, monthDays, WEEKDAYS } from '../calendar'
-import { comingUp, eventsOn } from '../events'
-import { Icon, messageOf, Sheet } from './bits'
-import { backOf, FitGrid, tint } from './Cards'
+import { useMemo, useState } from 'react'
+import { dateOf, dayInText, dayKey, dayName, daysLater, isReady, monthDays, weekOf, WEEKDAYS } from '../calendar'
+import { comingUp, type Event, eventsOn, OWN_BIRTHDAY } from '../events'
+import type { Outfit } from '../outfit'
+import { Icon, messageOf } from './bits'
+import { backOf, tint } from './Cards'
 import type { WardrobeData } from './data'
+import { ChooseFit, DayFits } from './DayFits'
 import { DayEvents, EventIcon } from './Events'
 import { Flat } from './Flat'
+import { FitTray } from './Week'
 
 const AHEAD = 60
+/** How many fits a day shows as cards. */
+const SEEN = 3
 const monthOf = (day: string) => ({ year: dateOf(day).getFullYear(), month: dateOf(day).getMonth() })
-/** A month with the fit and the events for each day. The chosen day shows larger below it. */
+const monthText = (day: string) => dateOf(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+const weekText = (days: string[]) => {
+  const [first, last] = [days[0]!, days[6]!]
+  const text = (d: string, month: boolean) => dateOf(d).toLocaleDateString('en-GB', { day: 'numeric', ...(month && { month: 'long' }) })
+  return `${text(first, first.slice(0, 7) !== last.slice(0, 7))} to ${text(last, true)}`
+}
+
+/** A month or a week with the fits and the events for each day. The chosen day shows larger next to it. */
 export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The day to open with. */ first?: string; onOpen: (outfitId: string) => void }) {
   const today = dayKey(new Date())
   const [day, setDay] = useState(first ?? today)
-  const [month, setMonth] = useState(() => monthOf(first ?? today))
-  const [choosing, setChoosing] = useState(false)
+  const [byWeek, setByWeek] = useState(false)
+  /** A day in the month or week that shows. */
+  const [around, setAround] = useState(first ?? today)
+  const [choosing, setChoosing] = useState<{ instead?: string; event?: Event }>()
+  /** The day that a card is held above. */
+  const [over, setOver] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const items = data.items ?? []
-  const fits = data.outfits.filter((o) => !o.future)
-  const fitOn = (d: string) => fits.find((o) => o.id === data.plans[d])
-  const fit = fitOn(day)
+  const fits = useMemo(() => data.outfits.filter((o) => !o.future), [data.outfits])
+  const plansOn = (d: string) => (data.plans[d] ?? []).flatMap((p) => {
+    const fit = data.outfits.find((o) => o.id === p.outfit)
+    return fit ? [{ ...p, fit }] : []
+  })
+  const planned = plansOn(day)
+  const week = weekOf(around)
+  const { year, month } = monthOf(around)
+  const coming = comingUp(data.events, today, AHEAD).filter((c) => c.day !== day).slice(0, 4)
+  const events = eventsOn(data.events, day)
 
   function move(by: number) {
-    const first = new Date(month.year, month.month + by, 1)
-    setMonth({ year: first.getFullYear(), month: first.getMonth() })
+    const next = new Date(year, month + by, 1, 12)
+    setAround(byWeek ? daysLater(around, by * 7) : dayKey(next))
+  }
+  function show(d: string) {
+    setDay(d)
+    setAround(d)
   }
 
-  const worn = !!data.wears[day]
-  const coming = comingUp(data.events, today, AHEAD).filter((c) => c.day !== day).slice(0, 4)
-
   async function run(job: () => Promise<void>) {
-    setChoosing(false)
+    setChoosing(undefined)
     setBusy(true)
     setProblem('')
     try {
@@ -42,52 +66,72 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
     setBusy(false)
   }
 
-  const plan = (outfitId: string | null) => run(() => data.savePlan(day, outfitId))
+  /** The id to keep with a fit. The person's own birthday is a setting, so nothing can point to it. */
+  const idOf = (event?: Event) => (event && event.id !== OWN_BIRTHDAY ? event.id : null)
+  function choose(fitId: string) {
+    const { instead, event } = choosing!
+    const before = data.plans[day]?.find((p) => p.outfit === instead)
+    void run(async () => {
+      await data.savePlan(day, fitId, before ? before.event : idOf(event))
+      if (instead) await data.removePlan(day, instead)
+    })
+  }
+  const put = (fit: Outfit, dropped?: string) => {
+    const on = dropped ?? day
+    setDay(on)
+    const there = data.plans[on]?.some((p) => p.outfit === fit.id)
+    // A tap on a fit that is there takes it off again. Dropping it there once more changes nothing.
+    if (there && dropped) return
+    void run(() => (there ? data.removePlan(on, fit.id) : data.savePlan(on, fit.id, null)))
+  }
+
+  const cell = (d: string) => {
+    const here = plansOn(d)
+    const marks = eventsOn(data.events, d)
+    const cards = here.slice(0, SEEN)
+    const label = [here.map((p) => p.fit.name + (p.worn ? ', worn' : '')).join(', ')].filter(Boolean).map((t) => `: ${t}`).join('')
+    return (
+      <button key={d} data-day={d} className={['day', d < today && 'past', d === over && 'over'].filter(Boolean).join(' ')} style={here.length === 1 ? { background: backOf(here[0]!.fit, tint(here[0]!.outfit)) } : undefined} aria-label={`${dayName(d, today)}${label}${marks.map((e) => `, ${e.name}`).join('')}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
+        <b>{Number(d.slice(8))}</b>
+        {cards.length === 1 ? (
+          <Flat pieces={cards[0]!.fit.pieces} layout={cards[0]!.fit.layout} items={items} types={data.types} />
+        ) : cards.length > 1 && (
+          <span className="stacked" data-cards={cards.length}>
+            {cards.map((p) => <span key={p.outfit} className="mini" style={{ background: backOf(p.fit, tint(p.outfit)) }}><Flat pieces={p.fit.pieces} layout={p.fit.layout} items={items} types={data.types} /></span>)}
+          </span>
+        )}
+        {marks[0] && <i className="mark"><EventIcon event={marks[0]} /></i>}
+        {here.some((p) => p.worn) && <i className="done"><Icon name="check" /></i>}
+      </button>
+    )
+  }
 
   return (
     <div className="calendar">
       <div className="month">
+        <div className="switch" role="group" aria-label="Show">
+          <button aria-pressed={!byWeek} onClick={() => setByWeek(false)}>Month</button>
+          <button aria-pressed={byWeek} onClick={() => { setByWeek(true); setAround(day) }}>Plan the week</button>
+        </div>
         <div className="monthbar">
-          <button className="icon" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
-          <h2 aria-live="polite">{new Date(month.year, month.month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2>
-          <button className="icon" aria-label="Next month" onClick={() => move(1)}>›</button>
+          <button className="icon" aria-label={byWeek ? 'Previous week' : 'Previous month'} onClick={() => move(-1)}>‹</button>
+          <h2 aria-live="polite">{byWeek ? weekText(week) : monthText(around)}</h2>
+          <button className="icon" aria-label={byWeek ? 'Next week' : 'Next month'} onClick={() => move(1)}>›</button>
         </div>
-        <div className="days">
+        <div className={byWeek ? 'days week' : 'days'}>
           {WEEKDAYS.map((w) => <span key={w} className="weekday">{w}</span>)}
-          {monthDays(month.year, month.month).map((d, i) => {
-            if (!d) return <span key={i} />
-            const planned = fitOn(d)
-            const events = eventsOn(data.events, d)
-            return (
-              <button key={d} className={d < today ? 'day past' : 'day'} style={planned && { background: backOf(planned, tint(planned.id)) }} aria-label={`${dayName(d, today)}${planned ? `: ${planned.name}${data.wears[d] ? ', worn' : ''}` : ''}${events.map((e) => `, ${e.name}`).join('')}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}>
-                <b>{Number(d.slice(8))}</b>
-                {planned && <Flat pieces={planned.pieces} layout={planned.layout} items={items} types={data.types} />}
-                {events[0] && <i className="mark"><EventIcon event={events[0]} /></i>}
-                {planned && data.wears[d] && <i className="done"><Icon name="check" /></i>}
-              </button>
-            )
-          })}
+          {(byWeek ? week : monthDays(year, month)).map((d, i) => (d ? cell(d) : <span key={i} />))}
         </div>
+        {byWeek && fits.length > 0 && <FitTray fits={fits} on={planned.map((p) => p.outfit)} items={items} types={data.types} dayText={dayInText(day, today)} busy={busy} onOver={setOver} onPut={put} />}
       </div>
       <section aria-label="Chosen day">
         <h2>{dayName(day, today)}</h2>
-        <DayEvents data={data} day={day} />
-        {fit ? (
-          <>
-            <button className="planned" aria-label={`Open ${fit.name}`} onClick={() => onOpen(fit.id)}>
-              <span className="big" style={{ background: backOf(fit) }}><Flat pieces={fit.pieces} layout={fit.layout} items={items} types={data.types} /></span>
-              <strong>{fit.name}</strong>
-            </button>
-            {day <= today && (
-              <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy || !fit.pieces.length} onClick={() => void run(() => data.saveWorn(day, worn ? null : fit))}>{worn ? '✓ Worn' : 'I wore this'}</button>
-            )}
-            <div className="btns">
-              <button className="quiet" disabled={busy} onClick={() => void plan(null)}>Clear the day</button>
-              <button className="quiet" disabled={busy} onClick={() => setChoosing(true)}>Change fit</button>
-            </div>
-          </>
+        <DayEvents data={data} day={day} onIdeas={fits.length ? (event) => setChoosing({ event }) : undefined} />
+        {planned.length ? (
+          <DayFits key={day} data={data} day={day} today={today} busy={busy} run={run} onOpen={onOpen} onChoose={(instead) => setChoosing({ instead })} />
         ) : fits.length ? (
-          <button className="main" disabled={busy} onClick={() => setChoosing(true)}>Choose a fit</button>
+          // With one event on the day, the fit is most likely for that.
+          <button className="main" disabled={busy} onClick={() => setChoosing({ event: events.length === 1 ? events[0] : undefined })}>Choose a fit</button>
         ) : (
           <p className="soft">Build and save a fit first. Then you can plan it for a day here.</p>
         )}
@@ -96,19 +140,15 @@ export function Calendar({ data, first, onOpen }: { data: WardrobeData; /** The 
           <div className="coming">
             <h3>Coming up</h3>
             {coming.map((c) => (
-              <button key={c.day + c.event.id} className="event" onClick={() => { setDay(c.day); setMonth(monthOf(c.day)) }}>
+              <button key={c.day + c.event.id} className="event" onClick={() => show(c.day)}>
                 <EventIcon event={c.event} />
-                <span>{c.event.name}<span className="soft small">{dayName(c.day, today)}{fitOn(c.day) && `, ${fitOn(c.day)!.name}`}</span></span>
+                <span>{c.event.name}<span className="soft small">{dayName(c.day, today)}{isReady(data.plans, c.day, c.event.id) && ', your fit is ready'}</span></span>
               </button>
             ))}
           </div>
         )}
       </section>
-      {choosing && (
-        <Sheet title={`Fit for ${dayName(day, today).replace(/^T/, 't')}`} onClose={() => setChoosing(false)}>
-          <FitGrid fits={fits} posts={data.posts} items={items} types={data.types} onOpen={(id) => void plan(id)} />
-        </Sheet>
-      )}
+      {choosing && <ChooseFit data={data} day={day} today={today} event={choosing.event} onPick={choose} onClose={() => setChoosing(undefined)} />}
     </div>
   )
 }

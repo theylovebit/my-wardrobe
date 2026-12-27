@@ -6,6 +6,7 @@ import { withoutLink } from '../background'
 import { blankItem, findType, type Item, type Slot } from '../wardrobe'
 import { byLayering, hasMatch, partnerOf } from '../layering'
 import { fitNames } from '../names'
+import { FIT_TAGS, OCCASIONS, SEASONS, suggestedTags } from '../tags'
 import { postOf } from '../post'
 import { Arrange } from './Arrange'
 import { backOf } from './Cards'
@@ -13,6 +14,7 @@ import { Chip, Icon, messageOf, Picture, pictureOf, Sheet } from './bits'
 import type { WardrobeData } from './data'
 import { EditSheet } from './EditSheet'
 import { Flat } from './Flat'
+import { TagPicker } from './FitFilter'
 import { NameIdeas } from './NameIdeas'
 import { PinnedPhoto } from './PinnedPhoto'
 import { picturesOf, useColors } from './useColors'
@@ -46,6 +48,8 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
 
   const idea = data.ideas.find((i) => i.id === draft.idea)
   const saved = outfits.find((o) => o.id === draft.id)
+  /** The fit that this is another version of. */
+  const model = outfits.find((o) => o.id === draft.from)
   const changed = draft.pieces.join() !== (saved?.pieces.join() ?? '') || JSON.stringify(draft.layout ?? null) !== JSON.stringify(saved?.layout ?? null) || JSON.stringify(plainOf(draft)) !== JSON.stringify(plainOf(saved))
   const { choices } = STEPS[step]!
   const { slots, second } = choices[choice] ?? choices[0]!
@@ -132,7 +136,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
     <main className="build">
       <header className="bar">
         <button onClick={() => (changed ? setAsking('leave') : onDone(false))}>Close</button>
-        <h1>{saved ? 'Edit fit' : draft.future ? 'New future fit' : 'New fit'}</h1>
+        <h1>{saved ? 'Edit fit' : model ? 'Another version' : draft.future ? 'New future fit' : 'New fit'}</h1>
         {front && !draft.arranging ? <button onClick={() => setFrontOff(!frontOff)}>{frontOff ? 'Show' : 'Hide'} {findType(types, front.kind).name.toLowerCase()}</button> : <span />}
       </header>
 
@@ -163,6 +167,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
         <Backdrop value={draft.background} data={data} onChange={(background) => onChange({ ...draft, background })} onDone={() => { settle(); setPainting(false) }} />
       ) : (
       <div className="panel">
+        {model && <p className="soft small">Change one piece, or more. “{model.name}” stays as it is.</p>}
         <div className="tabs">
           {STEPS.map((s, n) => (
             <button key={s.name} aria-pressed={n === step} className={has(n) ? 'filled' : undefined} onClick={() => open(n)}>{s.name}</button>
@@ -255,9 +260,9 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           data={data}
           fit={draft}
           onClose={() => setAsking(undefined)}
-          onSave={async (name) => {
-            const { idea: _idea, arranging: _arranging, layout, ...fit } = draft
-            await data.saveOutfit({ ...fit, name, layout: layout?.filter((a) => fit.pieces.includes(a.id)) ?? null })
+          onSave={async (words) => {
+            const { idea: _idea, arranging: _arranging, from: _from, layout, ...fit } = draft
+            await data.saveOutfit({ ...fit, ...words, layout: layout?.filter((a) => fit.pieces.includes(a.id)) ?? null })
             onDone(true)
           }}
         >
@@ -268,18 +273,24 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
   )
 }
 
-function NameSheet({ first, data, fit, onClose, onSave, children }: { first: string; data: WardrobeData; fit: Outfit; onClose: () => void; onSave: (name: string) => Promise<void>; children: React.ReactNode }) {
+function NameSheet({ first, data, fit, onClose, onSave, children }: { first: string; data: WardrobeData; fit: Outfit; onClose: () => void; onSave: (words: Pick<Outfit, 'name' | 'note' | 'tags'>) => Promise<void>; children: React.ReactNode }) {
   const [name, setName] = useState(first)
+  const [note, setNote] = useState(fit.note ?? '')
+  const [chosen, setChosen] = useState(fit.tags ?? null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const pieces = data.items!.filter((i) => fit.pieces.includes(i.id))
   const names = fitNames(pieces, data.types, useColors(picturesOf(pieces)), data.outfits.filter((o) => o.id !== fit.id).map((o) => o.name))
 
+  // Until the person changes them, the tags follow the pieces.
+  const tags = chosen ?? suggestedTags(pieces, data.types)
+  const pick = (group: string[]) => (picked: string[]) => setChosen(FIT_TAGS.filter((t) => (group.includes(t) ? picked : tags).includes(t)))
+
   async function save(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
-      await onSave(name.trim() || 'New fit')
+      await onSave({ name: name.trim() || 'New fit', note: note.trim(), tags: chosen })
     } catch (err) {
       setProblem(messageOf(err))
       setBusy(false)
@@ -294,6 +305,13 @@ function NameSheet({ first, data, fit, onClose, onSave, children }: { first: str
           <input maxLength={120} placeholder="For example, Friday dinner" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <NameIdeas names={names} value={name} onPick={setName} />
+        <label>
+          Description
+          <textarea rows={2} maxLength={500} placeholder="If you like: how you wear it, or what for" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {!chosen && tags.length > 0 && <p className="soft small">The tags come from your pieces. Tap to change them.</p>}
+        <TagPicker title="Season" all={SEASONS} value={tags.filter((t) => SEASONS.includes(t))} onChange={pick(SEASONS)} />
+        <TagPicker title="Occasion" all={OCCASIONS} value={tags.filter((t) => OCCASIONS.includes(t))} onChange={pick(OCCASIONS)} />
         {children}
         {postOf(data.posts, fit.id) && <p className="soft small">This fit is posted, so the post changes too.</p>}
         {problem && <p className="problem" role="alert">{problem}</p>}

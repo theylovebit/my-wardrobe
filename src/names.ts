@@ -122,3 +122,12 @@ export function fitNames(pieces: Item[], types: ClothingType[], colors: Record<s
     taken,
   )
 }
+
+/** The name of another version: "Friday dinner" becomes "Friday dinner 2". */
+export function nextName(name: string, taken: string[]): string {
+  const [, start, number] = /^(.*?)(?: (\d{1,2}))?$/.exec(name)!
+  for (let n = Number(number ?? 1) + 1; ; n++) {
+    const next = `${start!.slice(0, 116)} ${n}`
+    if (!taken.some((t) => same(t, next))) return next
+  }
+}

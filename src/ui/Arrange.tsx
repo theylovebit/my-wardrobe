@@ -154,7 +154,7 @@ export function Arrange({ fit, items, types, onChange, onDone, onSave, save = 'N
               <button
                 key={a.id}
                 type="button"
-                className={p.item.owned ? 'piece' : 'piece wanted'}
+                className="piece"
                 style={place(a)}
                 aria-label={p.item.name}
                 aria-pressed={a.id === chosen}

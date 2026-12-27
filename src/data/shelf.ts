@@ -1,3 +1,4 @@
+import { readPlans } from '../calendar'
 import { forgetWeather } from '../weather'
 import type { Contents } from './store'
 
@@ -61,7 +62,7 @@ export class Shelf {
       if (!all) return
       const show = async <T extends { photo?: string | null }>(x: T) => ({ ...x, photoUrl: x.photo ? await this.link(x.photo) : undefined })
       // A copy from an older version of the app can lack the newer parts.
-      return { ...all, wears: all.wears ?? {}, events: all.events ?? [], items: await Promise.all(all.items.map(show)), profile: await show(all.profile), ideas: await Promise.all((all.ideas ?? []).map(show)), posts: await Promise.all((all.posts ?? []).map(async (p) => ({ ...(await show(p)), second: p.second && (await show(p.second)) }))) }
+      return { ...all, wears: all.wears ?? {}, plans: readPlans(all.plans, all.wears ?? {}), events: all.events ?? [], items: await Promise.all(all.items.map(show)), profile: await show(all.profile), ideas: await Promise.all((all.ideas ?? []).map(show)), posts: await Promise.all((all.posts ?? []).map(async (p) => ({ ...(await show(p)), second: p.second && (await show(p.second)) }))) }
     } catch {
       return
     }

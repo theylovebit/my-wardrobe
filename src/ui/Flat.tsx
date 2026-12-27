@@ -63,7 +63,7 @@ export function Flat({ pieces, items, types, layout, frontOff, hints, onPart, pa
           <button
             key={p.item.id}
             type="button"
-            className={['piece', gone && 'gone', !p.item.owned && 'wanted'].filter(Boolean).join(' ')}
+            className={['piece', gone && 'gone', onShow && !p.item.owned && 'wanted'].filter(Boolean).join(' ')}
             aria-hidden={gone || undefined}
             tabIndex={gone ? -1 : undefined}
             style={place(p)}

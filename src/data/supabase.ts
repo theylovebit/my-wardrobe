@@ -1,3 +1,4 @@
+import type { Plan, Plans } from '../calendar'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
@@ -70,9 +71,9 @@ export class SupabaseStore implements Store {
     const [items, types, outfits, profile, plans, worn, ideas, card, posts, events] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
-      this.db.from('outfits').select('id, name, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
+      this.db.from('outfits').select('id, name, note, tags, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
       this.db.from('profiles').select('settings, name, about, photo').maybeSingle(),
-      this.db.from('plans').select('day, outfit_id').order('day', { ascending: false }),
+      this.db.from('plans').select('day, outfit_id, event_id, worn').order('day', { ascending: false }).order('created_at'),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
       this.db.from('ideas').select('id, name, note, photo').order('created_at', { ascending: false }),
       // Others can be seen in these two, so they ask for one person.
@@ -90,6 +91,8 @@ export class SupabaseStore implements Store {
     if (card.error) throw card.error
     if (posts.error) throw posts.error
     if (events.error) throw events.error
+    const planned: Plans = {}
+    for (const p of plans.data) (planned[p.day as string] ??= []).push({ outfit: p.outfit_id as string, event: p.event_id as string | null, worn: p.worn as boolean })
     const wears: Wears = {}
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
@@ -105,7 +108,7 @@ export class SupabaseStore implements Store {
       posts: posted,
       types: types.data as ClothingType[],
       settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
-      plans: Object.fromEntries(plans.data.map((p) => [p.day as string, p.outfit_id as string])),
+      plans: planned,
       outfits: fits.map(({ outfit_items, ...o }, n): Outfit => ({
         ...o,
         background: o.background && backs[n],
@@ -186,7 +189,7 @@ export class SupabaseStore implements Store {
   }
 
   async saveOutfit(o: Outfit) {
-    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null, backdrop: o.background ? withoutLink(o.background) : null })
+    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null, backdrop: o.background ? withoutLink(o.background) : null, about: o.note ?? '', labels: o.tags ?? null })
     if (error) throw error
   }
 
@@ -299,9 +302,13 @@ export class SupabaseStore implements Store {
     await this.discard([idea.photo])
   }
 
-  async savePlan(day: string, outfitId: string | null) {
-    const plans = this.db.from('plans')
-    const { error } = await (outfitId ? plans.upsert({ user_id: this.userId, day, outfit_id: outfitId }) : plans.delete().eq('day', day))
+  async savePlan(day: string, { outfit, event, worn }: Plan) {
+    const { error } = await this.db.from('plans').upsert({ user_id: this.userId, day, outfit_id: outfit, event_id: event ?? null, worn: !!worn })
+    if (error) throw error
+  }
+
+  async removePlan(day: string, outfitId: string) {
+    const { error } = await this.db.from('plans').delete().eq('day', day).eq('outfit_id', outfitId)
     if (error) throw error
   }
 

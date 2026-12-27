@@ -420,6 +420,42 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .day b { position: absolute; z-index: 1; left: 4px; top: 4px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 24px; }
 .day .flat { width: 100%; }
 .day:has(.flat) b { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.calendar .switch { max-width: 320px; margin-bottom: 14px; }
+.stacked { position: absolute; inset: 3px; }
+.mini { position: relative; display: block; overflow: hidden; border-radius: 9px; }
+.mini .flat { width: 100%; height: auto; }
+.stacked .mini { position: absolute; height: 82%; aspect-ratio: 430 / 706; padding: 1px; box-shadow: 0 0 0 1.5px var(--bg); }
+.stacked .mini:first-child { left: 0; bottom: 2%; rotate: -4deg; }
+.stacked .mini:last-child { right: 0; bottom: 0; rotate: 4deg; }
+.stacked .mini:nth-child(2):not(:last-child) { left: 50%; bottom: 8%; translate: -50%; }
+.week .day { height: auto; aspect-ratio: 0.52; }
+.week .stacked .mini { height: auto; width: 78%; }
+.week .stacked .mini:nth-child(2):not(:last-child) { bottom: 22%; }
+.week .stacked .mini:first-child:nth-last-child(n + 2) { bottom: 24%; }
+.week .stacked .mini:first-child:nth-last-child(3) { bottom: 38%; }
+.day.over { box-shadow: 0 0 0 3px var(--go); scale: 1.04; }
+.tray { display: grid; gap: 8px; margin-top: 16px; }
+.tray .row { margin-top: 0; }
+.cards { display: flex; gap: 10px; margin: 0 -16px; padding: 4px 16px 10px; overflow-x: auto; touch-action: pan-x; user-select: none; }
+.cards button { flex: 0 0 92px; display: grid; gap: 5px; align-content: start; min-height: 0; padding: 0; border-radius: 14px; font-size: 13px; line-height: 1.25; font-weight: 500; text-align: left; cursor: grab; touch-action: pan-x; }
+.cards .mini, .mini.held { padding: 6px; border-radius: 14px; }
+.cards button[aria-pressed='true'] .mini { box-shadow: 0 0 0 3px var(--go); }
+.cards button[aria-pressed='true'] { padding: 3px 3px 0; }
+.mini.held { position: fixed; z-index: 60; width: 92px; translate: -50% -62%; rotate: 4deg; box-shadow: 0 12px 30px rgb(0 0 0 / 0.4); pointer-events: none; }
+.mini.held.over { rotate: 0deg; scale: 0.8; }
+.pile { display: grid; justify-content: center; }
+.pile > * { grid-area: 1 / 1; }
+.pile.many { padding: 20px 26px 0 0; }
+.pile .big { width: min(62vw, 236px); height: auto; aspect-ratio: 5 / 7; }
+.pile .planned { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); transform-origin: 50% 100%; z-index: 4; }
+.pile.many .big { box-shadow: 0 0 0 3px var(--bg), 0 6px 18px rgb(0 0 0 / 0.22); }
+.pile [data-back='1'] { z-index: 3; transform: translate(13px, -10px) rotate(2.5deg); }
+.pile [data-back='2'] { z-index: 2; transform: translate(24px, -18px) rotate(5deg); }
+.pile [data-back='3'] { z-index: 1; opacity: 0; pointer-events: none; }
+.eventrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.eventrow .quiet { min-height: 44px; font-size: 14px; }
+.for { align-items: center; }
+.about { white-space: pre-line; overflow-wrap: anywhere; }
 .day .done { left: auto; right: 3px; top: auto; bottom: 3px; width: 20px; height: 20px; }
 .day .done .ico { width: 13px; height: 13px; stroke-width: 3.4; }
 .day.past:not([aria-pressed='true']) { opacity: 0.6; }
@@ -582,7 +618,6 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
 /* A post is one picture, so there the light lies around the place of the piece. */
 .ofpost button.piece[aria-pressed='true'] { filter: none; border-radius: 24px; box-shadow: 0 0 16px 2px color-mix(in srgb, var(--ink) 38%, transparent); }
 .ofpost button.piece.wanted[aria-pressed='true'] { box-shadow: 0 0 20px 4px color-mix(in srgb, var(--go) 75%, transparent); }
-.card.wanted:is(:hover, :has(:focus-visible)) .pic { box-shadow: 0 0 0 2px var(--go), 0 0 22px color-mix(in srgb, var(--go) 60%, transparent); }
 .scan .readout { z-index: 3; }
 .scan { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 42%, var(--glow), var(--field) 70%); }
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--go); stroke-width: 2; stroke-linejoin: round; }
