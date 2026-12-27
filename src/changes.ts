@@ -1,7 +1,7 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
-    version: 47,
+    version: 48,
     date: '2026-12-27',
     name: 'Weather and backup',
     changes: [

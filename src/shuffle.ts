@@ -127,7 +127,7 @@ export function shuffled(items: Item[], types: ClothingType[], { keep = [], rece
 
     if (weather) {
       const jacket = fit.some((i) => slotOf(i) === 'outer')
-      if (!jacket && (weather.feels < 10 || (weather.wet && !hot))) points -= 4
+      if (!jacket && (weather.feels < 10 || (weather.wet && !hot))) points -= 9
       if (weather.wet) {
         points += Math.min(2, fit.filter((i) => BIG.includes(slotOf(i)) && isRainproof(i)).length) * 2.5
         if (fit.some((i) => BARE_SHOES.includes(familyOf(i.kind)))) points -= 5

@@ -52,3 +52,13 @@ test('a fit suits the weather', () => {
   expect(share(cold, has('sandals', 'shorts', 'beach', 'rain-boots'))).toBeLessThan(0.02)
   expect(fitsWeather(item('beach', 'tee', { Season: 'Summer' }), hot)).toBe(true)
 })
+
+test('the only jacket comes back every time when it is cold and wet', () => {
+  const few = [item('tee'), item('jeans'), item('jacket')]
+  let recent: string[][] = []
+  for (let n = 0; n < 100; n++) {
+    const fit = shuffled(few, BUILT_IN_TYPES, { weather: day(63, 7, 85), recent })
+    expect(fit).toContain('jacket')
+    recent = [fit, ...recent].slice(0, 12)
+  }
+})
