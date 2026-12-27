@@ -50,7 +50,7 @@ const BUCKET = 'clothes'
 const SHARED = 'shared'
 const LINK_SECONDS = 60 * 60 * 24
 const COLUMNS = 'id, name, kind, owned, details, photo, source, to_buy, favorite, bought'
-const POST = 'id, name, caption, photo, pieces, created_at, outfit_id'
+const POST = 'id, name, caption, photo, pieces, created_at, outfit_id, second'
 const EXTENSION: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 export class SupabaseStore implements Store {
@@ -94,8 +94,8 @@ export class SupabaseStore implements Store {
     for (const w of worn.data) (wears[w.day as string] ??= []).push(w.item_id as string)
     const { settings: _settings, ...person } = profile.data ?? { ...NO_PROFILE, settings: {} }
     const fits = outfits.data as unknown as (Omit<Outfit, 'pieces'> & { outfit_items: { item_id: string; position: number }[] })[]
-    const [shown, me, looks, posted, backs] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withLinks(posts.data as Post[], SHARED), this.withLinks(fits.map((o) => o.background ?? {}) as Background[])])
-    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted, ...backs].flatMap((x) => x.photo ?? []))
+    const [shown, me, looks, posted, backs] = await Promise.all([this.withLinks(items.data as Item[]), this.withLinks([{ ...person, ...card.data } as Profile]), this.withLinks(ideas.data as Idea[]), this.withPictures(posts.data as Post[]), this.withLinks(fits.map((o) => o.background ?? {}) as Background[])])
+    void this.shelf.tidy([...shown, me[0]!, ...looks, ...posted, ...posted.flatMap((p) => p.second ?? []), ...backs].flatMap((x) => x.photo ?? []))
     return {
       items: shown,
       profile: me[0]!,
@@ -127,6 +127,12 @@ export class SupabaseStore implements Store {
       void this.shelf.fetchPhotos(found)
     }
     return items.map((i) => ({ ...i, photoUrl: (i.photo && links.get(i.photo)) || undefined }))
+  }
+
+  /** Links to every picture of these posts. A question has two. */
+  private async withPictures(posts: Post[]): Promise<Post[]> {
+    const [all, seconds] = await Promise.all([this.withLinks(posts, SHARED), this.withLinks(posts.flatMap((p) => p.second ?? []), SHARED)])
+    return all.map((p) => ({ ...p, second: p.second && seconds.find((s) => s.photo === p.second!.photo) }))
   }
 
   private async upload(photo: Blob, bucket = BUCKET): Promise<string> {
@@ -236,6 +242,23 @@ export class SupabaseStore implements Store {
     return (await this.withLinks([data as Post], SHARED))[0]!
   }
 
+  async addQuestion(name: string, names: [string, string], pictures: [Blob, Blob]) {
+    const added: string[] = []
+    try {
+      for (const p of pictures) {
+        const path = await this.upload(p, SHARED)
+        added.push(path)
+        await this.shelf.keepPhoto(path, p)
+      }
+      const { data, error } = await this.db.from('posts').insert({ name, photo: added[0], second: { photo: added[1], names } }).select(POST).single()
+      if (error) throw error
+      return (await this.withPictures([data as Post]))[0]!
+    } catch (e) {
+      await this.discard(added, SHARED)
+      throw e
+    }
+  }
+
   async updatePost({ id, name, caption, pieces, photo: before }: Post, picture: Blob, toTop: boolean) {
     const photo = await this.upload(picture, SHARED)
     await this.shelf.keepPhoto(photo, picture)
@@ -252,7 +275,7 @@ export class SupabaseStore implements Store {
   async removePost(post: Post) {
     const { error } = await this.db.from('posts').delete().eq('id', post.id)
     if (error) throw error
-    await this.discard([post.photo], SHARED)
+    await this.discard([post.photo, post.second?.photo], SHARED)
   }
 
   async saveIdea({ photoUrl: _url, ...idea }: Idea, photo?: Blob) {

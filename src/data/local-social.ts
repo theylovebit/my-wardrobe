@@ -1,5 +1,5 @@
 import type { Post } from '../post'
-import { type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie } from './social'
+import { type Comment, type Counts, type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie, type Vote } from './social'
 
 type Friend = Someone & { about: string; posts: Omit<Post, 'photo'>[] }
 interface World {
@@ -12,10 +12,19 @@ interface World {
   saves: string[]
   invites: Invite[]
   shown: Shown
+  /** Written by the person when `by` is left out. */
+  comments: { id: string; postId: string; by?: string; text: string; at: string }[]
+  /** For each post, who chose what. The person is 'me'. */
+  votes: Record<string, Record<string, Vote>>
   news: (Omit<News, 'who' | 'fresh'> & { by: string })[]
   seenNews: string
 }
-const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], invites: [], shown: { saved: false, favorites: false }, news: [], seenNews: '' }
+const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], invites: [], comments: [], votes: {}, shown: { saved: false, favorites: false }, news: [], seenNews: '' }
+
+const countsOf = (w: World, postId: string): Counts => {
+  const all = Object.values(w.votes[postId] ?? {})
+  return [all.filter((v) => v === 1).length, all.filter((v) => v === 2).length]
+}
 
 /** Friends that exist only in this browser, for development and tests. The real rules are in the database. */
 export class LocalSocial implements Social {
@@ -27,7 +36,7 @@ export class LocalSocial implements Social {
     localStorage.setItem('friends', JSON.stringify({ ...w, ...edit(w) }))
   }
   private posts(friends: Friend[], w = this.world): FriendPost[] {
-    return friends.flatMap(({ posts, about: _about, ...by }) => posts.map((p) => ({ ...p, photo: '', by, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id) }))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return friends.flatMap(({ posts, about: _about, ...by }) => posts.map((p) => ({ ...p, photo: '', by, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id), comments: w.comments.filter((c) => c.postId === p.id).length, vote: w.votes[p.id]?.me, counts: w.votes[p.id]?.me && countsOf(w, p.id) }))).sort((a, b) => b.created_at.localeCompare(a.created_at))
   }
   private visible = (w: World) => w.people.filter((p) => !w.blocked.includes(p.id))
 
@@ -66,6 +75,27 @@ export class LocalSocial implements Social {
   }
   async likedBy() {
     return []
+  }
+  async post(id: string) {
+    return this.posts(this.visible(this.world)).find((p) => p.id === id)
+  }
+  async comments(postId: string): Promise<Comment[]> {
+    const w = this.world
+    const me = { id: 'me', open: false, ...JSON.parse(localStorage.getItem('profile') ?? '{}') } as Someone
+    return w.comments.filter((c) => c.postId === postId).flatMap(({ by, ...c }) => {
+      const who = by ? this.visible(w).find((p) => p.id === by) : me
+      return who ? [{ ...c, who, mine: !by }] : []
+    })
+  }
+  comment = (postId: string, text: string) => this.change((w) => ({ comments: [...w.comments, { id: crypto.randomUUID(), postId, text, at: new Date().toISOString() }] }))
+  removeComment = (id: string) => this.change((w) => ({ comments: w.comments.filter((c) => c.id !== id) }))
+  async vote(postId: string, choice: Vote) {
+    await this.change((w) => ({ votes: { ...w.votes, [postId]: { ...w.votes[postId], me: choice } } }))
+    return countsOf(this.world, postId)
+  }
+  async votesOn(postId: string) {
+    const w = this.world
+    return Object.entries(w.votes[postId] ?? {}).flatMap(([id, choice]) => this.visible(w).filter((p) => p.id === id).map((who) => ({ who, choice })))
   }
   follow = (id: string) => this.change((w) => ({ ties: { ...w.ties, [id]: w.people.find((p) => p.id === id)!.open ? 'following' : 'asked' } }))
   unfollow = (id: string) => this.change((w) => ({ ties: { ...w.ties, [id]: 'none' } }))

@@ -2,7 +2,7 @@ import { type Plans, withoutOutfit } from '../calendar'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
-import { newestFirst, type Post } from '../post'
+import { newestFirst, type Post, type Second } from '../post'
 import { DEFAULT_SETTINGS, type Settings } from '../sizes'
 import { type ClothingType, type Item, photosOf, type Slot } from '../wardrobe'
 import type { Wears } from '../worn'
@@ -46,10 +46,10 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPicture(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPictures(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
-  private async withPicture<T extends Profile | Idea | Post | Background>(x: T): Promise<T> {
+  private async withPicture<T extends Profile | Idea | Post | Second | Background>(x: T): Promise<T> {
     const blob: Blob | undefined = x.photo ? await done((await this.table('photos')).get(x.photo)) : undefined
     return { ...x, photoUrl: blob && URL.createObjectURL(blob) }
   }
@@ -96,6 +96,16 @@ export class LocalStore implements Store {
     return this.withPicture(row)
   }
 
+  private async withPictures(p: Post): Promise<Post> {
+    return { ...(await this.withPicture(p)), second: p.second && (await this.withPicture(p.second)) }
+  }
+
+  async addQuestion(name: string, names: [string, string], [first, second]: [Blob, Blob]) {
+    const row: Post = { id: crypto.randomUUID(), name, caption: '', pieces: [], created_at: new Date().toISOString(), photo: await this.keep(first), second: { photo: await this.keep(second), names } }
+    localStorage.setItem('posts', JSON.stringify([row, ...this.posts]))
+    return this.withPictures(row)
+  }
+
   async updatePost({ photoUrl: _url, ...post }: Post, picture: Blob, toTop: boolean) {
     const row: Post = { ...post, photo: await this.keep(picture), ...(toTop && { created_at: new Date().toISOString() }) }
     localStorage.setItem('posts', JSON.stringify(newestFirst(this.posts.map((p) => (p.id === post.id ? row : p)))))
@@ -105,7 +115,7 @@ export class LocalStore implements Store {
 
   async removePost(post: Post) {
     localStorage.setItem('posts', JSON.stringify(this.posts.filter((p) => p.id !== post.id)))
-    await this.discard([post.photo])
+    await this.discard([post.photo, post.second?.photo])
   }
 
   private get plans(): Plans {

@@ -491,6 +491,37 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .today .open .fan span:nth-child(2) { box-shadow: 0 0 0 4px var(--field); }
 .fan svg { width: 100%; height: 100%; display: block; }
 
+/* questions, comments and sharing */
+.card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; aspect-ratio: 430 / 706; }
+.question > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.question > div > * { display: grid; gap: 5px; min-height: 0; padding: 0; border-radius: 20px; text-align: left; font-weight: 400; opacity: 1; }
+.question .pic { position: relative; display: block; aspect-ratio: 430 / 706; padding: 8px; border: 2.5px solid transparent; border-radius: 20px; overflow: hidden; }
+.question .pic.whole { padding: 0; }
+.question [aria-pressed='true'] .pic { border-color: var(--go); }
+.question strong { padding: 0 4px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.question .track { display: block; margin: 0 4px; }
+.question .track i { min-width: 0; border-radius: 4px; }
+.question .small { padding: 0 4px; }
+.question > p { margin-top: 8px; }
+.feedpost > h3 { margin: 2px 4px 10px; font-size: 19px; }
+.chosen { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--go); color: var(--on-go); }
+.chosen .ico, .card .chosen .ico { width: 16px; height: 16px; stroke-width: 3; }
+.toask { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; }
+.toask .pick { width: auto; }
+.toask .pick .pic { aspect-ratio: 430 / 706; }
+.icon.talk:has(span) { width: auto; min-width: 46px; padding: 0 8px; display: flex; align-items: center; gap: 5px; font-weight: 500; font-size: 14px; }
+.feedpost .talk { margin-top: 2px; }
+.comments { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
+.comments h3 { margin: 0; }
+.comments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.comments li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.comments li strong { color: var(--ink); font-weight: 600; }
+.comments li p { overflow-wrap: anywhere; white-space: pre-line; }
+.comments .avatar { width: 34px; height: 34px; }
+.comments form { display: flex; gap: 8px; }
+.comments form input { flex: 1; }
+.toshare { background: var(--tile); }
+
 /* insights */
 .insights section { margin-top: 30px; }
 .insights h2 + p { margin-top: 4px; }

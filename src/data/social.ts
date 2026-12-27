@@ -15,6 +15,20 @@ export interface FriendPost extends Post {
   by: Someone
   liked: boolean
   saved: boolean
+  comments: number
+  /** Which fit of a question the person chose. */
+  vote?: Vote
+  /** How many chose each. Known after voting. */
+  counts?: Counts
+}
+export type Vote = 1 | 2
+export type Counts = [number, number]
+export interface Comment {
+  id: string
+  who: Someone
+  text: string
+  at: string
+  mine: boolean
 }
 export type Tie = 'none' | 'asked' | 'following'
 export interface PersonPage {
@@ -40,13 +54,16 @@ export interface Circle {
 /** Something that happened between people. */
 export interface News {
   id: string
-  kind: 'follower' | 'accepted' | 'like'
+  /** An answer is what the author wrote under a post that the person commented on. */
+  kind: 'follower' | 'accepted' | 'like' | 'comment' | 'vote' | 'answer'
   who: Someone
   at: string
   /** Not seen before. */
   fresh: boolean
-  /** The person's own post that was liked. */
+  /** The person's own post, or with an answer the one of `who`. */
   postId?: string
+  text?: string
+  choice?: Vote
 }
 export const NO_CIRCLE: Circle = { following: [], followers: [], blocked: [] }
 export interface Shown {
@@ -72,6 +89,16 @@ export interface Social {
   /** Posts that the person saved. */
   saved(): Promise<FriendPost[]>
   likedBy(postId: string): Promise<Someone[]>
+  /** A post of someone else, if it is still there to see. */
+  post(id: string): Promise<FriendPost | undefined>
+  /** Oldest first. */
+  comments(postId: string): Promise<Comment[]>
+  comment(postId: string, text: string): Promise<void>
+  removeComment(id: string): Promise<void>
+  /** Gives back how many chose each fit. */
+  vote(postId: string, choice: Vote): Promise<Counts>
+  /** Who chose what on one of the person's own questions. */
+  votesOn(postId: string): Promise<{ who: Someone; choice: Vote }[]>
   follow(id: string): Promise<void>
   /** Also takes back a request. */
   unfollow(id: string): Promise<void>
@@ -97,7 +124,7 @@ const SHARED = 'shared'
 /** Short, because someone who is no longer a follower could still have the link. */
 const LINK_SECONDS = 60 * 60
 const PERSON = 'id:user_id, username, name, photo, open:is_public'
-const POST = `id, name, caption, photo, pieces, created_at, by:people!posts_user_id_fkey (${PERSON})`
+const POST = `id, name, caption, photo, pieces, created_at, second, by:people!posts_user_id_fkey (${PERSON})`
 
 type Answer<T> = PromiseLike<{ data: T; error: unknown }>
 async function ask<T>(answer: Answer<T>): Promise<NonNullable<T>> {
@@ -133,14 +160,24 @@ export class SupabaseSocial implements Social {
     const posts = rows as FriendPost[]
     if (!posts.length) return []
     const ids = posts.map((p) => p.id)
-    const [likes, saves, shown, authors] = await Promise.all([
+    const questions = posts.filter((p) => p.second)
+    const [likes, saves, shown, authors, comments, votes, counts, seconds] = await Promise.all([
       ask(this.db.from('likes').select('post_id').eq('user_id', this.me).in('post_id', ids)),
       ask(this.db.from('saves').select('post_id').eq('user_id', this.me).in('post_id', ids)),
       this.show(posts),
       this.show(posts.map((p) => p.by)),
+      ask(this.db.from('comments').select('post_id').in('post_id', ids).limit(1000)),
+      questions.length ? ask(this.db.from('votes').select('post_id, choice').eq('user_id', this.me).in('post_id', questions.map((q) => q.id))) : [],
+      questions.length ? this.counts(questions.map((q) => q.id)) : new Map<string, Counts>(),
+      this.show(questions.map((q) => q.second!)),
     ])
     const [liked, saved] = [likes, saves].map((l) => new Set(l.map((x) => x.post_id as string))) as [Set<string>, Set<string>]
-    return shown.map((p, i) => ({ ...p, by: authors[i]!, liked: liked.has(p.id), saved: saved.has(p.id) }))
+    return shown.map((p, i) => ({ ...p, by: authors[i]!, liked: liked.has(p.id), saved: saved.has(p.id), comments: comments.filter((c) => c.post_id === p.id).length, vote: votes.find((v) => v.post_id === p.id)?.choice as Vote | undefined, counts: counts.get(p.id), second: p.second && seconds.find((s) => s.photo === p.second!.photo) }))
+  }
+
+  private async counts(ids: string[]) {
+    const rows = await ask(this.db.rpc('vote_counts', { ids }))
+    return new Map((rows as { post_id: string; first: number; second: number }[]).map((r) => [r.post_id, [r.first, r.second] as Counts]))
   }
 
   /** Saved posts of someone. Posts that whoever asks may not see come back empty. */
@@ -195,22 +232,33 @@ export class SupabaseSocial implements Social {
   }
 
   async news(): Promise<News[]> {
-    const [seen, followers, accepted, likes] = await Promise.all([
+    const [seen, followers, accepted, likes, comments, votes, answers] = await Promise.all([
       ask(this.db.from('profiles').select('seen_news').eq('user_id', this.me)),
       ask(this.db.from('follows').select(`at:created_at, answered_at, who:people!follows_follower_fkey (${PERSON})`).eq('followed', this.me).eq('accepted', true).order('created_at', { ascending: false }).limit(50)),
       ask(this.db.from('follows').select(`at:answered_at, who:people!follows_followed_fkey (${PERSON})`).eq('follower', this.me).eq('accepted', true).not('answered_at', 'is', null).order('answered_at', { ascending: false }).limit(50)),
       ask(this.db.from('likes').select(`at:created_at, postId:post_id, who:people!likes_user_id_fkey (${PERSON}), post:posts!inner (user_id)`).eq('post.user_id', this.me).neq('user_id', this.me).order('created_at', { ascending: false }).limit(50)),
+      ask(this.db.from('comments').select(`at:created_at, postId:post_id, text, who:people!comments_user_id_fkey (${PERSON}), post:posts!inner (user_id)`).eq('post.user_id', this.me).neq('user_id', this.me).order('created_at', { ascending: false }).limit(50)),
+      ask(this.db.from('votes').select(`at:created_at, postId:post_id, choice, who:people!votes_user_id_fkey (${PERSON}), post:posts!inner (user_id)`).eq('post.user_id', this.me).neq('user_id', this.me).order('created_at', { ascending: false }).limit(50)),
+      this.answers(),
     ])
     const until = Date.parse((seen[0]?.seen_news as string | null) ?? '') || 0
     const as = (kind: News['kind'], rows: unknown[]) =>
-      (rows as (Pick<News, 'who' | 'at' | 'postId'> & { answered_at?: string | null })[])
+      (rows as (Pick<News, 'who' | 'at' | 'postId' | 'text' | 'choice'> & { answered_at?: string | null })[])
         // Blocked people are hidden, so their rows come without a name.
         .filter((r) => r.who)
         // Someone who was let in is no news to the person who did that.
-        .map(({ who, at, postId, answered_at }): News => ({ id: [kind, who.id, postId].join(' '), kind, who, at, postId, fresh: Date.parse(at) > until && !(kind === 'follower' && answered_at) }))
-    const all = [...as('follower', followers), ...as('accepted', accepted), ...as('like', likes)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+        .map(({ who, at, postId, text, choice, answered_at }): News => ({ id: [kind, who.id, postId, text && at].join(' '), kind, who, at, postId, text, choice, fresh: Date.parse(at) > until && !(kind === 'follower' && answered_at) }))
+    const all = [...as('follower', followers), ...as('accepted', accepted), ...as('like', likes), ...as('comment', comments), ...as('vote', votes), ...as('answer', answers)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     const people = await this.show(all.map((n) => n.who))
     return all.map((n, i) => ({ ...n, who: people[i]! }))
+  }
+  /** What authors wrote under their own posts after the person commented there. */
+  private async answers() {
+    const mine = await ask(this.db.from('comments').select('post_id, created_at').eq('user_id', this.me).order('created_at', { ascending: false }).limit(200))
+    if (!mine.length) return []
+    const since = new Map(mine.map((c) => [c.post_id as string, Date.parse(c.created_at as string)]))
+    const rows = await ask(this.db.from('comments').select(`at:created_at, postId:post_id, text, user_id, who:people!comments_user_id_fkey (${PERSON}), post:posts!inner (user_id)`).in('post_id', [...since.keys()]).neq('user_id', this.me).order('created_at', { ascending: false }).limit(100))
+    return (rows as unknown as { at: string; postId: string; user_id: string; post: { user_id: string } }[]).filter((r) => r.post.user_id === r.user_id && Date.parse(r.at) > since.get(r.postId)!)
   }
   sawNews = (until: string) => askOnce(this.db.from('profiles').upsert({ user_id: this.me, seen_news: until }))
 
@@ -226,6 +274,28 @@ export class SupabaseSocial implements Social {
   async likedBy(postId: string) {
     const rows = await ask(this.db.from('likes').select(`who:people!likes_user_id_fkey (${PERSON})`).eq('post_id', postId).neq('user_id', this.me).order('created_at', { ascending: false }).limit(100))
     return rows.flatMap((r) => (r.who as unknown as Someone | null) ?? [])
+  }
+
+  async post(id: string) {
+    return (await this.posts(await ask(this.db.from('posts').select(POST).eq('id', id))))[0]
+  }
+
+  async comments(postId: string): Promise<Comment[]> {
+    const rows = await ask(this.db.from('comments').select(`id, text, at:created_at, who:people!comments_user_id_fkey (${PERSON})`).eq('post_id', postId).order('created_at').limit(500))
+    const all = (rows as unknown as Comment[]).filter((c) => c.who)
+    const who = await this.show(all.map((c) => c.who))
+    return all.map((c, i) => ({ ...c, who: who[i]!, mine: c.who.id === this.me }))
+  }
+  comment = (post_id: string, text: string) => askOnce(this.db.from('comments').insert({ post_id, text }))
+  removeComment = (id: string) => askOnce(this.db.from('comments').delete().eq('id', id))
+
+  async vote(post_id: string, choice: Vote): Promise<Counts> {
+    await askOnce(this.db.from('votes').upsert({ post_id, choice }, { onConflict: 'user_id,post_id' }))
+    return (await this.counts([post_id])).get(post_id) ?? [0, 0]
+  }
+  async votesOn(postId: string) {
+    const rows = await ask(this.db.from('votes').select(`choice, who:people!votes_user_id_fkey (${PERSON})`).eq('post_id', postId).order('created_at').limit(500))
+    return (rows as unknown as { who: Someone | null; choice: Vote }[]).flatMap(({ who, choice }) => (who ? [{ who, choice }] : []))
   }
 
   follow = (id: string) => askOnce(this.db.from('follows').insert({ followed: id }))

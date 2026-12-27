@@ -4,10 +4,12 @@ import { googleIsOn } from '../data/supabase'
 import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Social, type Someone } from '../data/social'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { tintsFor } from './Cards'
+import { canAsk } from './actions'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { FriendPostSheet, useMarks } from './Person'
 import { Avatar, EditProfile } from './Profile'
+import { Question } from './Question'
 
 /** How often to look for something new while the app is open. */
 const LOOK_AGAIN = 2 * 60_000
@@ -109,21 +111,27 @@ export function Requests({ friends, social, onPerson }: { friends: Friendships; 
 
 /** One post in the feed, big enough to enjoy without opening it. */
 function FeedPost({ post, tint, social, onChange, onOpen, onPerson }: { post: FriendPost; tint: string; social: Social; onChange: (p: FriendPost) => void; onOpen: () => void; onPerson: () => void }) {
-  const { busy, problem, like, save } = useMarks(post, social, onChange)
+  const { busy, problem, like, save, vote } = useMarks(post, social, onChange)
   return (
     <article className="card feedpost" aria-label={post.name}>
       <button className="open-person" onClick={onPerson}>
         <Avatar url={post.by.photoUrl} />
         <span><strong>{post.by.name || post.by.username}</strong><span className="soft small">{ago(post.created_at)}</span></span>
       </button>
-      <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
-        <span className="pic" style={{ background: tint }}><img src={post.photoUrl} alt="" loading="lazy" decoding="async" /></span>
-      </button>
+      {post.second && <h3>{post.name}</h3>}
+      {post.second ? (
+        <Question post={post} vote={post.vote} counts={post.counts} busy={busy} onVote={vote} />
+      ) : (
+        <button className="tile" aria-label={`Open ${post.name}`} onClick={onOpen}>
+          <span className="pic" style={{ background: tint }}><img src={post.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+        </button>
+      )}
       <div className="foot">
         <div className="label" onClick={onOpen}>
-          <strong>{post.name}</strong>
+          {!post.second && <strong>{post.name}</strong>}
           {post.caption && <span className="soft small">{post.caption}</span>}
         </div>
+        <button className="icon bare talk" aria-label={`Comments on ${post.name}`} onClick={onOpen}><Icon name="chat" />{post.comments > 0 && <span>{post.comments}</span>}</button>
         <button className="icon bare heart" aria-label="Like" aria-pressed={post.liked} disabled={busy} onClick={like}><Icon name="heart" /></button>
         <button className="icon bare heart" aria-label="Save" aria-pressed={post.saved} disabled={busy} onClick={save}><Icon name="mark" /></button>
       </div>
@@ -137,8 +145,10 @@ interface Props {
   social: Social
   friends: Friendships
   onPerson: (id: string) => void
+  /** Opens the question about two fits. */
+  onAsk: () => void
 }
-export function Friends({ data, social, friends, onPerson }: Props) {
+export function Friends({ data, social, friends, onPerson, onAsk }: Props) {
   const { circle, reload } = friends
   /** On a phone there is room for only one of them. */
   const [tab, setTab] = useState<'posts' | 'people'>('posts')
@@ -208,7 +218,10 @@ export function Friends({ data, social, friends, onPerson }: Props) {
     <div className="page">
       <header className="top">
         <h1>Friends</h1>
-        {owner && <button className="quiet" onClick={() => setSheet('invite')}>Invite friends</button>}
+        <div className="acts">
+          {owner && <button className="quiet" onClick={() => setSheet('invite')}>Invite friends</button>}
+          {username && data.outfits.filter(canAsk).length > 1 && <button className="quiet" onClick={onAsk}><Icon name="shirt" />Which one?</button>}
+        </div>
       </header>
       {(problem || friends.problem) && <p className="problem" role="alert">{problem || friends.problem}</p>}
       {!username ? (
@@ -311,13 +324,6 @@ function People({ title, empty, children }: { title: string; empty?: string; chi
       {children.length ? <ul className="humans">{children}</ul> : <p className="soft">{empty}</p>}
     </section>
   )
-}
-
-/** Says who liked one of the person's own posts. */
-export function LikedBy({ postId, social }: { postId: string; social: Social }) {
-  const [who, setWho] = useState<Someone[]>([])
-  useEffect(() => void social.likedBy(postId).then(setWho, () => {}), [postId, social])
-  return who.length ? <p className="audience"><Icon name="heart" />Liked by {who.map((w) => w.name || w.username).join(', ')}</p> : null
 }
 
 function InviteSheet({ social, onClose }: { social: Social; onClose: () => void }) {

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { FriendPost, PersonPage as Page, Social, Tie } from '../data/social'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FriendPost, PersonPage as Page, Social, Tie, Vote } from '../data/social'
 import { Chip, Icon, messageOf } from './bits'
 import { blockAction, type Friendships, Requests } from './Friends'
 import { Menu, MenuButton } from './Menu'
 import { PersonView, PostGrid, PostSheet } from './Posts'
 import { Avatar } from './Profile'
+import { Comments } from './Comments'
+import { Question } from './Question'
 
 /** Liking and saving a post. It shows at once, and is taken back if it could not be kept. */
 export function useMarks(post: FriendPost, social: Social, onChange: (p: FriendPost) => void) {
@@ -26,6 +28,7 @@ export function useMarks(post: FriendPost, social: Social, onChange: (p: FriendP
     busy,
     problem,
     like: () => void mark({ liked: !post.liked }, social.setLiked(post.id, !post.liked)),
+    vote: (vote: Vote) => void mark({ vote }, social.vote(post.id, vote).then((counts) => onChange({ ...post, vote, counts }))),
     save: () => void mark({ saved: !post.saved }, social.setSaved(post.id, !post.saved)),
   }
 }
@@ -39,9 +42,17 @@ interface FriendPostProps {
   onClose: () => void
 }
 export function FriendPostSheet({ post, social, onChange, onPerson, onClose }: FriendPostProps) {
-  const { busy, problem, like, save } = useMarks(post, social, onChange)
+  const { busy, problem, like, save, vote } = useMarks(post, social, onChange)
+  /** The comments load on their own, so this always takes the newest post. */
+  const now = useRef(post)
+  now.current = post
   return (
-    <PostSheet post={post} onClose={onClose}>
+    <PostSheet
+      post={post}
+      onClose={onClose}
+      choices={<Question post={post} vote={post.vote} counts={post.counts} busy={busy} onVote={vote} />}
+      talk={<Comments postId={post.id} social={social} onCount={(comments) => comments !== now.current.comments && onChange({ ...now.current, comments })} />}
+    >
       <button className="open-person" disabled={!onPerson} onClick={onPerson}>
         <Avatar url={post.by.photoUrl} />
         <span><strong>{post.by.name || post.by.username}</strong><span className="soft small">@{post.by.username}</span></span>

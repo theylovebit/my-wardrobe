@@ -9,13 +9,13 @@ import { MEASURES, type Settings, USUAL } from '../sizes'
 import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
 import { fitActions } from './actions'
 import { Birthday } from './Birthday'
-import { LikedBy } from './Friends'
 import { SavedPosts } from './Person'
 import { FitGrid } from './Cards'
 import type { WardrobeData } from './data'
 import { Measurements } from './Measurements'
 import { OutfitSheet } from './Outfits'
-import { AsOthers, deletePost, PostGrid, PostSheet } from './Posts'
+import { AsOthers, deletePost, PostGrid } from './Posts'
+import { OwnPostSheet } from './OwnPost'
 import { SettingsSheet } from './SettingsSheet'
 import { SizeGuide } from './SizeGuide'
 
@@ -108,7 +108,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
       )}
 
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
-      {post && <PostSheet post={post} actions={[deletePost(post, data, () => setPostId(undefined))]} onClose={() => setPostId(undefined)}><LikedBy postId={post.id} social={social} /></PostSheet>}
+      {post && <OwnPostSheet key={post.id} post={post} data={data} social={social} onClose={() => setPostId(undefined)} />}
       {open === 'others' && <AsOthers data={data} onClose={close} />}
       {open === 'edit' && <EditProfile data={data} onClose={close} />}
       {open === 'settings' && <SettingsSheet data={data} social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}

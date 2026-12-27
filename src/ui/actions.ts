@@ -7,6 +7,9 @@ import type { Action } from './Menu'
 
 const favorite = (on: boolean | undefined, run: () => unknown): Action => ({ name: on ? 'Remove from favorites' : 'Add to favorites', run })
 
+/** Whether friends can be asked about this fit. Future pieces are only for the person themselves. */
+export const canAsk = (o: Outfit) => !o.future && o.pieces.length > 0
+
 /** What the three dots of a fit offer. done runs after a copy or a delete. */
 export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) => void, done?: () => void): Action[] => {
   const post = postOf(data.posts, o.id)
@@ -19,6 +22,8 @@ export const fitActions = (o: Outfit, data: WardrobeData, onEdit: (o: Outfit) =>
     { name: 'Edit', run: () => onEdit(o) },
     // Future pieces are only for the person themselves.
     ...(o.future || !o.pieces.length ? [] : [{ name: post ? 'Post again' : 'Post', run: () => onEdit({ ...o, posting: true }) }]),
+    ...(canAsk(o) && data.outfits.filter(canAsk).length > 1 ? [{ name: 'Ask friends', run: () => onEdit({ ...o, then: 'ask' as const }) }] : []),
+    ...(o.pieces.length ? [{ name: 'Share', run: () => onEdit({ ...o, then: 'share' as const }) }] : []),
     {
       name: 'Copy',
       run: async () => {

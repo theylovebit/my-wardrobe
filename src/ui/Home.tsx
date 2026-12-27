@@ -4,6 +4,7 @@ import type { Store } from '../data/store'
 import type { Outfit } from '../outfit'
 import { applyColors } from '../theme'
 import type { Item } from '../wardrobe'
+import { AskSheet } from './Ask'
 import { Icon } from './bits'
 import { BatchPage, useBatch } from './Batch'
 import { Builder } from './Builder'
@@ -17,6 +18,7 @@ import { PersonPage } from './Person'
 import { Avatar, FirstProfile, Profile } from './Profile'
 import { PostPage } from './Posts'
 import { type Update, UpdateNotice, Version } from './useUpdate'
+import { ShareSheet } from './Share'
 import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
@@ -85,6 +87,10 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   const [draft, setDraft] = useDraft('draft')
   const [futureDraft, setFutureDraft] = useDraft('future-draft', true)
   const [posting, setPosting] = useDraft('post-draft')
+  /** The fit whose picture goes to a chat. */
+  const [sharing, setSharing] = useState<Outfit>()
+  /** The fits to ask friends about, by their ids. */
+  const [asking, setAsking] = useState<string[]>()
   const online = useOnline(data.reload)
   // The theme belongs to the person, so it is the same on the phone and the computer.
   const theme = data.items && (data.settings.theme ?? 'berry')
@@ -108,6 +114,8 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   }, [])
 
   const build = (outfit: Outfit) => {
+    if (outfit.then === 'share') return setSharing(outfit)
+    if (outfit.then === 'ask') return setAsking([outfit.id])
     if (outfit.posting) {
       setPosting(outfit)
       return go('post')
@@ -263,7 +271,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : view === 'ideas' ? (
           <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
         ) : view === 'friends' ? (
-          <Friends data={data} social={social} friends={friends} onPerson={openPerson} />
+          <Friends data={data} social={social} friends={friends} onPerson={openPerson} onAsk={() => setAsking([])} />
         ) : view === 'person' && personId ? (
           <PersonPage key={personId} id={personId} social={social} friends={friends} onBack={() => (history.length > 1 ? history.back() : go('friends'))} onGone={() => go('friends')} />
         ) : view === 'news' ? (
@@ -289,6 +297,17 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
           />
         )}
         <Version update={update} wait={batch.rows.length ? 'A newer version is out. Add your new photos first, then update.' : undefined} />
+        {sharing && <ShareSheet fit={sharing} data={data} onClose={() => setSharing(undefined)} />}
+        {asking && (
+          <AskSheet
+            data={data}
+            first={asking}
+            onClose={(asked) => {
+              setAsking(undefined)
+              if (asked) go('profile')
+            }}
+          />
+        )}
       </main>
     </div>
   )

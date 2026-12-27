@@ -2255,3 +2255,113 @@ test('insights show what is worn a lot, what waits for a turn, and the colors', 
   await region('Your colors').locator('.card', { hasText: 'Blue jeans' }).getByRole('button').first().click()
   await expect(page.getByRole('dialog', { name: 'Blue jeans' })).toBeVisible()
 })
+
+test('ask friends about two fits, answer theirs, and talk under a post', async ({ page }) => {
+  await page.goto('/#wardrobe')
+  await add(page, 'White tee', 'T-shirt')
+  await add(page, 'Black tee', 'T-shirt')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog').last()
+  for (const [piece, name] of [['White tee', 'Sunday'], ['Black tee', 'Monday']]) {
+    await menu(card(page, piece!), 'Build a fit with this')
+    await button('Name and save').click()
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name!)
+    await button('Save fit').click()
+    await expect(card(page, name!)).toBeVisible()
+    await button('Wardrobe').click()
+  }
+  const question = { ...friend('alex', true, '2026-12-20'), posts: [{ id: 'q', name: 'For dinner?', caption: '', pieces: [], created_at: '2026-12-20T10:00:00Z', photoUrl: DOT, second: { photo: '', photoUrl: DOT, names: ['Red', 'Blue'] } }] }
+  await page.evaluate((w) => localStorage.setItem('friends', JSON.stringify(w)), {
+    people: [question, friend('robin', true, '2026-12-21')],
+    ties: { alex: 'following' },
+    votes: { q: { robin: 1 } },
+    comments: [{ id: 'c', postId: 'q', by: 'robin', text: 'Red for sure', at: '2026-12-20T11:00:00Z' }],
+  })
+  await page.goto('/#friends')
+  await button('Choose a username').click()
+  await page.getByRole('textbox', { name: 'Username' }).fill('sam')
+  await button('Save').click()
+
+  // The numbers only show after choosing, and the choice can be changed.
+  const post = page.getByRole('article')
+  await expect(post).not.toContainText('vote')
+  await post.getByRole('button', { name: 'Choose Blue' }).click()
+  await expect(post.getByRole('button', { name: 'Choose Blue, 1 vote' })).toHaveAttribute('aria-pressed', 'true')
+  await post.getByRole('button', { name: 'Choose Red, 1 vote' }).click()
+  await expect(post.getByRole('button', { name: 'Choose Red, 2 votes' })).toBeVisible()
+
+  await post.getByRole('button', { name: 'Comments on For dinner?' }).click()
+  await expect(dialog.getByText('Red for sure')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Send' })).toBeDisabled()
+  await dialog.getByLabel('Your comment').fill('Agreed')
+  await dialog.getByRole('button', { name: 'Send' }).click()
+  const said = dialog.getByRole('listitem')
+  await expect(said).toHaveCount(2)
+  // Only one's own comment can be deleted here.
+  await expect(said.first().getByRole('button', { name: 'More options' })).toHaveCount(0)
+  await menu(said.last(), 'Delete comment')
+  await button('Delete').click()
+  await expect(said).toHaveCount(1)
+  await button('Close').click()
+  await expect(post.getByRole('button', { name: 'Comments on For dinner?' })).toHaveText('1')
+
+  await button('Which one?').click()
+  await expect(dialog.getByRole('button', { name: 'Ask friends' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Sunday' }).click()
+  await dialog.getByRole('button', { name: 'Monday' }).click()
+  await button('Which one for tonight?').click()
+  await dialog.getByRole('button', { name: 'Ask friends' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(card(page, 'Which one for tonight?').locator('img')).toHaveCount(2)
+
+  // Friends answer.
+  await page.evaluate(() => {
+    const id = JSON.parse(localStorage.getItem('posts')!)[0].id
+    const w = JSON.parse(localStorage.getItem('friends')!)
+    const at = new Date().toISOString()
+    localStorage.setItem('friends', JSON.stringify({ ...w, votes: { ...w.votes, [id]: { alex: 2, robin: 2 } }, comments: [...w.comments, { id: 'd', postId: id, by: 'alex', text: 'The black one', at }], news: [{ id: 'n', kind: 'vote', by: 'alex', at, postId: id, choice: 2 }, { id: 'm', kind: 'comment', by: 'alex', at, postId: id, text: 'The black one' }, { id: 'o', kind: 'answer', by: 'alex', at, postId: 'q', text: 'Red it is' }] }))
+  })
+  await reload(page)
+  await page.goto('/#news')
+  await expect(page.locator('.news')).toHaveCount(3)
+  await page.getByRole('button', { name: 'answered under their post: Red it is' }).click()
+  await expect(dialog.getByRole('heading', { name: 'For dinner?' })).toBeVisible()
+  await button('Close').click()
+  await expect(page.locator('.news', { hasText: 'commented on' })).toContainText('The black one')
+  await page.getByRole('button', { name: 'chose “Monday”' }).click()
+  await expect(dialog.getByText('Alex, Robin')).toBeVisible()
+  await menu(dialog.getByRole('listitem').filter({ hasText: 'The black one' }), 'Delete comment')
+  await button('Delete').click()
+  await expect(dialog.getByText('Nobody has said anything yet.')).toBeVisible()
+  await button('Close').click()
+  for (const [address, width] of [['friends', 360], ['friends', 1200], ['news', 360]] as const) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/#${address}`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+})
+
+test('share a picture of a fit without posting it', async ({ page }) => {
+  await page.goto('/#wardrobe')
+  await add(page, 'White tee', 'T-shirt')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await menu(card(page, 'White tee'), 'Build a fit with this')
+  await button('Name and save').click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Sunday')
+  await button('Save fit').click()
+  await menu(card(page, 'Sunday'), 'Share')
+  const waiting = page.waitForEvent('download')
+  await button('Save picture').click()
+  const file = await waiting
+  expect(file.suggestedFilename()).toBe('Sunday.png')
+  // Chats show see-through pictures on black, so this one is filled.
+  const corner = await page.getByRole('img', { name: 'Sunday' }).evaluate((img: HTMLImageElement) => {
+    const c = document.createElement('canvas')
+    const ctx = c.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return [...ctx.getImageData(2, 2, 1, 1).data]
+  })
+  expect(corner[3]).toBe(255)
+  expect(corner.slice(0, 3)).not.toEqual([0, 0, 0])
+  expect(await page.evaluate(() => localStorage.getItem('posts'))).toBeNull()
+})

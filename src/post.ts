@@ -24,6 +24,14 @@ export interface Post {
   created_at: string
   /** The fit it was made from. Only its owner gets to know this, and it is empty once the fit is deleted. */
   outfit_id?: string
+  /** Only for a question: the other fit to choose from. `photo` is then the first one. */
+  second?: Second | null
+}
+export interface Second {
+  photo: string
+  photoUrl?: string
+  /** What the two fits are called. */
+  names: [string, string]
 }
 
 export const newestFirst = (posts: Post[]) => [...posts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
@@ -37,7 +45,7 @@ export const postedFits = (posts: Post[]) => new Set(posts.flatMap((p) => p.outf
 export const looksOther = (a: Item | undefined, b: Item) => !a || a.photo !== b.photo || a.kind !== b.kind || a.details.Color !== b.details.Color || a.details.Brand !== b.details.Brand
 
 /** Whether the picture has its own background. Only these are JPEGs, because the others are see-through. */
-export const hasBackground = (post: Post) => post.photo.endsWith('.jpg')
+export const hasBackground = (post: Pick<Post, 'photo'>) => post.photo.endsWith('.jpg')
 
 export const USERNAME = /^[a-z0-9_.]{3,20}$/
 /** What someone typed, as the username it would become. */

@@ -86,6 +86,8 @@ export interface Store {
   removeIdea(idea: Idea): Promise<void>
   /** Shows a fit to others, with a picture made for them. */
   addPost(post: Omit<Post, 'photo'>, picture: Blob): Promise<Post>
+  /** Asks others which of two fits is better. */
+  addQuestion(name: string, names: [string, string], pictures: [Blob, Blob]): Promise<Post>
   /** Changes a post with a new picture. Hearts and saves stay, and toTop makes it the newest one. */
   updatePost(post: Post, picture: Blob, toTop: boolean): Promise<Post>
   removePost(post: Post): Promise<void>

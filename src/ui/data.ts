@@ -200,6 +200,9 @@ export function useWardrobe(store: Store) {
       if (post) putPost(await store.updatePost({ ...post, ...words, pieces: made.pieces }, made.picture, true))
       else putPost(await store.addPost({ id: crypto.randomUUID(), ...words, pieces: made.pieces, outfit_id: fit.id, created_at: new Date().toISOString() }, made.picture))
     },
+    async ask(question: string, names: [string, string], pictures: [Blob, Blob]) {
+      putPost(await store.addQuestion(question, names, pictures))
+    },
     removePost: dropPost,
     async setFavorite(id: string, favorite: boolean) {
       await store.setFavorite(id, favorite)

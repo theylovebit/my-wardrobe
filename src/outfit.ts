@@ -19,6 +19,8 @@ export interface Outfit {
   arranging?: boolean
   /** Only on the way to a post: whether the person wants to post this fit. */
   posting?: boolean
+  /** Only on the way to a sheet: sends the picture to a chat, or asks friends about it. */
+  then?: 'share' | 'ask'
   /** Only while building: the idea that this follows, by its id. */
   idea?: string
 }

@@ -1,6 +1,17 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 50,
+    date: '2026-12-27',
+    name: 'Ask your friends',
+    changes: [
+      'Not sure what to wear? On the Friends page, press Which one? and choose two of your fits. Friends tap the one they like more, and you see who chose what.',
+      'Say something under a post. You can delete your own comments, and every comment on your own posts.',
+      'Send a picture of a fit to WhatsApp or any other chat with the new Share button. It isn’t posted in the app.',
+      'Notifications tell you about comments, answers and votes.',
+    ],
+  },
+  {
     version: 49,
     date: '2026-12-27',
     name: 'Insights',

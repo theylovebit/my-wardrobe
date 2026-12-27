@@ -9,11 +9,12 @@ import { backOf, Card, tintsFor } from './Cards'
 import type { WardrobeData } from './data'
 import { type Action, Menu } from './Menu'
 import { Avatar, EditProfile } from './Profile'
+import { Question } from './Question'
 import { factsOf, ScanPost } from './Scan'
 
 export const deletePost = (p: Post, data: WardrobeData, done?: () => void): Action => ({
   name: 'Delete post',
-  ask: `Delete the post “${p.name}”? The fit itself stays.`,
+  ask: `Delete the post “${p.name}”? ${p.second ? 'The fits themselves stay.' : 'The fit itself stays.'}`,
   run: async () => {
     await data.removePost(p)
     done?.()
@@ -26,19 +27,23 @@ export function PostGrid({ posts, note, actions, onOpen }: { posts: Post[]; note
     <div className="grid rows">
       {posts.map((p, n) => (
         <Card key={p.id} name={p.name} note={note?.(p)} actions={actions?.(p)} onOpen={() => onOpen(p.id)}>
-          <span className={hasBackground(p) ? 'pic fit posted whole' : 'pic fit posted'} style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+          {p.second ? (
+            <span className="pic pair" style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /><img src={p.second.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+          ) : (
+            <span className={hasBackground(p) ? 'pic fit posted whole' : 'pic fit posted'} style={{ background: tints[n] }}><img src={p.photoUrl} alt="" loading="lazy" decoding="async" /></span>
+          )}
         </Card>
       ))}
     </div>
   )
 }
 
-export function PostSheet({ post, actions, onClose, children }: { post: Post; actions?: Action[]; onClose: () => void; children?: ReactNode }) {
+export function PostSheet({ post, actions, talk, choices, onClose, children }: { post: Post; actions?: Action[]; /** What people say about it. */ talk?: ReactNode; /** The two fits of a question, unless they are only to look at. */ choices?: ReactNode; onClose: () => void; children?: ReactNode }) {
   const [shown, setShown] = useState(-1)
   return (
     <Sheet title={post.name} onClose={onClose} action={actions && <Menu actions={actions} />}>
       <div className="split">
-        <ScanPost post={post} shown={shown} onShow={setShown} />
+        {post.second ? choices ?? <Question post={post} /> : <ScanPost post={post} shown={shown} onShow={setShown} />}
         <div className="stack">
           {children}
           {post.caption && <p className="about">{post.caption}</p>}
@@ -58,6 +63,7 @@ export function PostSheet({ post, actions, onClose, children }: { post: Post; ac
             </section>
           )}
           <p className="soft small">Posted on {new Date(post.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          {talk}
         </div>
       </div>
     </Sheet>
