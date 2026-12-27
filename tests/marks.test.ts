@@ -33,6 +33,16 @@ test('people who see a post can react, and only its author sees who did', async 
   expect((await as(FRIEND, `delete from reactions where user_id = '${OTHER}'`)).affectedRows).toBe(0)
 })
 
+test('someone can keep the numbers on their posts to themselves', async () => {
+  const before = await counts(ANA)
+  await as(ANA, `update people set hide_counts = true where user_id = '${ANA}'`)
+  expect(await counts(FRIEND)).toEqual([])
+  expect(await counts(ANA)).toEqual(before)
+  expect((await as(FRIEND, `update people set hide_counts = false where user_id = '${ANA}'`)).affectedRows).toBe(0)
+  await as(ANA, `update people set hide_counts = false where user_id = '${ANA}'`)
+  expect(await counts(FRIEND)).toEqual(before)
+})
+
 test('three posts can be pinned, and a pin keeps its time', async () => {
   const pin = (n: number, on = true) => as(FRIEND, `update posts set pinned_at = ${on ? `'2020-01-01'` : 'null'} where id = '${id(n)}' returning pinned_at`)
   for (const n of [5, 6, 7, 8]) await as(FRIEND, `insert into posts (id, name, photo) values ('${id(n)}', 'Post', '${FRIEND}/x.webp')`)

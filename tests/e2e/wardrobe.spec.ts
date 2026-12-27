@@ -2627,6 +2627,18 @@ test('the feed holds friends and the person’s own posts, with reactions, rings
   await fire.click()
   await expect(fire).toHaveText('🔥1')
 
+  // Whoever posted it can keep the numbers to themselves.
+  const quiet = (on: boolean) => page.evaluate((on) => {
+    const w = JSON.parse(localStorage.getItem('friends')!)
+    localStorage.setItem('friends', JSON.stringify({ ...w, people: w.people.map((p: object) => ({ ...p, quiet: on })) }))
+  }, on)
+  await quiet(true)
+  await reload(page)
+  await expect(fire).toHaveText('🔥')
+  await quiet(false)
+  await reload(page)
+  await expect(fire).toHaveText('🔥1')
+
   // On a wide page, a comment needs no window.
   await post('alex fit').getByLabel('Your comment').fill('Lovely')
   await post('alex fit').getByRole('button', { name: 'Send' }).click()
@@ -2643,6 +2655,11 @@ test('the feed holds friends and the person’s own posts, with reactions, rings
   // Liked posts are found in the profile.
   await post('alex fit').getByRole('button', { name: 'Like' }).click()
   await button('Profile').filter({ visible: true }).click()
+  await button('Settings').click()
+  await button('Only I see how many').click()
+  await expect(button('Only I see how many')).toHaveAttribute('aria-pressed', 'true')
+  await button('Close').click()
+  await settled(page)
   await button('Liked').click()
   await expect(card(page, 'alex fit')).toBeVisible()
 })

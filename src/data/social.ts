@@ -17,6 +17,8 @@ export interface FriendPost extends Post {
   mine: boolean
   liked: boolean
   saved: boolean
+  /** Whether whoever posted it keeps the numbers of hearts and reactions to themselves. */
+  quiet?: boolean
   /** How many hearts it has, and how many of each reaction. */
   hearts: number
   faces: [number, number, number]
@@ -98,6 +100,8 @@ export const NO_CIRCLE: Circle = { following: [], followers: [], blocked: [] }
 export interface Shown {
   saved: boolean
   favorites: boolean
+  /** Whether only the person sees how many hearts and reactions their posts have. */
+  quiet: boolean
 }
 export interface Invite {
   email: string
@@ -162,7 +166,7 @@ const LATEST = 2
 /** Short, because someone who is no longer a follower could still have the link. */
 const LINK_SECONDS = 60 * 60
 const PERSON = 'id:user_id, username, name, photo, open:is_public'
-const POST = `id, name, caption, photo, pieces, created_at, second, pinned_at, by:people!posts_user_id_fkey (${PERSON})`
+const POST = `id, name, caption, photo, pieces, created_at, second, pinned_at, by:people!posts_user_id_fkey (${PERSON}, quiet:hide_counts)`
 
 type Answer<T> = PromiseLike<{ data: T; error: unknown }>
 async function ask<T>(answer: Answer<T>): Promise<NonNullable<T>> {
@@ -215,7 +219,7 @@ export class SupabaseSocial implements Social {
     const total = (id: string, face: number) => marks.find((m) => m.post_id === id && m.face === face)?.total ?? 0
     const under = (id: string) => comments.filter((c) => c.postId === id)
     const [liked, saved] = [likes, saves].map((l) => new Set(l.map((x) => x.post_id as string))) as [Set<string>, Set<string>]
-    return shown.map((p, i) => ({ ...p, by: authors[i]!, mine: authors[i]!.id === this.me, liked: liked.has(p.id), saved: saved.has(p.id), hearts: total(p.id, 0), faces: [total(p.id, 1), total(p.id, 2), total(p.id, 3)], sent: sent.filter((s) => s.post_id === p.id).map((s) => s.face as Face), comments: under(p.id).length, latest: under(p.id).slice(0, LATEST).reverse(), vote: votes.find((v) => v.post_id === p.id)?.choice as Vote | undefined, counts: counts.get(p.id), second: p.second && seconds.find((s) => s.photo === p.second!.photo) }))
+    return shown.map((p, i) => ({ ...p, by: authors[i]!, mine: authors[i]!.id === this.me, quiet: !!(authors[i] as { quiet?: boolean }).quiet && authors[i]!.id !== this.me, liked: liked.has(p.id), saved: saved.has(p.id), hearts: total(p.id, 0), faces: [total(p.id, 1), total(p.id, 2), total(p.id, 3)], sent: sent.filter((s) => s.post_id === p.id).map((s) => s.face as Face), comments: under(p.id).length, latest: under(p.id).slice(0, LATEST).reverse(), vote: votes.find((v) => v.post_id === p.id)?.choice as Vote | undefined, counts: counts.get(p.id), second: p.second && seconds.find((s) => s.photo === p.second!.photo) }))
   }
 
   /** Comments under these posts, newest first. */
@@ -380,10 +384,10 @@ export class SupabaseSocial implements Social {
   setSaved = (id: string, on: boolean) => this.mark('saves', id, on)
 
   async shown() {
-    const [row] = await ask(this.db.from('people').select('saved:show_saved, favorites:show_favorites').eq('user_id', this.me))
-    return row ?? { saved: false, favorites: false }
+    const [row] = await ask(this.db.from('people').select('saved:show_saved, favorites:show_favorites, quiet:hide_counts').eq('user_id', this.me))
+    return row ?? { saved: false, favorites: false, quiet: false }
   }
-  setShown = (s: Shown) => askOnce(this.db.from('people').update({ show_saved: s.saved, show_favorites: s.favorites }).eq('user_id', this.me))
+  setShown = (s: Shown) => askOnce(this.db.from('people').update({ show_saved: s.saved, show_favorites: s.favorites, hide_counts: s.quiet }).eq('user_id', this.me))
 
   canInvite = async () => !!(await ask(this.db.rpc('can_invite')))
   invites = async () => (await ask(this.db.from('invites').select('email, joined').order('created_at', { ascending: false }))) as Invite[]

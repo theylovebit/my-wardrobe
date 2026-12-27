@@ -1,7 +1,7 @@
 import type { Post } from '../post'
 import { type Comment, type Counts, type Face, type FriendPost, type Invite, type News, NO_CIRCLE, type Shown, type Social, type Someone, type Tie, type Vote } from './social'
 
-type Friend = Someone & { about: string; cover?: string; posts: Omit<Post, 'photo'>[] }
+type Friend = Someone & { about: string; quiet?: boolean; cover?: string; posts: Omit<Post, 'photo'>[] }
 interface World {
   people: Friend[]
   ties: Record<string, Tie>
@@ -23,7 +23,7 @@ interface World {
   news: (Omit<News, 'who' | 'fresh'> & { by: string })[]
   seenNews: string
 }
-const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], hearts: {}, faces: {}, invites: [], comments: [], votes: {}, shown: { saved: false, favorites: false }, news: [], seenNews: '' }
+const EMPTY: World = { people: [], ties: {}, followers: {}, blocked: [], likes: [], saves: [], hearts: {}, faces: {}, invites: [], comments: [], votes: {}, shown: { saved: false, favorites: false, quiet: false }, news: [], seenNews: '' }
 
 const countsOf = (w: World, postId: string): Counts => {
   const all = Object.values(w.votes[postId] ?? {})
@@ -48,10 +48,10 @@ export class LocalSocial implements Social {
   }
   private posts(friends: Friend[], w = this.world): FriendPost[] {
     const total = (id: string, face: Face) => Object.values(w.faces[id] ?? {}).filter((f) => f.includes(face)).length
-    return friends.flatMap(({ posts, about: _about, ...by }) => posts.map((p) => {
+    return friends.flatMap(({ posts, about: _about, quiet, ...by }) => posts.map((p) => {
       const under = this.under(p.id)
       const mine = by.id === 'me'
-      return { ...p, photo: '', by, mine, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id), hearts: (w.hearts[p.id]?.length ?? 0) + Number(w.likes.includes(p.id)), faces: [total(p.id, 1), total(p.id, 2), total(p.id, 3)] as [number, number, number], sent: w.faces[p.id]?.me ?? [], comments: under.length, latest: under.slice(-2), vote: w.votes[p.id]?.me, counts: mine || w.votes[p.id]?.me ? countsOf(w, p.id) : undefined }
+      return { ...p, photo: '', by, mine, quiet: !!quiet && !mine, liked: w.likes.includes(p.id), saved: w.saves.includes(p.id), hearts: (w.hearts[p.id]?.length ?? 0) + Number(w.likes.includes(p.id)), faces: [total(p.id, 1), total(p.id, 2), total(p.id, 3)] as [number, number, number], sent: w.faces[p.id]?.me ?? [], comments: under.length, latest: under.slice(-2), vote: w.votes[p.id]?.me, counts: mine || w.votes[p.id]?.me ? countsOf(w, p.id) : undefined }
     })).sort((a, b) => b.created_at.localeCompare(a.created_at))
   }
   private visible = (w: World) => w.people.filter((p) => !w.blocked.includes(p.id))

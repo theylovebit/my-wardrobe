@@ -42,12 +42,13 @@ export function useMarks(post: FriendPost, social: Social, onChange: (p: FriendP
 
 /** The small buttons of a post: a heart, quick reactions and a bookmark. */
 export function Reacts({ post, marks, children }: { post: FriendPost; marks: ReturnType<typeof useMarks>; children?: ReactNode }) {
-  const count = (n: number) => (n > 0 ? <span>{n}</span> : null)
+  const count = (n: number) => (n > 0 && !post.quiet ? <span>{n}</span> : null)
+  const soFar = (n: number) => (post.quiet ? undefined : `${n} so far`)
   return (
     <div className="reacts">
-      <button className="heart" aria-label="Like" aria-description={`${post.hearts} so far`} aria-pressed={post.liked} disabled={marks.busy === 'liked'} onClick={marks.like}><Icon name="heart" />{count(post.hearts)}</button>
+      <button className="heart" aria-label="Like" aria-description={soFar(post.hearts)} aria-pressed={post.liked} disabled={marks.busy === 'liked'} onClick={marks.like}><Icon name="heart" />{count(post.hearts)}</button>
       {FACES.map((f) => (
-        <button key={f.id} className="face-button" aria-label={f.name} aria-description={`${post.faces[f.id - 1]} so far`} aria-pressed={post.sent.includes(f.id)} disabled={marks.busy === 'faces'} onClick={() => marks.react(f.id)}><em>{f.face}</em>{count(post.faces[f.id - 1]!)}</button>
+        <button key={f.id} className="face-button" aria-label={f.name} aria-description={soFar(post.faces[f.id - 1]!)} aria-pressed={post.sent.includes(f.id)} disabled={marks.busy === 'faces'} onClick={() => marks.react(f.id)}><em>{f.face}</em>{count(post.faces[f.id - 1]!)}</button>
       ))}
       <i />
       {children}

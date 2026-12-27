@@ -1,6 +1,12 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 57,
+    date: '2026-12-27',
+    name: 'Hide the numbers',
+    changes: ['In the settings of your profile, you choose whether others see how many likes and reactions your posts have.'],
+  },
+  {
     version: 56,
     date: '2026-12-27',
     name: 'New Friends, Notifications and Profile',
