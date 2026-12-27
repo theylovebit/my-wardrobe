@@ -6,8 +6,6 @@ import { type Action, Menu } from './Menu'
 interface Props {
   item: Item
   type: ClothingType
-  /** Names of the outfits it is part of. */
-  outfits?: string[]
   onBuild: () => void
   /** What the main button says. */
   build?: string
@@ -26,7 +24,7 @@ interface Props {
   below?: ReactNode
 }
 
-export function ItemSheet({ item, type, outfits = [], onBuild, build = 'Build a fit with this', facts = [], below, onClose, onEdit, onFavorite, favorite = 'Favorite', actions, worn, children }: Props) {
+export function ItemSheet({ item, type, onBuild, build = 'Build a fit with this', facts = [], below, onClose, onEdit, onFavorite, favorite = 'Favorite', actions, worn, children }: Props) {
   const [problem, setProblem] = useState('')
 
   return (
@@ -62,12 +60,6 @@ export function ItemSheet({ item, type, outfits = [], onBuild, build = 'Build a 
           <>
             <dt>Worn</dt>
             <dd>{worn}</dd>
-          </>
-        )}
-        {outfits.length > 0 && (
-          <>
-            <dt>Outfits</dt>
-            <dd>{outfits.join(', ')}</dd>
           </>
         )}
       </dl>

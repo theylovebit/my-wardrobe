@@ -262,7 +262,7 @@ export function Builder({ data, draft, onChange, onDone }: Props) {
           onClose={() => setAsking(undefined)}
           onSave={async (words) => {
             const { idea: _idea, arranging: _arranging, from: _from, layout, ...fit } = draft
-            await data.saveOutfit({ ...fit, ...words, layout: layout?.filter((a) => fit.pieces.includes(a.id)) ?? null })
+            await data.saveOutfit({ ...fit, ...words, madeFrom: idea?.id ?? fit.madeFrom ?? null, layout: layout?.filter((a) => fit.pieces.includes(a.id)) ?? null })
             onDone(true)
           }}
         >

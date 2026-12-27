@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Plan, type Plans, withoutEvent, withoutOutfit, withoutPlan, withPlan } from '../calendar'
+import { type Collection, withMembers, withoutMember } from '../collections'
 import { type Contents, type Idea, type NewPhoto, NO_PROFILE, type PhotoChange, type Profile, type Store } from '../data/store'
 import { type Event, withOwn } from '../events'
 import type { Outfit } from '../outfit'
@@ -22,6 +23,7 @@ export function useWardrobe(store: Store) {
   const [wears, setWears] = useState<Wears>({})
   const [profile, setProfile] = useState<Profile>(NO_PROFILE)
   const [ideas, setIdeas] = useState<Idea[]>([])
+  const [collections, setCollections] = useState<Collection[]>([])
   const [posts, setPosts] = useState<Post[]>([])
   const calendar = useMemo(() => withOwn(events, settings.birthday), [events, settings.birthday])
   const [problem, setProblem] = useState('')
@@ -39,6 +41,7 @@ export function useWardrobe(store: Store) {
     setEvents(all.events)
     setProfile(all.profile)
     setIdeas(all.ideas)
+    setCollections(all.collections)
     setPosts(all.posts)
   }, [])
 
@@ -64,8 +67,8 @@ export function useWardrobe(store: Store) {
     })
   }, [store, show, reload])
   useEffect(() => {
-    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, events, profile, ideas, posts })
-  }, [store, items, custom, outfits, settings, plans, wears, events, profile, ideas, posts])
+    if (items) void store.remember({ items, types: custom, outfits, settings, plans, wears, events, profile, ideas, collections, posts })
+  }, [store, items, custom, outfits, settings, plans, wears, events, profile, ideas, collections, posts])
 
   // Photo links last a day, and another device may have changed things.
   useEffect(() => {
@@ -168,12 +171,13 @@ export function useWardrobe(store: Store) {
     events: calendar,
     profile,
     ideas,
+    collections,
     posts,
     problem,
     reload,
     addPhoto: (photo: Blob) => store.addPhoto(photo),
     /** All of it, the way it is stored. */
-    everything: (): Contents => ({ items: items ?? [], types: custom, outfits, settings, plans, wears, events, profile, ideas, posts }),
+    everything: (): Contents => ({ items: items ?? [], types: custom, outfits, settings, plans, wears, events, profile, ideas, collections, posts }),
     openPhoto: useCallback((path: string) => store.openPhoto(path), [store]),
     async saveItem(item: Item, photo?: NewPhoto) {
       const saved = await store.saveItem(item, photo)
@@ -198,6 +202,7 @@ export function useWardrobe(store: Store) {
       now.current.outfits = without(now.current.outfits)
       setItems((all) => all?.filter((i) => i.id !== item.id))
       setOutfits(without)
+      setCollections((all) => withoutMember(all, item.id))
     },
     async addType(name: string, slot: Slot) {
       const t = await store.addType(name, slot)
@@ -224,6 +229,26 @@ export function useWardrobe(store: Store) {
     async removeIdea(idea: Idea) {
       await store.removeIdea(idea)
       setIdeas((all) => all.filter((i) => i.id !== idea.id))
+      setCollections((all) => withoutMember(all, idea.id))
+      setOutfits((all) => all.map((o) => (o.madeFrom === idea.id ? { ...o, madeFrom: null } : o)))
+    },
+    /** Adds a collection, with these in it from the start, or renames one. */
+    async saveCollection(c: Collection) {
+      const known = collections.find((x) => x.id === c.id)
+      await store.saveCollection(c)
+      setCollections((all) => upsert(all, { ...c, members: known?.members ?? [] }))
+      if (c.members.every((m) => known?.members.includes(m))) return
+      await store.collect(c, c.members, true)
+      setCollections((all) => withMembers(all, c.id, c.members, true))
+    },
+    async removeCollection(id: string) {
+      await store.removeCollection(id)
+      setCollections((all) => all.filter((c) => c.id !== id))
+    },
+    async collect(c: Collection, members: string[], on: boolean) {
+      if (!members.length) return
+      await store.collect(c, members, on)
+      setCollections((all) => withMembers(all, c.id, members, on))
     },
     /** Posts a fit, or brings its post up to date and back to the top. How it was arranged for that stays with the fit, because later changes to the fit show on the post. */
     async postFit(fit: Outfit, words: { name: string; caption: string }, made: { picture: Blob; pieces: PostPiece[] }) {

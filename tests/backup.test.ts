@@ -33,7 +33,7 @@ test('a backup has every picture once, and says which ones are missing', async (
       { ...piece, id: '3', name: 'Wish', photo: null, owned: false },
     ],
     types: [], outfits: [{ id: 'f', name: 'Sunday', future: false, pieces: ['1', '2'] }],
-    settings: { region: 'EU' }, plans: {}, wears: {}, events: [], profile: { name: 'Sam', about: '' }, ideas: [], posts: [],
+    settings: { region: 'EU' }, plans: {}, wears: {}, events: [], profile: { name: 'Sam', about: '' }, ideas: [], collections: [], posts: [],
   }
   const steps: string[] = []
   const { files, missing } = await backupFiles(all, BUILT_IN_TYPES, {

@@ -269,7 +269,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : view === 'outfits' || view === 'post' ? (
           <Outfits data={data} tab={outfitsTab} day={day} onTab={setOutfitsTab} onEdit={build} onShuffle={(pieces) => build(blank(false, pieces))} />
         ) : view === 'ideas' ? (
-          <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} />
+          <Ideas data={data} onBuild={(idea, future) => build({ ...blank(future), idea: idea.id })} onEdit={build} />
         ) : view === 'friends' ? (
           <Friends data={data} social={social} friends={friends} onPerson={openPerson} onAsk={() => setAsking([])} />
         ) : view === 'person' && personId ? (
@@ -287,7 +287,8 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : (
           <Wardrobe
             data={data}
-            onBuild={(item: Item) => build(blank(false, [item.id]))}
+            onBuild={(...pieces: Item[]) => build(blank(false, pieces.map((i) => i.id)))}
+            onEdit={build}
             first={piece}
             waiting={batch.rows.length}
             onSeveral={(files) => {

@@ -161,3 +161,45 @@ test('a favorite and what was bought are saved with a piece, and only its owner 
   expect((await as(FRIEND, `update items set favorite = false where id = '${TEE}'`)).affectedRows).toBe(0)
   expect((await as(OWNER, `select favorite, bought from items where id = '${TEE}'`)).rows).toEqual([{ favorite: true, bought: { on: '2026-12-26', price: 59.9 } }])
 })
+
+test('collections hold only your own pieces and ideas, and nobody else sees them', async () => {
+  const [mine, looks, theirs] = ['c1', 'c2', 'c3'].map((n) => `00000000-0000-0000-0000-0000000000${n}`)
+  const idea = (await as(OWNER, 'select id from ideas')).rows[0]!.id as string
+  await as(OWNER, `insert into collections (id, name, holds) values ('${mine}', 'Capsule', 'pieces'), ('${looks}', 'Rain', 'ideas')`)
+  await as(OWNER, `insert into collection_items (collection_id, item_id) values ('${mine}', '${TEE}')`)
+  await as(OWNER, `insert into collection_ideas (collection_id, idea_id) values ('${looks}', '${idea}')`)
+  await as(FRIEND, `insert into collections (id, name, holds) values ('${theirs}', 'Mine', 'pieces')`)
+  for (const t of ['collection_items', 'collection_ideas']) {
+    expect((await as(OWNER, `select * from ${t}`)).rows).toHaveLength(1)
+    expect((await as(FRIEND, `select * from ${t}`)).rows).toHaveLength(0)
+    expect((await as(FRIEND, `delete from ${t}`)).affectedRows).toBe(0)
+    await expect(as(null, `select * from ${t}`)).rejects.toThrow(/permission denied/)
+  }
+  expect((await as(FRIEND, 'select name from collections')).rows).toEqual([{ name: 'Mine' }])
+  await expect(as(null, 'select * from collections')).rejects.toThrow(/permission denied/)
+  expect((await as(FRIEND, `update collections set name = 'x' where id = '${mine}'`)).affectedRows).toBe(0)
+  // Neither someone else's collection nor their piece can be used.
+  await expect(as(FRIEND, `insert into collection_items (collection_id, item_id) values ('${mine}', '${TEE}')`)).rejects.toThrow(/foreign key|duplicate/)
+  await expect(as(FRIEND, `insert into collection_items (collection_id, item_id) values ('${theirs}', '${TEE}')`)).rejects.toThrow(/foreign key/)
+  await expect(as(FRIEND, `insert into collection_ideas (collection_id, idea_id) values ('${theirs}', '${idea}')`)).rejects.toThrow(/foreign key/)
+  await expect(as(OWNER, `insert into collections (name, holds) values ('x', 'secrets')`)).rejects.toThrow(/check/)
+  // Deleting a collection keeps what was in it.
+  await as(OWNER, 'delete from collections')
+  expect((await as(OWNER, 'select * from collection_items')).rows).toHaveLength(0)
+  expect((await as(OWNER, `select * from items where id = '${TEE}'`)).rows).toHaveLength(1)
+  await as(FRIEND, 'delete from collections')
+})
+
+test('a fit remembers the idea it was made from, and stays when the idea is deleted', async () => {
+  const id = '00000000-0000-0000-0000-0000000000bc'
+  const idea = '00000000-0000-0000-0000-0000000000d1'
+  const from = async () => (await as(OWNER, `select idea_id from outfits where id = '${id}'`)).rows
+  await as(OWNER, `insert into ideas (id, name, photo) values ('${idea}', 'Look', '${OWNER}/c.jpg')`)
+  await as(OWNER, `select save_outfit(outfit_id => '${id}', outfit_name => 'Copy', is_future => false, item_ids => array['${TEE}']::uuid[], from_idea => '${idea}')`)
+  await as(OWNER, save(id, 'Copy', TEE))
+  expect(await from()).toEqual([{ idea_id: idea }])
+  await expect(as(FRIEND, `select save_outfit(outfit_id => '00000000-0000-0000-0000-0000000000bd', outfit_name => 'x', is_future => false, item_ids => '{}'::uuid[], from_idea => '${idea}')`)).rejects.toThrow(/foreign key/)
+  await as(OWNER, `delete from ideas where id = '${idea}'`)
+  expect(await from()).toEqual([{ idea_id: null }])
+  await as(OWNER, `delete from outfits where id = '${id}'`)
+})

@@ -89,10 +89,31 @@ export function edgeActions(i: Item, data: WardrobeData): Action[] {
   }]
 }
 
-export const pieceActions = (i: Item, data: WardrobeData, onEdit: () => void, onBuild: () => void): Action[] => [
+export const pieceActions = (i: Item, data: WardrobeData, onEdit: () => void, onBuild: () => void, onCollect: () => void): Action[] => [
   { name: 'Edit', run: onEdit },
   { name: 'Build a fit with this', run: onBuild },
   favorite(i.favorite, () => data.saveItem({ ...i, favorite: !i.favorite })),
+  { name: 'Add to a collection', run: onCollect },
   ...edgeActions(i, data),
   deletePiece(i, data),
 ]
+
+/** What can be done with several pieces at once. */
+export const severalPieces = (pieces: Item[], data: WardrobeData, done: () => void): Action[] => {
+  const liked = pieces.every((i) => i.favorite)
+  const inFits = data.outfits.some((o) => pieces.some((i) => o.pieces.includes(i.id)))
+  return [
+    favorite(liked, async () => {
+      for (const i of pieces) if (!!i.favorite === liked) await data.saveItem({ ...i, favorite: !liked })
+    }),
+    {
+      name: 'Delete',
+      wait: 'Deleting…',
+      ask: `Delete ${pieces.length === 1 ? 'this piece' : `these ${pieces.length} pieces`}?${inFits ? ' They also come out of your fits and posts.' : ''}`,
+      run: async () => {
+        for (const i of pieces) await data.removeItem(i)
+        done()
+      },
+    },
+  ]
+}

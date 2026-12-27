@@ -1,4 +1,5 @@
 import { type Plan, type Plans, readPlans, withoutEvent, withoutOutfit, withoutPlan, withPlan } from '../calendar'
+import { type Collection, withMembers, withoutMember } from '../collections'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
@@ -46,7 +47,7 @@ export class LocalStore implements Store {
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     rows.sort((a, b) => b.created - a.created)
     fits.sort((a, b) => b.created - a.created)
-    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), posts: await Promise.all(this.posts.map((p) => this.withPictures(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
+    return { items: await Promise.all(rows.map((r) => this.show(r))), types, outfits: await Promise.all(fits.map(async ({ created: _created, ...o }) => ({ ...o, background: o.background && (await this.withPicture(o.background)) }))), settings: { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }, plans: this.plans, wears: this.wears, events: this.events, ideas: await Promise.all(this.ideas.map((i) => this.withPicture(i))), collections: this.collections, posts: await Promise.all(this.posts.map((p) => this.withPictures(p))), profile: await this.withPicture(JSON.parse(localStorage.getItem('profile') ?? 'null') ?? NO_PROFILE) }
   }
 
   private async withPicture<T extends Profile | Idea | Post | Second | Background>(x: T): Promise<T> {
@@ -83,7 +84,28 @@ export class LocalStore implements Store {
 
   async removeIdea(idea: Idea) {
     this.ideas = this.ideas.filter((i) => i.id !== idea.id)
+    this.collections = withoutMember(this.collections, idea.id)
     await this.discard([idea.photo])
+  }
+
+  private get collections(): Collection[] {
+    return JSON.parse(localStorage.getItem('collections') ?? '[]')
+  }
+  private set collections(all: Collection[]) {
+    localStorage.setItem('collections', JSON.stringify(all))
+  }
+
+  async saveCollection(c: Collection) {
+    const all = this.collections
+    this.collections = all.some((x) => x.id === c.id) ? all.map((x) => (x.id === c.id ? { ...x, name: c.name } : x)) : [{ ...c, members: [] }, ...all]
+  }
+
+  async removeCollection(id: string) {
+    this.collections = this.collections.filter((c) => c.id !== id)
+  }
+
+  async collect({ id }: Collection, members: string[], on: boolean) {
+    this.collections = withMembers(this.collections, id, members, on)
   }
 
   private get posts(): Post[] {
@@ -170,6 +192,7 @@ export class LocalStore implements Store {
   async removeItem(item: Item) {
     await done((await this.table('items', 'readwrite')).delete(item.id))
     await this.discard(photosOf(item))
+    this.collections = withoutMember(this.collections, item.id)
     const fits: OutfitRow[] = await done((await this.table('outfits')).getAll())
     for (const o of fits.filter((f) => f.pieces.includes(item.id)))
       await done((await this.table('outfits', 'readwrite')).put({ ...o, pieces: o.pieces.filter((id) => id !== item.id) }))

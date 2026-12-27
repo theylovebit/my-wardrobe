@@ -28,6 +28,8 @@ export interface Outfit {
   then?: 'share' | 'ask'
   /** Only while building: the idea that this follows, by its id. */
   idea?: string
+  /** The idea that it was made from, by its id. */
+  madeFrom?: string | null
   /** Only while building: the fit that this is another version of, by its id. */
   from?: string
 }

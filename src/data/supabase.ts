@@ -1,5 +1,6 @@
 import type { Plan, Plans } from '../calendar'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Collection } from '../collections'
 import type { Event } from '../events'
 import type { Outfit } from '../outfit'
 import { type Background, withoutLink } from '../background'
@@ -68,18 +69,19 @@ export class SupabaseStore implements Store {
   remember = (all: Contents) => this.shelf.keepContents(all)
 
   async load() {
-    const [items, types, outfits, profile, plans, worn, ideas, card, posts, events] = await Promise.all([
+    const [items, types, outfits, profile, plans, worn, ideas, card, posts, events, groups] = await Promise.all([
       this.db.from('items').select(COLUMNS).order('created_at', { ascending: false }),
       this.db.from('clothing_types').select('id, name, slot').order('name'),
-      this.db.from('outfits').select('id, name, note, tags, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
+      this.db.from('outfits').select('id, name, note, tags, madeFrom:idea_id, future, favorite, layout, background, outfit_items (item_id, position)').order('created_at', { ascending: false }),
       this.db.from('profiles').select('settings, name, about, photo').maybeSingle(),
       this.db.from('plans').select('day, outfit_id, event_id, worn').order('day', { ascending: false }).order('created_at'),
       this.db.from('wears').select('day, item_id').order('day', { ascending: false }),
-      this.db.from('ideas').select('id, name, note, photo').order('created_at', { ascending: false }),
+      this.db.from('ideas').select('id, name, note, photo, favorite').order('created_at', { ascending: false }),
       // Others can be seen in these two, so they ask for one person.
       this.db.from('people').select('username, shared:photo, open:is_public').eq('user_id', this.userId).maybeSingle(),
       this.db.from('posts').select(POST).eq('user_id', this.userId).order('created_at', { ascending: false }),
       this.db.from('events').select('id, day, name, kind, yearly').order('day', { ascending: false }),
+      this.db.from('collections').select('id, name, holds, collection_items (item_id), collection_ideas (idea_id)').order('created_at', { ascending: false }),
     ])
     if (items.error) throw items.error
     if (types.error) throw types.error
@@ -91,6 +93,7 @@ export class SupabaseStore implements Store {
     if (card.error) throw card.error
     if (posts.error) throw posts.error
     if (events.error) throw events.error
+    if (groups.error) throw groups.error
     const planned: Plans = {}
     for (const p of plans.data) (planned[p.day as string] ??= []).push({ outfit: p.outfit_id as string, event: p.event_id as string | null, worn: p.worn as boolean })
     const wears: Wears = {}
@@ -105,6 +108,7 @@ export class SupabaseStore implements Store {
       wears,
       events: events.data as Event[],
       ideas: looks,
+      collections: groups.data.map(({ id, name, holds, collection_items, collection_ideas }): Collection => ({ id, name, holds, members: [...collection_items.map((m) => m.item_id), ...collection_ideas.map((m) => m.idea_id)] })),
       posts: posted,
       types: types.data as ClothingType[],
       settings: { ...DEFAULT_SETTINGS, ...(profile.data?.settings as Partial<Settings> | undefined) },
@@ -189,7 +193,7 @@ export class SupabaseStore implements Store {
   }
 
   async saveOutfit(o: Outfit) {
-    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null, backdrop: o.background ? withoutLink(o.background) : null, about: o.note ?? '', labels: o.tags ?? null })
+    const { error } = await this.db.rpc('save_outfit', { outfit_id: o.id, outfit_name: o.name, is_future: o.future, item_ids: o.pieces, arrangement: o.layout ?? null, backdrop: o.background ? withoutLink(o.background) : null, about: o.note ?? '', labels: o.tags ?? null, from_idea: o.madeFrom ?? null })
     if (error) throw error
   }
 
@@ -300,6 +304,24 @@ export class SupabaseStore implements Store {
     const { error } = await this.db.from('ideas').delete().eq('id', idea.id)
     if (error) throw error
     await this.discard([idea.photo])
+  }
+
+  async saveCollection({ id, name, holds }: Collection) {
+    const { error } = await this.db.from('collections').upsert({ user_id: this.userId, id, name, holds })
+    if (error) throw error
+  }
+
+  async removeCollection(id: string) {
+    const { error } = await this.db.from('collections').delete().eq('id', id)
+    if (error) throw error
+  }
+
+  async collect({ id, holds }: Collection, members: string[], on: boolean) {
+    const [table, column] = holds === 'pieces' ? ['collection_items', 'item_id'] : ['collection_ideas', 'idea_id']
+    const { error } = on
+      ? await this.db.from(table!).upsert(members.map((m) => ({ user_id: this.userId, collection_id: id, [column!]: m })), { onConflict: `collection_id,${column}`, ignoreDuplicates: true })
+      : await this.db.from(table!).delete().eq('collection_id', id).in(column!, members)
+    if (error) throw error
   }
 
   async savePlan(day: string, { outfit, event, worn }: Plan) {

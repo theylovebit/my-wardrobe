@@ -5,6 +5,7 @@ import { type Post, postedFits } from '../post'
 import { type ClothingType, findType, type Item } from '../wardrobe'
 import { hue, Icon, Picture, pictureOf } from './bits'
 import { Board } from './Board'
+import type { Picking } from './Collections'
 import { Flat } from './Flat'
 import { type Action, Menu } from './Menu'
 
@@ -42,16 +43,19 @@ interface CardProps {
   onOpen: () => void
   /** The picture. */
   children: ReactNode
+  /** Whether it is marked, while several are being chosen. The three dots are away then. */
+  chosen?: boolean
   /** Goes below the name. */
   more?: ReactNode
 }
 /** A tile with a picture that opens something, its name, and three dots with what else can be done. */
-export function Card({ name, note, liked, posted, actions, className, onOpen, children, more }: CardProps) {
+export function Card({ name, note, liked, posted, actions, className, chosen, onOpen, children, more }: CardProps) {
   const id = useId()
   return (
     <div className={className ? `card ${className}` : 'card'}>
-      <button className="tile" aria-labelledby={id} aria-description={posted ? 'Posted' : undefined} onClick={onOpen}>
+      <button className="tile" aria-labelledby={id} aria-description={posted ? 'Posted' : undefined} aria-pressed={chosen} onClick={onOpen}>
         {children}
+        {chosen !== undefined && <i className="mark">{chosen && <Icon name="check" />}</i>}
         {(liked || posted) && (
           <span className="badges">
             {posted && <i className="posted" title="Posted"><Icon name="send" /></i>}
@@ -65,7 +69,7 @@ export function Card({ name, note, liked, posted, actions, className, onOpen, ch
           <strong id={id}>{name}</strong>
           {note && <span className="soft small">{note}</span>}
         </div>
-        {actions && <Menu actions={actions} describedBy={id} />}
+        {actions && chosen === undefined && <Menu actions={actions} describedBy={id} />}
       </div>
       {more}
     </div>
@@ -80,13 +84,15 @@ interface Pieces {
   note?: (i: Item) => string
   actions?: (i: Item) => Action[]
   onOpen: (id: string) => void
+  /** Set while several are being chosen. A tap marks a piece then, and doesn't open it. */
+  picking?: Picking
 }
-export function PieceGrid({ shown, types, inOrder, note, actions, onOpen }: Pieces) {
+export function PieceGrid({ shown, types, inOrder, note, actions, onOpen, picking }: Pieces) {
   const tints = tintsFor(shown.map((i) => i.id))
   const cards = shown.map((i, n) => {
     const type = findType(types, i.kind)
     return (
-      <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} onOpen={() => onOpen(i.id)}>
+      <Card key={i.id} name={i.name} liked={i.favorite} note={note?.(i) ?? [i.details.Brand ?? type.name, i.details.Size, i.to_buy && 'on your list'].filter(Boolean).join(', ')} actions={actions?.(i)} chosen={picking && picking.chosen.includes(i.id)} onOpen={() => (picking ? picking.onToggle(i.id) : onOpen(i.id))}>
         <span className="pic" style={{ background: tints[n], aspectRatio: inOrder ? '1/1' : RATIOS[hue(i.id + 'r') % 4] }}>
           <Picture {...pictureOf(i, type)} />
         </span>

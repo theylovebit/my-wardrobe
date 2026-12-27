@@ -5,6 +5,7 @@ import { timesText, type Worn } from '../worn'
 import type { Action } from './Menu'
 import { Chip, Icon } from './bits'
 import { PieceGrid } from './Cards'
+import type { Picking } from './Collections'
 import { FilterSheet } from './FilterSheet'
 import { SortSelect } from './SortSelect'
 
@@ -26,8 +27,16 @@ export function useBrowse(pieces: Item[], types: ClothingType[], worn?: Map<stri
   return { pieces, types, worn, search, setSearch, sort, setSort, liked: liked && anyLiked, setLiked, anyLiked, shown, reset }
 }
 
+interface Props {
+  browse: ReturnType<typeof useBrowse>
+  actions?: (i: Item) => Action[]
+  onOpen: (id: string) => void
+  /** Starts choosing several. */
+  onSelect?: () => void
+  picking?: Picking
+}
 /** Pieces with everything to find one: search, filters, areas, types and sorting. */
-export function Browse({ browse, actions, onOpen }: { browse: ReturnType<typeof useBrowse>; actions: (i: Item) => Action[]; onOpen: (id: string) => void }): ReactNode {
+export function Browse({ browse, actions, onOpen, onSelect, picking }: Props): ReactNode {
   const { pieces, types, worn, search, setSearch, sort, setSort, liked, setLiked, anyLiked, shown } = browse
   const [filtering, setFiltering] = useState(false)
   const setFilters = (filters: Filters) => setSearch((s) => ({ ...s, filters }))
@@ -75,10 +84,20 @@ export function Browse({ browse, actions, onOpen }: { browse: ReturnType<typeof 
           {inPart.map((t) => <Chip key={t.id} on={chosenTypes.includes(t.id)} onClick={() => setFilters(toggleFilter(search.filters, TYPE_FILTER, t.id))}>{t.name}</Chip>)}
         </div>
       )}
-      {pieces.length > 1 && <SortSelect value={sort} options={worn ? SORTS : SORTS.filter((s) => s.id === 'new' || s.id === 'name')} onChange={setSort} />}
-      <PieceGrid shown={shown} types={types} inOrder={sort !== 'new'} note={worn && (sort === 'most' || sort === 'least') ? (i) => timesText(worn.get(i.id)) : undefined} actions={actions} onOpen={onOpen} />
+      {pieces.length > 1 && (
+        <div className="under">
+          <SortSelect value={sort} options={worn ? SORTS : SORTS.filter((s) => s.id === 'new' || s.id === 'name')} onChange={setSort} />
+          {onSelect && !picking && <button className="choice" onClick={onSelect}>Select several</button>}
+        </div>
+      )}
+      <PieceGrid shown={shown} types={types} inOrder={sort !== 'new'} note={worn && (sort === 'most' || sort === 'least') ? (i) => timesText(worn.get(i.id)) : undefined} actions={actions} onOpen={onOpen} picking={picking} />
       {!shown.length && <p className="center soft">{search.text ? `Nothing matches “${search.text}”.` : 'Nothing here yet.'}{count > 0 && ' Try removing a filter.'}</p>}
       {filtering && <FilterSheet items={pieces} types={types} filters={search.filters} shown={shown.length} onChange={setFilters} onClose={() => setFiltering(false)} />}
     </>
   )
+}
+
+/** A smaller part of the pieces, with a search of its own. */
+export function BrowseSome({ pieces, types, worn, ...rest }: Omit<Props, 'browse'> & { pieces: Item[]; types: ClothingType[]; worn?: Map<string, Worn> }) {
+  return <Browse browse={useBrowse(pieces, types, worn)} {...rest} />
 }
