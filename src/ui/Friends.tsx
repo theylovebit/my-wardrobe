@@ -3,7 +3,7 @@ import { googleIsOn } from '../data/supabase'
 import { type Circle, type FriendPost, type Invite, type News, NO_CIRCLE, PAGE, type Peek, type Shown, type Social, type Someone } from '../data/social'
 import { hasBackground } from '../post'
 import { canAsk } from './actions'
-import { Chip, Drawn, Icon, messageOf, Sheet } from './bits'
+import { Drawn, Icon, messageOf, Sheet } from './bits'
 import { backOf, tint, tintsFor } from './Cards'
 import { CommentForm, Said } from './Comments'
 import type { WardrobeData } from './data'
@@ -13,6 +13,7 @@ import { OwnPostSheet } from './OwnPost'
 import { FriendPostSheet, withOwn } from './Person'
 import { InThisFit, Postcard } from './Postcard'
 import { Avatar, EditProfile } from './Profile'
+import { Row, SwitchRow } from './rows'
 import { Question } from './Question'
 import { PostedBy, Reacts, useMarks } from './Reacts'
 
@@ -505,18 +506,9 @@ export function ShownSwitches({ social }: { social: Social }) {
   }
   return (
     <>
-      <h3>Also show my followers</h3>
-      <div className="wrap">
-        <Chip on={shown.saved} onClick={() => flip('saved')}>Saved posts</Chip>
-        <Chip on={shown.favorites} onClick={() => flip('favorites')}>Favorites</Chip>
-      </div>
-      <p className="soft small">Of your favorites, they only see the ones you posted.</p>
-      <h3>Likes and reactions on your posts</h3>
-      <div className="wrap">
-        <Chip on={!shown.quiet} onClick={() => shown.quiet && flip('quiet')}>Everyone sees how many</Chip>
-        <Chip on={shown.quiet} onClick={() => !shown.quiet && flip('quiet')}>Only I see how many</Chip>
-      </div>
-      <p className="soft small">Only you see who they are from, either way.</p>
+      <SwitchRow name="Show followers my saved posts" on={shown.saved} onFlip={() => flip('saved')} />
+      <SwitchRow name="Show followers my favorites" note="They only see the ones you posted." on={shown.favorites} onFlip={() => flip('favorites')} />
+      <SwitchRow name="Show how many likes I get" note={shown.quiet ? 'Only you see how many likes and reactions your posts have, and who they are from.' : 'Everyone sees how many likes and reactions your posts have. Only you see who they are from.'} on={!shown.quiet} onFlip={() => flip('quiet')} />
       {problem && <p className="problem" role="alert">{problem}</p>}
     </>
   )
@@ -528,9 +520,8 @@ export function DeleteAccount({ social, onDone }: { social: Social; onDone: () =
   const [problem, setProblem] = useState('')
   useEffect(() => void social.canInvite().then((owner) => !owner && setStep('offered'), () => {}), [social])
   if (step === 'hidden') return null
-  if (step === 'offered') return <button className="link" onClick={() => setStep('asking')}>Delete my account</button>
   return (
-    <div className="box">
+    <Row name="Delete my account" note="Your login and everything you saved" extra={step !== 'offered' && <div className="set-ask">
       <p>This deletes your login, your wardrobe, your fits and your posts for good. It can’t be undone.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="btns">
@@ -544,6 +535,8 @@ export function DeleteAccount({ social, onDone }: { social: Social; onDone: () =
           })
         }}>{step === 'busy' ? 'Deleting…' : 'Delete everything'}</button>
       </div>
-    </div>
+    </div>}>
+      {step === 'offered' && <button type="button" className="quiet" aria-label="Delete my account" onClick={() => setStep('asking')}>Delete</button>}
+    </Row>
   )
 }

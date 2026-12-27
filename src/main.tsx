@@ -4,6 +4,7 @@ import { followKeyboard } from './keyboard'
 import { App } from './ui/App'
 import './style.css'
 import './social.css'
+import './settings.css'
 import { applyColors } from './theme'
 
 followKeyboard()

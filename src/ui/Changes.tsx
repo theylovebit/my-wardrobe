@@ -4,7 +4,7 @@ import { dateText, VERSION } from '../version'
 import { Sheet } from './bits'
 
 /** What is new in this version and all earlier ones. */
-function ChangesSheet({ onClose }: { onClose: () => void }) {
+export function ChangesSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="What’s new" onClose={onClose}>
       <ol className="changes">
@@ -21,11 +21,11 @@ function ChangesSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Opens the list of changes. */
-export function WhatsNew({ text = 'What’s new' }: { text?: string }) {
+export function WhatsNew() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="link" onClick={() => setOpen(true)}>{text}</button>
+      <button type="button" className="link" onClick={() => setOpen(true)}>What’s new</button>
       {open && <ChangesSheet onClose={() => setOpen(false)} />}
     </>
   )

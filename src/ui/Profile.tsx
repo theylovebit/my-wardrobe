@@ -18,7 +18,6 @@ import { OutfitSheet } from './Outfits'
 import { AsOthers, deletePost, pinPost, PostGrid } from './Posts'
 import { CoverPicker, ProfileHead } from './ProfileHead'
 import { OwnPostSheet } from './OwnPost'
-import { SettingsSheet } from './SettingsSheet'
 import { SizeGuide } from './SizeGuide'
 
 interface Props {
@@ -26,19 +25,17 @@ interface Props {
   social: Social
   onPerson: (id: string) => void
   onEditFit: (o: Outfit) => void
-  look: string
-  onSwitchLook: () => void
-  account?: { email?: string; signOut: () => void }
+  onSettings: () => void
 }
 
 export function Avatar({ url }: { url?: string }) {
   return <span className="avatar">{url ? <img src={url} alt="" /> : <Icon name="person" />}</span>
 }
 
-export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook, account }: Props) {
+export function Profile({ data, social, onPerson, onEditFit, onSettings }: Props) {
   const { profile, settings, types } = data
   const items = data.items ?? []
-  const [open, setOpen] = useState<'edit' | 'settings' | 'body' | 'guide' | 'others'>()
+  const [open, setOpen] = useState<'edit' | 'body' | 'guide' | 'others'>()
   const [fitId, setFitId] = useState<string>()
   const [postId, setPostId] = useState<string>()
   const [picked, setPicked] = useState<'posts' | 'liked' | 'saved' | 'favorites' | 'body'>()
@@ -71,7 +68,7 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
       >
         <div className="oncover">
           {profile.username && <CoverPicker person={profile} onPick={data.saveCover} />}
-          <button className="icon" aria-label="Settings" onClick={() => setOpen('settings')}><Icon name="gear" /></button>
+          <button className="icon" aria-label="Settings" onClick={onSettings}><Icon name="gear" /></button>
         </div>
       </ProfileHead>
       <div className="shelves" role="group" aria-label="What to show">
@@ -126,7 +123,6 @@ export function Profile({ data, social, onPerson, onEditFit, look, onSwitchLook,
       {fit && <OutfitSheet key={fit.id} outfit={fit} data={data} onClose={() => setFitId(undefined)} onEdit={onEditFit} />}
       {post && <OwnPostSheet key={post.id} post={post} data={data} social={social} onClose={() => setPostId(undefined)} />}
       {open === 'edit' && <EditProfile data={data} onClose={close} />}
-      {open === 'settings' && <SettingsSheet data={data} social={social} settings={settings} onSave={data.saveSettings} profile={profile} onSaveProfile={data.saveProfile} look={look} onSwitchLook={onSwitchLook} account={account} onClose={close} />}
       {open === 'body' && <Measurements settings={settings} onSave={data.saveSettings} onClose={close} />}
       {open === 'guide' && <SizeGuide settings={settings} onClose={close} />}
     </div>
