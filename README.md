@@ -14,6 +14,7 @@ A personal wardrobe and outfit planner. It runs in the browser on phones and com
 - `src/calendar.ts`: which fit is planned for which day.
 - `src/events.ts`: birthdays and events in the calendar.
 - `src/catalog.ts`: every built-in type, how common it is and what it is like.
+- `src/help.ts`: the guides of all pages and the answers on the help page.
 - `src/ui/`: the screens, in React.
 - `src/sizes.ts`: size charts by region, what sizes each kind of clothing has, and body measurements.
 - `src/photo.ts`, `src/cutout.ts`, `src/cutout.worker.ts`: shrink photos, cut out the background and erase leftovers, all on the device.

@@ -3,6 +3,7 @@ import { blankItem, findType, type Item } from '../wardrobe'
 import { dayKey, dayName } from '../calendar'
 import { timesText, wornPieces } from '../worn'
 import type { WardrobeData } from './data'
+import { Guide, GuideButton } from './Guide'
 import { usePictures } from './Pictures'
 import { Chip, Drawn, Picture, pictureOf } from './bits'
 import { deletePiece, edgeActions, pieceActions, severalPieces } from './actions'
@@ -55,9 +56,10 @@ export function Wardrobe({ data, onBuild, onEdit, first, waiting, onSeveral }: P
   return (
     <div className="page">
       <header className="top">
-        <h1>Wardrobe</h1>
+        <div className="named"><h1>Wardrobe</h1><GuideButton area="wardrobe" /></div>
         <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
+      <Guide area="wardrobe" />
 
       {owned.length > 0 && (
         <div className="wrap">

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { GUIDED } from '../../src/help'
 
 const card = (page: Page, name: string) => page.locator('.card', { hasText: name })
 /** Opens the three dots of a card, or of the open sheet, and picks something there. */
@@ -47,6 +48,8 @@ async function add(page: Page, name: string, type: string, details: Record<strin
 }
 
 test.beforeEach(async ({ page }) => {
+  // As for someone who has read the guides. They have tests of their own.
+  await page.addInitScript((guides) => localStorage.settings ??= JSON.stringify({ region: 'EU', guides }), GUIDED)
   await page.goto('#wardrobe')
   await expect(page.getByText('Your wardrobe is empty')).toBeVisible()
 })

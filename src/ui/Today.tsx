@@ -16,6 +16,7 @@ import { Deck } from './Deck'
 import { EventIcon } from './Events'
 import { Flat } from './Flat'
 import { FlipCard } from './FlipCard'
+import { Guide, GuideButton } from './Guide'
 import { OutfitSheet } from './Outfits'
 import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
@@ -91,7 +92,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
     <div className="page today">
       <header className="top">
         <div className="hello">
-          <h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1>
+          <div className="named"><h1>{greeting(now.getHours())}{profile.name && `, ${profile.name.split(' ')[0]}`}</h1><GuideButton area="today" /></div>
           {data.items && owned.length > 0 && outside.state !== 'loading' && <p className="soft line">{line}</p>}
           {coming.length > 0 && (
             <div className="coming" role="group" aria-label="Coming up">
@@ -109,6 +110,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           {data.items && owned.length > 0 && <WeatherLine place={settings.place} now={outside} region={settings.region} open={choosing} onOpen={() => setChoosing(!choosing)} />}
         </div>
       </header>
+      <Guide area="today" />
       {choosing && (
         <PlaceForm place={settings.place} onClose={() => setChoosing(false)} onSave={async (place) => {
           await data.saveSettings({ ...settings, place })
