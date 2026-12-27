@@ -23,7 +23,7 @@ export const AREAS: Area[] = [
     about: 'What to wear today, at a glance.',
     points: [
       ['calendar', 'Today’s fit is the one you planned for today. Tap the card to turn it over and see why it suits the day.'],
-      ['shuffle', '“How about this?” mixes a new fit from your own pieces. Another one brings the next, and Use this fit lets you change and save it.'],
+      ['shuffle', '“How about this?” mixes a new fit from your own pieces. Pull the card left or right for the next, or press Use this fit to change and save it.'],
       ['check', 'Press “I’m wearing this” when you wear a fit. The app then knows what you wear most.'],
     ],
     more: [
@@ -64,7 +64,7 @@ export const AREAS: Area[] = [
       'Plan the week shows seven days in a row. Drag a fit onto a day, or tap it.',
       'Fit ideas, next to an event in the calendar, shows which of your fits suit it best.',
       'Make another version, in the three dots of a fit, copies it so that you can change a piece or two.',
-      'A day can have several fits.',
+      'A day can have several fits, as a deck of cards. Pull the front card left or right to see the next one.',
     ],
     page: true,
   },

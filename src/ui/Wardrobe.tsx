@@ -56,7 +56,7 @@ export function Wardrobe({ data, onBuild, onEdit, first, waiting, onSeveral }: P
   return (
     <div className="page">
       <header className="top">
-        <div className="named"><h1>Wardrobe</h1><GuideButton area="wardrobe" /></div>
+        <div className="titled"><h1>Wardrobe</h1><GuideButton area="wardrobe" /></div>
         <button className="main" disabled={!items} onClick={add}>Add piece</button>
       </header>
       <Guide area="wardrobe" />

@@ -80,7 +80,7 @@ export function Ideas({ data, onBuild, onEdit }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <div className="named"><h1>Ideas</h1><GuideButton area="ideas" /></div>
+        <div className="titled"><h1>Ideas</h1><GuideButton area="ideas" /></div>
         {data.ideas.length > 0 && <button className="main" onClick={() => add()}>Add idea</button>}
       </header>
       <Guide area="ideas" />

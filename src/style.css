@@ -388,9 +388,7 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .calendar .deck { width: min(62vw, 236px); margin: 8px auto; }
 .calendar .deck .big { width: 100%; height: auto; aspect-ratio: 5 / 7; }
 .calendar .planned { position: relative; display: block; width: 100%; }
-.undercard { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
-.undercard strong { min-width: 0; overflow-wrap: anywhere; }
-.undercard strong .small { display: block; font-weight: 400; }
+.undercard { display: flex; justify-content: center; }
 .undercard .quiet { flex: none; display: flex; align-items: center; gap: 6px; }
 .undercard .ico { width: 18px; height: 18px; }
 .eventrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -493,7 +491,7 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .amount output { min-width: 2ch; text-align: center; font-size: 18px; font-weight: 600; }
 
 /* the first page */
-.today { overflow-x: clip; }
+.today, .page:has(.deck) { overflow-x: clip; }
 .today section { display: grid; gap: 12px; align-content: start; }
 .today > section { margin-top: 30px; }
 .today .grid { margin-top: 0; }
@@ -524,10 +522,27 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .deck img { -webkit-user-drag: none; }
 .deck > i { position: absolute; inset: 0; border-radius: 20px; background: var(--t3); box-shadow: inset 0 0 0 5px var(--t3), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(2.6deg) translate(5px, 3px); }
 .deck > i + i { background: var(--t5); box-shadow: inset 0 0 0 5px var(--t5), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(-1.8deg) translate(-3px, 3px); }
-.dealt { animation: deal 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
-.tossed { position: absolute; inset: 0; pointer-events: none; animation: toss 0.45s ease-in forwards; }
-@keyframes deal { from { opacity: 0; transform: rotate(5deg) rotateY(-75deg) scale(0.94); } 40% { opacity: 1; } }
-@keyframes toss { to { opacity: 0; transform: translate(-55%, 6%) rotate(-16deg); } }
+.deck[data-moving] { z-index: 1; }
+.deck .big { display: block; }
+.held { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.held.front { position: relative; z-index: 1; }
+.held.under { position: absolute; inset: 0; visibility: hidden; }
+.deck[data-pulled] .held.under { visibility: visible; }
+/* a card goes aside in one piece, and then under the deck */
+.held.leaving { position: absolute; inset: 0; pointer-events: none; animation: aside 0.6s both; }
+@keyframes aside {
+  from { z-index: 3; transform: translateX(var(--x)) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1); }
+  50% { z-index: 3; transform: translate(calc(var(--side) * 108%), 2%) rotate(calc(var(--side) * 8deg)); animation-timing-function: step-end; }
+  50.1% { z-index: -1; transform: translate(calc(var(--side) * 108%), 2%) rotate(calc(var(--side) * 8deg)); animation-timing-function: cubic-bezier(0.5, 0, 0.4, 1); }
+  to { z-index: -1; transform: scale(0.95); }
+}
+.named { position: absolute; z-index: 2; inset: auto 12px 12px; display: grid; justify-items: center; pointer-events: none; text-align: center; }
+.named strong { max-width: 100%; padding: 7px 14px; border-radius: 18px; background: color-mix(in srgb, var(--bg) 88%, transparent); overflow-wrap: anywhere; opacity: 0; transition: opacity 0.2s; animation: name 2.8s 0.2s backwards; }
+.named .small { display: block; font-weight: 400; }
+.deck:has(.front :focus-visible) .named strong { opacity: 1; }
+@media (hover: hover) { .deck:hover .named strong { opacity: 1; } }
+.deck[data-pulled] .named, .deck:has(.front [data-over]) .named { visibility: hidden; }
+@keyframes name { from { opacity: 0; translate: 0 8px; } 12%, 85% { opacity: 1; translate: none; } to { opacity: 0; } }
 .look-at { width: 100%; }
 .today .open { height: auto; min-height: 270px; display: grid; place-items: center; align-content: center; gap: 14px; }
 .fan { display: flex; justify-content: center; margin: 4px 0 10px; }
@@ -803,6 +818,7 @@ dialog[open]::backdrop { animation: show 0.22s ease-out; }
 @keyframes scan { from { transform: translateY(-50%); } to { transform: translateY(50%); } }
 
 @media (prefers-reduced-motion: reduce) {
+  .named strong { opacity: 1; }
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
   .card:hover .pic, button:active:not(:disabled) { transform: none; }
 }
@@ -872,7 +888,7 @@ dialog[open]::backdrop { animation: show 0.22s ease-out; }
 }
 
 /* what a page is for */
-.named { display: flex; align-items: center; gap: 4px; }
+.titled { display: flex; align-items: center; gap: 4px; }
 .what { width: 44px; height: 44px; color: var(--soft); }
 .what:hover, .what[aria-expanded='true'] { color: var(--go); }
 .guide { margin-bottom: 18px; padding: 18px; display: grid; gap: 16px; background: var(--tile); border-radius: 24px; }

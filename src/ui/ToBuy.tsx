@@ -121,7 +121,7 @@ export function ToBuy({ data, onEdit, onNew }: { data: WardrobeData; onEdit: (o:
   return (
     <div className="page">
       <header className="top">
-        <div className="named"><h1>To buy</h1><GuideButton area="buy" /></div>
+        <div className="titled"><h1>To buy</h1><GuideButton area="buy" /></div>
         <div className="wrap">
           {list.length > 0 && <button className="quiet with" onClick={() => setSharing(true)}><Icon name="share" />Share</button>}
           <button className="main" disabled={!data.items} onClick={() => add()}>Add to list</button>

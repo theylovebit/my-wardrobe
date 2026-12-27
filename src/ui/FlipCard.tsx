@@ -4,6 +4,8 @@ import { Icon, Picture, pictureOf } from './bits'
 
 interface Props {
   name: string
+  /** The name as a heading on the back. */
+  title?: string
   background?: string
   pieces: Item[]
   types: ClothingType[]
@@ -20,7 +22,7 @@ interface Props {
   children: ReactNode
 }
 /** A fit as a card. The back tells what is in it, and why it suits today. */
-export function FlipCard({ name, background, pieces, types, why, otherwise, onPiece, action, className = '', children }: Props) {
+export function FlipCard({ name, title, background, pieces, types, why, otherwise, onPiece, action, className = '', children }: Props) {
   const [over, setOver] = useState(false)
   return (
     <div className={`flipcard ${className}`} data-over={over || undefined}>
@@ -30,6 +32,7 @@ export function FlipCard({ name, background, pieces, types, why, otherwise, onPi
       </button>
       <div className="big tall face reverse" role="group" aria-label={`Back of ${name}`} inert={!over} onClick={(e) => !(e.target as Element).closest('button') && setOver(false)}>
         <div className="told">
+        {title && <h2>{title}</h2>}
         <h3>Why it suits today</h3>
         <ul>{(why.length ? why : [otherwise]).map((w) => <li key={w}><Icon name="star" />{w}</li>)}</ul>
         <h3>In this fit</h3>

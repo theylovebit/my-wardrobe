@@ -305,7 +305,7 @@ export function Friends({ data, social, friends, onPerson, onMe, onAsk }: Props)
   return (
     <div className="page friendspage">
       <header className="top">
-        <div className="named"><h1>Friends</h1><GuideButton area="friends" /></div>
+        <div className="titled"><h1>Friends</h1><GuideButton area="friends" /></div>
         {username && (
           <div className="switch" role="group" aria-label="What to show">
             <button aria-pressed={tab === 'feed'} onClick={() => show('feed')}>Feed</button>

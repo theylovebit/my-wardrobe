@@ -90,7 +90,7 @@ export function Future({ data, tab, onTab, onNew, onEdit }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <div className="named"><h1>Future pieces</h1><GuideButton area="future" /></div>
+        <div className="titled"><h1>Future pieces</h1><GuideButton area="future" /></div>
         {tab === 'pieces' && (
           <button className="main" disabled={!data.items} onClick={() => addPiece()}>Add piece</button>
         )}

@@ -45,7 +45,7 @@ export function Outfits({ data, tab, day, onTab, onEdit, onNew }: Props) {
   return (
     <div className="page">
       <header className="top">
-        <div className="named"><h1>Outfits</h1><GuideButton area="outfits" /></div>
+        <div className="titled"><h1>Outfits</h1><GuideButton area="outfits" /></div>
       </header>
       <Guide area="outfits" />
       <div className="row">

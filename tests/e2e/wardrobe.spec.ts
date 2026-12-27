@@ -1276,7 +1276,7 @@ test('the first page shows what to wear today, an idea and the newest pieces', a
   await add(page, 'Blue jeans', 'Pants')
   await button('Today').click()
   const idea = page.getByRole('region', { name: 'How about this?' })
-  await expect(idea.getByLabel('Outfit: Blue jeans, White tee')).toBeVisible()
+  await expect(idea.locator('.front').getByLabel('Outfit: Blue jeans, White tee')).toBeVisible()
   await idea.getByRole('button', { name: 'Another one' }).click()
   await idea.getByRole('button', { name: 'Use this fit' }).click()
   await button('Name and save').click()
@@ -2334,7 +2334,7 @@ test('the weather shows once there is a city, and without a connection the page 
   await expect(weather).toContainText('10° 4° Rain')
   await expect(weather).toContainText('Something warm that can take rain.')
   await expect(page.getByText('Picked for today’s weather')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'How about this?' }).getByLabel(/^Outfit:.*Old jacket/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How about this?' }).locator('.front').getByLabel(/^Outfit:.*Old jacket/)).toBeVisible()
   // Only the rough position goes out.
   expect(asked.at(-1)).toContain('latitude=52.1&longitude=5.1&')
 
@@ -2658,15 +2658,27 @@ test('a day holds several fits, each for its event, with ideas that suit it', as
   await reload(page)
   await button('Calendar').click()
   await expect(button('Today: Fancy, Easy, worn, Gym, Wedding')).toBeVisible()
-  // A swipe deals the next card, and doesn't open the one it began on.
-  await button('Open Fancy').scrollIntoViewIfNeeded()
-  const front = (await button('Open Fancy').boundingBox())!
-  await page.mouse.move(front.x + front.width - 30, front.y + 80)
-  await page.mouse.down()
-  await page.mouse.move(front.x + 30, front.y + 90, { steps: 4 })
-  await page.mouse.up()
+  // Pulled left or right, the next card comes, and the one it began on doesn't open. A short pull changes nothing.
+  const pull = async (name: string, by: number) => {
+    await button(`Open ${name}`).scrollIntoViewIfNeeded()
+    const at = (await button(`Open ${name}`).boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + 80)
+    await page.mouse.down()
+    await page.mouse.move(at.x + at.width / 2 + by, at.y + 86, { steps: 5 })
+    await page.waitForTimeout(300)
+    await page.mouse.up()
+    await expect(page.locator('.leaving')).toHaveCount(0)
+  }
+  await pull('Fancy', 20)
+  await expect(button('Open Fancy')).toBeVisible()
+  await pull('Fancy', 110)
   await expect(button('Open Easy')).toBeVisible()
+  await expect(page.locator('.named')).toHaveText('Easy')
+  await pull('Easy', -110)
+  await expect(button('Open Fancy')).toBeVisible()
   await expect(dialog).toHaveCount(0)
+  await button('Next fit').click()
+  await expect(button('Open Easy')).toBeVisible()
   await button('Take off this day').click()
   await expect(button('Today: Fancy, Gym, Wedding')).toBeVisible()
   await button('Wardrobe').click()

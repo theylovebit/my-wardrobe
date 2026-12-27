@@ -1,12 +1,22 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
-    version: 66,
+    version: 68,
     date: '2026-12-27',
     name: 'Guides and help',
     changes: [
       'Every page has a short guide that says what it is for. Press Got it to put it away, and the question mark beside the name of the page to see it again.',
       'Help explains each area, what the signs mean, and answers common questions, with a search. You find it at the end of every page, in the settings, and in the menu on a computer.',
+    ],
+  },
+  {
+    version: 66,
+    date: '2026-12-27',
+    name: 'Cards you can swipe',
+    changes: [
+      'The fits of a day and the ideas on Today move like real cards. The one in front goes aside in one piece and slides under the deck.',
+      'Pull a card left or right to see the next fit, with your finger or the mouse. Both sides do the same, and the buttons stay.',
+      'The name of a fit shows for a moment when its card appears. Point at the card or turn it over to see it again. In the calendar, tap the card to open the fit.',
     ],
   },
   {
