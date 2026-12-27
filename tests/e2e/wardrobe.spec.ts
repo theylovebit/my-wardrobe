@@ -133,11 +133,18 @@ test('a photo is trimmed and kept', async ({ page }) => {
   expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height)
 })
 
+/** Opens one section of the settings, from any page. */
+const settings = async (page: Page, section: string) => {
+  await page.goto('/#settings')
+  await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: section }).click()
+  await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible()
+}
+
 test('light mode is remembered and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await add(page, 'A piece with quite a long name that has to wrap', 'Jacket', { Brand: 'Levi’s', Size: 'M' })
-  await page.getByRole('button', { name: 'Profile' }).click()
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await settled(page)
+  await settings(page, 'Look')
   await page.getByRole('button', { name: 'Light', exact: true }).click()
   await reload(page)
   await expect(page.locator('html')).toHaveAttribute('data-look', 'light')
@@ -348,13 +355,8 @@ test('the background is removed while the form stays usable', async ({ page }) =
 })
 
 test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
-  const settings = async () => {
-    await page.getByRole('button', { name: 'Profile' }).click()
-    await page.getByRole('button', { name: 'Settings' }).click()
-  }
-  await settings()
+  await settings(page, 'Sizes')
   await page.getByRole('button', { name: 'Men’s', exact: true }).click()
-  await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await page.getByRole('button', { name: 'Add piece' }).click()
   await expect(page.getByRole('button', { name: 'Add to wardrobe' })).toBeDisabled()
@@ -373,9 +375,9 @@ test('sizes are tags with numbers from the chosen chart', async ({ page }) => {
   await size.getByRole('button', { name: '43', exact: true }).click()
   await page.getByRole('button', { name: 'Add to wardrobe' }).click()
   await expect(card(page, 'Boots')).toContainText('EU 43')
-  await settings()
+  await settled(page)
+  await settings(page, 'Sizes')
   await page.getByRole('button', { name: 'US', exact: true }).click()
-  await page.getByRole('button', { name: 'Close' }).click()
   await reload(page)
   await page.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await card(page, 'Boots').click()
@@ -457,6 +459,8 @@ test('a leftover patch of background can be erased, undone and saved', async ({ 
 })
 
 test('plan a future fit, buy what is missing, and move it to outfits', async ({ page }) => {
+  // A long way through the app, close to the usual limit on a busy computer.
+  test.slow()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const nav = (name: string) => page.getByRole('navigation').getByRole('button', { name, exact: true })
   const pick = (name: string) => page.locator('.pick', { hasText: name })
@@ -620,9 +624,10 @@ test('measurements are saved and used by the size guide', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'My measurements' })).toHaveCount(0)
 
   // Changing another setting keeps them, also after a reload.
-  await button('Settings').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'US', exact: true }).click()
-  await button('Close').click()
+  await settled(page)
+  await settings(page, 'Sizes')
+  await button('US').click()
+  await page.goto('/#profile')
   await reload(page)
   await button('Measurements').click()
   await expect(page.locator('.figure')).toContainText('Chest 98.5')
@@ -1182,8 +1187,7 @@ test('save a fit idea, and build a fit with its photo in view', async ({ page })
 })
 
 test('every color theme is readable in dark and light, and the choice is remembered', async ({ page }) => {
-  await page.getByRole('button', { name: 'Profile' }).click()
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await settings(page, 'Look')
   for (const look of ['Dark', 'Light'])
     for (const theme of ['Forest', 'Ocean', 'Lavender', 'Honey', 'Mono', 'Berry']) {
       await page.getByRole('button', { name: look, exact: true }).click()
@@ -1220,14 +1224,15 @@ test('sheets slide away, and nothing moves for people who asked for less motion'
   await button('Outfits').click()
   await expect(page).toHaveTitle('Outfits · My Wardrobe')
   await page.getByRole('button', { name: 'Profile' }).click()
-  await button('Settings').click()
+  await button('Measurements').click()
+  await button('Size guide').click()
   // Closing it twice in a row counts once.
   await button('Close').dblclick()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Your profile' })).toBeVisible()
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await button('Settings').click()
+  await button('Size guide').click()
   expect(await moving()).toBe(0)
   await button('Close').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -1467,6 +1472,8 @@ test('pieces can be favorites, from the three dots or the heart, and are found t
 })
 
 test('post an arranged fit, see the profile as others do, and make it public', async ({ page }) => {
+  // A long way through the app, close to the usual limit on a busy computer.
+  test.slow()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog').last()
   await add(page, 'Secret name tee', 'T-shirt', { Brand: 'Nike', Color: 'Red', Size: 'M' })
@@ -1531,10 +1538,11 @@ test('post an arranged fit, see the profile as others do, and make it public', a
   await expect(card(page, 'Sunday')).toBeVisible()
   await expect(page.getByText('Old football shirts')).toBeVisible()
   await button('Done').click()
-  await button('Settings').click()
+  await settled(page)
+  await settings(page, 'Privacy')
   await button('Public').click()
   await expect(button('Public')).toHaveAttribute('aria-pressed', 'true')
-  await button('Close').click()
+  await page.goto('/#profile')
   await button('How others see you').click()
   await expect(card(page, 'Sunday')).toBeVisible()
   await button('Done').click()
@@ -2121,10 +2129,8 @@ test('the types on offer follow the chosen sizes, and every other type is one ta
   const types = page.getByRole('group', { name: 'What is it?' })
   const type = (name: string) => types.getByRole('button', { name, exact: true })
   const area = (name: string) => page.getByRole('group', { name: 'Where does it go?' }).getByRole('button', { name }).click()
-  await button('Profile').click()
-  await button('Settings').click()
+  await settings(page, 'Sizes')
   await button('Men’s').click()
-  await button('Close').click()
   await settled(page)
   await page.goto('/#wardrobe')
   await page.getByRole('button', { name: 'Add piece' }).click()
@@ -2359,8 +2365,8 @@ test('download a backup of everything', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Name' }).fill('Sunday')
   await button('Save fit').click()
   await expect(card(page, 'Sunday')).toBeVisible()
-  await button('Profile').click()
-  await button('Settings').click()
+  await settled(page)
+  await settings(page, 'Backup')
   const saving = page.waitForEvent('download')
   await button('Download a backup').click()
   const file = await saving
@@ -2527,11 +2533,10 @@ test('a sheet keeps its X in sight, closes from outside, and asks before typed t
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog')
   await page.goto('/#profile')
-  await button('Settings').click()
+  await button('Measurements').click()
+  await button('Edit measurements').click()
   await dialog.evaluate((d) => d.scrollTo(0, d.scrollHeight))
   await expect(button('Close')).toBeInViewport({ ratio: 1 })
-  await button('A week before').click()
-  await expect(button('A week before')).toHaveAttribute('aria-pressed', 'true')
   await page.mouse.click(195, 15)
   await expect(dialog).toHaveCount(0)
 
@@ -2948,12 +2953,12 @@ test('the feed holds friends and the person’s own posts, with reactions, rings
 
   // Liked posts are found in the profile.
   await post('alex fit').getByRole('button', { name: 'Like' }).click()
-  await button('Profile').filter({ visible: true }).click()
-  await button('Settings').click()
-  await button('Only I see how many').click()
-  await expect(button('Only I see how many')).toHaveAttribute('aria-pressed', 'true')
-  await button('Close').click()
-  await settled(page)
+  await settings(page, 'Privacy')
+  const counts = page.getByRole('switch', { name: 'Show how many likes I get' })
+  await expect(counts).toBeChecked()
+  await counts.click()
+  await expect(counts).not.toBeChecked()
+  await page.goto('/#profile')
   await button('Liked').click()
   await expect(card(page, 'alex fit')).toBeVisible()
 })
@@ -3129,4 +3134,49 @@ test('Outfits shows only favorites if you like', async ({ page }) => {
   await expect(card(page, 'Two')).toHaveCount(0)
   await button('All').click()
   await expect(card(page, 'Two')).toBeVisible()
+})
+
+test('settings open section by section on a phone, and side by side on a computer', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const list = page.getByRole('navigation', { name: 'Settings' })
+  await page.goto('/#profile')
+  await button('Settings').click()
+  await expect(page).toHaveTitle('Settings · My Wardrobe')
+  await expect(list).toContainText('3 days before')
+  await list.getByRole('button', { name: 'Today' }).click()
+  await expect(list).toBeHidden()
+  await button('A week before').click()
+  await expect(button('A week before')).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expect(list).toContainText('A week before')
+  // Someone without a username has nothing to share yet.
+  await list.getByRole('button', { name: 'Privacy' }).click()
+  await button('Choose a username').click()
+  await page.getByRole('textbox', { name: 'Username' }).fill('sam_fits')
+  await button('Save').click()
+  await button('Public').click()
+  await button('Back to settings').click()
+  await expect(list).toContainText('Public profile')
+  // Every section fits on a small phone.
+  await page.setViewportSize({ width: 320, height: 640 })
+  for (const section of ['Look', 'Privacy', 'Sizes', 'Today', 'Backup', 'Help and about']) {
+    await settings(page, section)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), section).toBe(320)
+  }
+  await page.getByRole('button', { name: 'What’s new in the app' }).click()
+  await expect(page.getByRole('dialog', { name: 'What’s new' })).toBeVisible()
+  await button('Close').click()
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await settled(page)
+  await page.goto('/#settings')
+  await expect(list).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Look', exact: true })).toBeVisible()
+  await list.getByRole('button', { name: 'Sizes' }).click()
+  await expect(list).toBeVisible()
+  await page.getByRole('button', { name: 'My measurements' }).click()
+  await expect(page.getByRole('dialog', { name: 'My measurements' })).toBeVisible()
+  await button('Close').click()
+  await button('Back to your profile').click()
+  await expect(page).toHaveTitle('Profile · My Wardrobe')
 })

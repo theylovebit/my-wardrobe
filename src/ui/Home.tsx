@@ -20,25 +20,31 @@ import { PersonPage } from './Person'
 import { Avatar, FirstProfile, Profile } from './Profile'
 import { PostPage } from './Posts'
 import { type Update, UpdateNotice, Version } from './useUpdate'
+import { SECTIONS, type Section, SettingsPage } from './SettingsPage'
 import { ShareSheet } from './Share'
 import { ToBuy } from './ToBuy'
 import { Today } from './Today'
 import { Wardrobe } from './Wardrobe'
 
-type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'person' | 'news' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post' | 'help'
+type View = 'today' | 'wardrobe' | 'outfits' | 'ideas' | 'friends' | 'person' | 'news' | 'future' | 'buy' | 'profile' | 'photos' | 'fit' | 'future-fit' | 'post' | 'settings' | 'help'
 /** Whose profile the address asks for. */
 const personNow = () => location.hash.match(/^#person=(.+)$/)?.[1]
 /** The area that the address asks help about. */
 const helpNow = () => location.hash.match(/^#help=(.+)$/)?.[1]
+/** The section of the settings that the address asks for. */
+const sectionNow = () => SECTIONS.find((s) => location.hash === `#settings=${s}`)
 const openPerson = (id: string) => {
   location.hash = `person=${id}`
 }
-const viewNow = (): View => personNow() ? 'person' : /^#help(=|$)/.test(location.hash) ? 'help' : (['wardrobe', 'outfits', 'ideas', 'friends', 'news', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
+const openSection = (section?: Section) => {
+  location.hash = section ? `settings=${section}` : 'settings'
+}
+const viewNow = (): View => personNow() ? 'person' : /^#settings(=|$)/.test(location.hash) ? 'settings' : /^#help(=|$)/.test(location.hash) ? 'help' : (['wardrobe', 'outfits', 'ideas', 'friends', 'news', 'future', 'buy', 'profile', 'photos', 'fit', 'future-fit', 'post'].find((v) => location.hash === `#${v}`) as View | undefined) ?? 'today'
 const go = (v: View) => {
   location.hash = v
 }
 
-const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', person: 'Friends', news: 'Notifications', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit', help: 'Help' }
+const TITLES: Record<View, string> = { today: 'Today', wardrobe: 'Wardrobe', outfits: 'Outfits', ideas: 'Ideas', friends: 'Friends', person: 'Friends', news: 'Notifications', future: 'Future pieces', buy: 'To buy', profile: 'Profile', photos: 'New photos', fit: 'New fit', 'future-fit': 'New future fit', post: 'Post a fit', settings: 'Settings', help: 'Help' }
 
 function useLook() {
   const [look, setLook] = useState(() => localStorage.getItem('look') ?? 'dark')
@@ -79,6 +85,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
   const data = useWardrobe(store)
   const [view, setView] = useState(viewNow)
   const [personId, setPersonId] = useState(personNow)
+  const [section, setSection] = useState(sectionNow)
   const [helpWith, setHelpWith] = useState(helpNow)
   const [look, switchLook] = useLook()
   const [outfitsTab, setOutfitsTab] = useState<OutfitsTab>('fits')
@@ -113,6 +120,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
       const next = viewNow()
       setView(next)
       setPersonId(personNow())
+      setSection(sectionNow())
       setHelpWith(helpNow())
       setNewsOpen(false)
       if (next !== 'wardrobe') setPiece(undefined)
@@ -228,7 +236,7 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
     </button>
   )
   const accountButton = (
-    <button className="account" aria-current={current('profile')} onClick={() => leave('profile')}>
+    <button className="account" aria-current={current('profile') ?? current('settings')} onClick={() => leave('profile')}>
       <Avatar url={data.profile.photoUrl} />
       Profile
     </button>
@@ -304,7 +312,9 @@ export function Home({ store, social, update, account, isNew = !!account }: { st
         ) : view === 'buy' ? (
           <ToBuy data={data} onEdit={build} onNew={(pieces) => build(blank(true, pieces))} />
         ) : view === 'profile' ? (
-          <Profile data={data} social={social} onPerson={openPerson} onEditFit={build} look={look} onSwitchLook={switchLook} account={account} />
+          <Profile data={data} social={social} onPerson={openPerson} onEditFit={build} onSettings={() => go('settings')} />
+        ) : view === 'settings' ? (
+          <SettingsPage data={data} social={social} look={look} onSwitchLook={switchLook} account={account} section={section} onSection={openSection} onBack={() => go('profile')} />
         ) : view === 'help' ? (
           <Help key={helpWith} area={helpWith} />
         ) : view === 'photos' && data.items ? (

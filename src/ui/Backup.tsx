@@ -5,6 +5,7 @@ import { pictureOfFit } from '../post'
 import { zip } from '../zip'
 import { Icon, messageOf } from './bits'
 import type { WardrobeData } from './data'
+import { Row } from './rows'
 
 /** Downloads everything the person has saved as one file. */
 export function Backup({ data }: { data: WardrobeData }) {
@@ -50,21 +51,29 @@ export function Backup({ data }: { data: WardrobeData }) {
   }
 
   return (
-    <section>
-      <h3>Backup</h3>
-      <p className="soft small">Download everything you saved as one file: your pieces, photos, fits, lists and calendar. Keep it somewhere safe, because it also holds private things such as your measurements.</p>
-      {step ? (
-        <p role="status">{step.all && step.done < step.all ? `Packing picture ${step.done + 1} of ${step.all}. Keep this open.` : 'Almost done…'}</p>
-      ) : (
-        <button type="button" className="quiet with" disabled={!data.items} onClick={() => void start()}><Icon name="download" />{ready ? 'Make a new backup' : 'Download a backup'}</button>
-      )}
-      {ready && (
-        <p role="status">
-          Your backup is ready ({Math.max(0.1, ready.size / 1e6).toFixed(1)} MB). If the download didn’t start, <a href={ready.url} download={ready.name}>save it here</a>.
-          {ready.missing > 0 && ` ${ready.missing === 1 ? '1 picture is' : `${ready.missing} pictures are`} missing, because ${ready.missing === 1 ? 'it' : 'they'} could not be loaded. Check your connection and make a new one.`}
-        </p>
-      )}
-      {problem && <p className="problem" role="alert">{problem}</p>}
-    </section>
+    <div className="set-group">
+      <Row
+        name="Everything in one file"
+        note="Your pieces, photos, fits, lists and calendar. Keep the file somewhere safe, because it also holds private things such as your measurements."
+        extra={(step || ready || problem) && (
+          <>
+            {step && (
+              <div className="set-ask" role="status">
+                <p>{step.all && step.done < step.all ? `Packing picture ${step.done + 1} of ${step.all}. Keep this open.` : 'Almost done…'}</p>
+              </div>
+            )}
+            {ready && (
+              <p role="status">
+                Your backup is ready ({Math.max(0.1, ready.size / 1e6).toFixed(1)} MB). If the download didn’t start, <a href={ready.url} download={ready.name}>save it here</a>.
+                {ready.missing > 0 && ` ${ready.missing === 1 ? '1 picture is' : `${ready.missing} pictures are`} missing, because ${ready.missing === 1 ? 'it' : 'they'} could not be loaded. Check your connection and make a new one.`}
+              </p>
+            )}
+            {problem && <p className="problem" role="alert">{problem}</p>}
+          </>
+        )}
+      >
+        {!step && <button type="button" className="quiet with" disabled={!data.items} onClick={() => void start()}><Icon name="download" />{ready ? 'Make a new backup' : 'Download a backup'}</button>}
+      </Row>
+    </div>
   )
 }

@@ -29,7 +29,7 @@ export const AREAS: Area[] = [
     more: [
       'The name of a fit shows for a moment when its card appears. On a computer, point at the card to see it again.',
       'Add your city, and the page shows the weather and picks fits that suit it.',
-      'Birthdays and events show up here a few days before. You choose how many days in the settings.',
+      'Birthdays and events show up here a few days before. You choose how many days in the settings, under Today.',
       'Further down are your newest pieces and your favorite fits.',
     ],
     page: true,
@@ -175,7 +175,7 @@ export const AREAS: Area[] = [
     points: [
       ['pencil', 'The pencil changes your picture, name and description.'],
       ['ruler', 'The ruler keeps your sizes and measurements. Only you can see them.'],
-      ['gear', 'The sliders at the top open the settings: who sees your profile, colors, sizes and backup.'],
+      ['gear', 'The sliders at the top open the settings: colors, who sees your profile, sizes, backup and more.'],
     ],
     more: [
       'Posts, Liked and Saved hold your own posts and the ones you want to find again.',
@@ -224,7 +224,7 @@ export const QUESTIONS: { name: string; questions: Question[] }[] = [
       { ask: 'The background isn’t cut out well. What can I do?', answer: ['Open the piece, press Edit, then Touch up. There you erase leftovers or bring back parts that are missing.', 'For light edges around a piece, choose “Clean up the edges” in its three dots. You can go back to the old edges.'] },
       { ask: 'Can I add several pieces at once?', answer: ['Yes. In Wardrobe, press Add piece and choose several photos. You then go through them one by one. On a computer, you can also drop the pictures on the page.'] },
       { ask: 'My type of piece isn’t in the list.', answer: ['Press Show all types and search for it. If it isn’t there either, + New type adds your own.'] },
-      { ask: 'Why do I see only men’s or only women’s types?', answer: ['That follows “My sizes” in the settings. Tap the chosen one again to see both.'] },
+      { ask: 'Why do I see only men’s or only women’s types?', answer: ['That follows “My sizes” in the settings, under Sizes. Tap the chosen one again to see both.'] },
       { ask: 'What happens to my fits when I delete a piece?', answer: ['The fits stay, without that piece. Before you confirm, the app tells you which posts would go too.'] },
     ],
   },
@@ -247,7 +247,7 @@ export const QUESTIONS: { name: string; questions: Question[] }[] = [
     name: 'Friends and privacy',
     questions: [
       { ask: 'Who can see my wardrobe?', answer: ['Nobody else in the app. Your pieces, measurements, to-buy list, calendar, ideas and city are never shown to others. Only a fit you post can be seen, with the type, color and brand of its pieces.'] },
-      { ask: 'What does a private profile hide?', answer: ['Your posts, description and cover are only for followers you accept. Everyone signed in to the app can still find your name, username and picture. You can switch to public in the settings.'] },
+      { ask: 'What does a private profile hide?', answer: ['Your posts, description and cover are only for followers you accept. Everyone signed in to the app can still find your name, username and picture. You can switch to public in the settings, under Privacy.'] },
       { ask: 'What is the difference between Post and Share?', answer: ['Post shows the fit to your followers in the app. If your profile is public, everyone signed in can see it. Share only makes a picture that you send yourself, for example in WhatsApp.'] },
       { ask: 'How can a friend join?', answer: ['The app is only for people who are invited. Ask the person who invited you to add your friend’s email address.'] },
       { ask: 'Do people know when I decline, remove or block them?', answer: ['No, the app doesn’t tell them.'] },
@@ -258,10 +258,10 @@ export const QUESTIONS: { name: string; questions: Question[] }[] = [
     questions: [
       { ask: 'Does it work without a connection?', answer: ['You can look around in what was loaded before. To add or change something, you need to be online.'] },
       { ask: 'How do I get the newest version?', answer: ['The app starts the newest version when you open it. If one comes out while you use it, a notice with an Update button shows up.'] },
-      { ask: 'Can I keep a copy of everything?', answer: ['Yes. Download a backup in the settings saves your pieces, photos and fits as one file, with a page to look through them. The app can’t load a backup back in yet.'] },
-      { ask: 'How do I change the colors or the sizes?', answer: ['Both are in the settings: dark or light, six color themes, and sizes for Europe, the UK or the US.'] },
+      { ask: 'Can I keep a copy of everything?', answer: ['Yes. Backup in the settings saves your pieces, photos and fits as one file, with a page to look through them. The app can’t load a backup back in yet.'] },
+      { ask: 'How do I change the colors or the sizes?', answer: ['Both are in the settings. Look has dark or light and six color themes, and Sizes has Europe, the UK and the US.'] },
       { ask: 'I forgot my password.', answer: ['Press “Forgot your password?” where you sign in, and you get a link by email. With Google, you don’t need a password here.'] },
-      { ask: 'How do I delete my account?', answer: ['At the end of the settings. This removes your login, your data and your photos for good, so download a backup first if you want to keep them.'] },
+      { ask: 'How do I delete my account?', answer: ['In the settings, under Account. This removes your login, your data and your photos for good, so download a backup first if you want to keep them.'] },
     ],
   },
 ]
