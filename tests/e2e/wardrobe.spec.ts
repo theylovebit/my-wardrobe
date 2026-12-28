@@ -708,7 +708,8 @@ test('plan fits for days, change them, and see them in the calendar', async ({ p
   await button('Open Gym').click()
   await menu(page.getByRole('dialog'), 'Delete')
   await button('Delete for good').click()
-  await expect(button('Today')).toBeVisible()
+  // The menu has a button with this name too.
+  await expect(page.getByRole('main').locator('.day').and(button('Today'))).toBeVisible()
 })
 
 test('a profile keeps a picture and a description, and collects favorites', async ({ page }) => {
