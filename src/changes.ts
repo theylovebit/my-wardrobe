@@ -1,6 +1,15 @@
 /** What changed in each version, newest first. Everyone can read this, so it says nothing about anyone. Every version that changes something for people gets a line here. */
 export const CHANGES: { version: number; date: string; name: string; changes: string[] }[] = [
   {
+    version: 76,
+    date: '2026-12-28',
+    name: 'Two matching panels',
+    changes: [
+      'Today’s fit and How about this? each have a lighter panel behind them. Both have the same size, with the cards and buttons in line.',
+      'With several fits today, Next fit is at the top of its panel.',
+    ],
+  },
+  {
     version: 75,
     date: '2026-12-28',
     name: 'Better cards on Today',

@@ -361,7 +361,7 @@ th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .monthbar .icon { font-size: 24px; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
 .weekday { font-size: 13px; font-weight: 600; color: var(--soft); padding-bottom: 2px; }
-.day { position: relative; min-width: 0; min-height: 0; height: 72px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--tile) 55%, var(--bg)); }
+.day { position: relative; min-width: 0; min-height: 0; height: 72px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--tile) 68%, var(--bg)); }
 .day b { position: absolute; z-index: 1; left: 4px; top: 4px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 24px; }
 .day .flat { width: 100%; }
 .day:has(.flat) b { background: color-mix(in srgb, var(--bg) 82%, transparent); }
@@ -487,7 +487,16 @@ main:has(.deck) { overflow-x: clip; }
 .today section { display: grid; gap: 12px; align-content: start; }
 .today > section { margin-top: 30px; }
 .today .grid { margin-top: 0; }
-.duo { display: grid; gap: 30px; margin-top: 22px; }
+.duo { display: grid; gap: 16px; margin-top: 22px; }
+/* two panels that match: the same rows, whatever is in them */
+.duo > section { --panel: color-mix(in oklab, var(--tile) 68%, var(--bg)); padding: 14px; border-radius: 26px; background: var(--panel); }
+.duo > section:only-child { grid-column: 1 / -1; }
+.duo .head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; }
+.duo .head p { grid-row: 2; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duo .head .quiet { grid-area: 1 / 2 / 3; display: flex; align-items: center; gap: 6px; }
+.duo .head .ico { width: 18px; height: 18px; }
+.duo section > .btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.duo .head .quiet, .duo section > .btns .quiet:not(.on) { border-color: color-mix(in srgb, var(--ink) 24%, transparent); }
 .today .line { margin: 4px 0 0; font-size: 17px; flex: 1 0 100%; }
 .flipcard { position: relative; perspective: 1400px; }
 .flipcard .face { display: block; width: 100%; backface-visibility: hidden; transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); }
@@ -524,8 +533,8 @@ main:has(.deck) { overflow-x: clip; }
 .deck span.big { display: block; }
 .held { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
 /* every card has an edge, so that two of the same color stay two cards */
-.held .big { box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent); }
-.held.leaving .big, .deck[data-pulled] .front .big { box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent), 0 10px 28px rgb(0 0 0 / 0.38); }
+.held .big { box-shadow: 0 0 0 2px var(--panel, var(--bg)), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent); }
+.held.leaving .big, .deck[data-pulled] .front .big { box-shadow: 0 0 0 2px var(--panel, var(--bg)), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent), 0 10px 28px rgb(0 0 0 / 0.38); }
 .held.front { position: relative; z-index: 1; }
 .held.under { position: absolute; inset: 0; visibility: hidden; }
 .deck[data-pulled] .held.under { visibility: visible; }
@@ -722,7 +731,8 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
   .weather p a { display: block; }
   .place { margin-left: auto; }
   .today .open { height: min(54dvh, 480px); }
-  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; --tall: min(60dvh, 520px); }
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; --tall: min(60dvh, 520px); }
+  .duo > section { padding: 20px 22px 22px; }
   .duo .tall { height: var(--tall); }
   .duo .deck, .duo section > .tall { width: min(100%, calc(var(--tall) * 5 / 7)); margin: 8px auto; }
   .today .rows { grid-template-columns: repeat(6, minmax(0, 1fr)); }

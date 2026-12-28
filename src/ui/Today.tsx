@@ -137,10 +137,14 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="duo">
             <section aria-label="Today’s fit">
-              <h2>Today’s fit</h2>
+              <div className="head">
+                <h2>Today’s fit</h2>
+                {after && <button className="quiet" onClick={next}><Icon name="right" />Next fit</button>}
+                <p className="soft">{!fit ? 'Nothing planned yet' : forEvent(fit.id) ? `For ${forEvent(fit.id)!.name}` : 'From your calendar'}</p>
+              </div>
               {fit ? (
                 <>
-                  <Deck id={fit.id} next={after} cards={fits.length} onNext={next} label={<>{fit.name}{forEvent(fit.id) && <span className="small">For {forEvent(fit.id)!.name}</span>}</>}>
+                  <Deck id={fit.id} next={after} cards={fits.length} onNext={next} label={fit.name}>
                     {(id) => {
                       const o = outfits.find((f) => f.id === id)
                       return o && (o.pieces.length ? (
@@ -156,23 +160,29 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                       ))
                     }}
                   </Deck>
-                  {after && <div className="undercard"><button className="quiet" onClick={next}><Icon name="right" />Next fit</button></div>}
                   <div className="btns">
                     {fit.pieces.length > 0 && <button className={worn ? 'quiet on' : 'main'} aria-pressed={worn} disabled={busy} onClick={() => void wear()}>{worn ? '✓ Worn today' : 'I’m wearing this'}</button>}
                     <button className="quiet" onClick={() => onCalendar()}>Change</button>
                   </div>
                 </>
               ) : (
-                <div className="big tall open">
-                  <Drawn pieces={['shirt', 'pants', 'boots']} />
-                  <p className="soft">Nothing planned for today yet.</p>
-                  {outfits.some((o) => !o.future) ? <button className="main" onClick={() => onCalendar()}>Choose a fit</button> : <button className="main" onClick={() => onBuild([])}>Build your first fit</button>}
-                </div>
+                <>
+                  <div className="big tall open">
+                    <Drawn pieces={['shirt', 'pants', 'boots']} />
+                    <p className="soft">Your fit for today goes here.</p>
+                  </div>
+                  <div className="btns">
+                    {outfits.some((o) => !o.future) ? <button className="main" onClick={() => onCalendar()}>Choose a fit</button> : <button className="main" onClick={() => onBuild([])}>Build your first fit</button>}
+                  </div>
+                </>
               )}
             </section>
             {pieces.length > 0 && (
               <section aria-label="How about this?">
-                <h2>How about this?</h2>
+                <div className="head">
+                  <h2>How about this?</h2>
+                  <p className="soft">{outside.weather ? 'Picked for today’s weather' : 'A shuffle from your wardrobe'}</p>
+                </div>
                 <Deck id={`${hand.n} ${pieces.join()}`} next={`${hand.n + 1} ${hand.after.join()}`} cards={3} onNext={deal}>
                   {(id) => {
                     const [n, some] = [Number(id.split(' ')[0]), piecesOf(id.split(' ')[1]!.split(','))]
@@ -183,7 +193,6 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                     )
                   }}
                 </Deck>
-                <strong>{outside.weather ? 'Picked for today’s weather' : 'A shuffle from your wardrobe'}</strong>
                 <div className="btns">
                   <button className="main" onClick={() => onBuild(pieces)}>Use this fit</button>
                   <button className="quiet" onClick={deal}>Another one</button>
