@@ -483,7 +483,7 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .amount output { min-width: 2ch; text-align: center; font-size: 18px; font-weight: 600; }
 
 /* the first page */
-.today, .page:has(.deck) { overflow-x: clip; }
+main:has(.deck) { overflow-x: clip; }
 .today section { display: grid; gap: 12px; align-content: start; }
 .today > section { margin-top: 30px; }
 .today .grid { margin-top: 0; }
@@ -493,11 +493,14 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .flipcard .face { display: block; width: 100%; backface-visibility: hidden; transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); }
 .flipcard .reverse { position: absolute; inset: 0; overflow: hidden; transform: rotateY(-180deg); background: var(--tile); border: 1.5px solid var(--line); text-align: left; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
 /* the buttons stay in sight, however much there is to tell */
-.flipcard .told { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
+.flipcard .told { container-type: size; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
 .flipcard .reverse > .btns { flex: none; }
 .flipcard[data-over] .face { transform: rotateY(180deg); }
 .flipcard[data-over] .reverse { transform: none; }
 .flipcard .turner { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); }
+.flipcard button.turner { min-height: 0; padding: 0; }
+/* beside the arrow, in the same corner as on the front */
+.flipcard .told > :first-child { padding-right: 44px; }
 .flipcard .turner .ico { width: 18px; height: 18px; }
 .reverse h3 { margin: 0; }
 .reverse ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 7px; line-height: 1.35; }
@@ -505,8 +508,11 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .reverse li .ico { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--go); }
 .reverse .inside-it { flex: none; height: auto; align-content: start; }
 .inside-it { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); align-items: start; gap: 10px; }
+/* bigger pictures when there are few and the card has room */
+@container (min-height: 400px) { .inside-it.few { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .inside-it button { min-width: 0; min-height: 0; padding: 0; border-radius: 16px; font-size: 13px; font-weight: 500; text-align: center; }
 .inside-it .pic { display: block; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: var(--bg); margin-bottom: 4px; }
+@container (min-height: 420px) { .inside-it.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .inside-it.pairs .pic { aspect-ratio: 4 / 3; } }
 .reverse .btns { flex: none; margin-top: auto; padding-top: 6px; }
 .reverse .quiet { background: var(--bg); border-color: transparent; }
 /* the idea lies on a deck of cards, and the next one is dealt from it */
@@ -515,8 +521,11 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .deck > i { position: absolute; inset: 0; border-radius: 20px; background: var(--t3); box-shadow: inset 0 0 0 5px var(--t3), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(2.6deg) translate(5px, 3px); }
 .deck > i + i { background: var(--t5); box-shadow: inset 0 0 0 5px var(--t5), inset 0 0 0 6.5px color-mix(in srgb, var(--ink) 22%, transparent); transform: rotate(-1.8deg) translate(-3px, 3px); }
 .deck[data-moving] { z-index: 1; }
-.deck .big { display: block; }
+.deck span.big { display: block; }
 .held { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+/* every card has an edge, so that two of the same color stay two cards */
+.held .big { box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent); }
+.held.leaving .big, .deck[data-pulled] .front .big { box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 16%, transparent), 0 10px 28px rgb(0 0 0 / 0.38); }
 .held.front { position: relative; z-index: 1; }
 .held.under { position: absolute; inset: 0; visibility: hidden; }
 .deck[data-pulled] .held.under { visibility: visible; }
@@ -524,8 +533,8 @@ a.chip { min-height: 44px; border-radius: 22px; padding: 0 14px; display: grid; 
 .held.leaving { position: absolute; inset: 0; pointer-events: none; animation: aside 0.6s both; }
 @keyframes aside {
   from { z-index: 3; transform: translateX(var(--x)) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1); }
-  50% { z-index: 3; transform: translate(calc(var(--side) * 108%), 2%) rotate(calc(var(--side) * 8deg)); animation-timing-function: step-end; }
-  50.1% { z-index: -1; transform: translate(calc(var(--side) * 108%), 2%) rotate(calc(var(--side) * 8deg)); animation-timing-function: cubic-bezier(0.5, 0, 0.4, 1); }
+  50% { z-index: 3; transform: translate(calc(var(--side) * 84%), 1%) rotate(calc(var(--side) * 4deg)) scale(0.62); animation-timing-function: step-end; }
+  50.1% { z-index: -1; transform: translate(calc(var(--side) * 84%), 1%) rotate(calc(var(--side) * 4deg)) scale(0.62); animation-timing-function: cubic-bezier(0.5, 0, 0.4, 1); }
   to { z-index: -1; transform: scale(0.95); }
 }
 .named { position: absolute; z-index: 2; inset: auto 12px 12px; display: grid; justify-items: center; pointer-events: none; text-align: center; }
@@ -713,7 +722,9 @@ button.piece.wanted[aria-pressed='true'] { filter: drop-shadow(0 0 2px var(--go)
   .weather p a { display: block; }
   .place { margin-left: auto; }
   .today .open { height: min(54dvh, 480px); }
-  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; --tall: min(60dvh, 520px); }
+  .duo .tall { height: var(--tall); }
+  .duo .deck, .duo section > .tall { width: min(100%, calc(var(--tall) * 5 / 7)); margin: 8px auto; }
   .today .rows { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   nav .account { margin-top: auto; }
   .views { right: 20px; bottom: 20px; left: 130px; }

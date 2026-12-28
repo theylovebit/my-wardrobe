@@ -36,7 +36,7 @@ export function FlipCard({ name, title, background, pieces, types, why, otherwis
         <h3>Why it suits today</h3>
         <ul>{(why.length ? why : [otherwise]).map((w) => <li key={w}><Icon name="star" />{w}</li>)}</ul>
         <h3>In this fit</h3>
-        <div className="inside-it">
+        <div className={`inside-it ${pieces.length > 6 ? '' : pieces.length > 4 ? 'few' : 'few pairs'}`}>
           {pieces.map((i) => (
             <button key={i.id} aria-label={`Look at ${i.name}`} title={i.name} onClick={() => onPiece(i.id)}>
               <span className="pic"><Picture {...pictureOf(i, findType(types, i.kind))} /></span>
@@ -45,10 +45,8 @@ export function FlipCard({ name, title, background, pieces, types, why, otherwis
           ))}
         </div>
         </div>
-        <div className="btns">
-          {action}
-          <button className="quiet" onClick={() => setOver(false)}><Icon name="left" />Turn back</button>
-        </div>
+        {action && <div className="btns">{action}</div>}
+        <button className="turner" aria-label="Turn back" title="Turn back" onClick={() => setOver(false)}><Icon name="right" /></button>
       </div>
     </div>
   )

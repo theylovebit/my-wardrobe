@@ -10,7 +10,7 @@ import { useShuffle } from './useShuffle'
 import { useItemColors } from './useColors'
 import { Drawn, Icon, messageOf } from './bits'
 import { fitActions } from './actions'
-import { backOf, FitGrid, PieceGrid } from './Cards'
+import { backOf, FitGrid, PieceGrid, tint } from './Cards'
 import type { WardrobeData } from './data'
 import { Deck } from './Deck'
 import { EventIcon } from './Events'
@@ -21,6 +21,8 @@ import { OutfitSheet } from './Outfits'
 import { PlaceForm, useWeather, WeatherLine } from './Weather'
 
 const NEWEST = 6
+/** Colors for the ideas, so that a card never looks like the one before it. */
+const IDEA_TINTS = [1, 2, 4]
 
 interface Props {
   data: WardrobeData
@@ -142,7 +144,7 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                     {(id) => {
                       const o = outfits.find((f) => f.id === id)
                       return o && (o.pieces.length ? (
-                        <FlipCard title={o.name} name={o.name} background={backOf(o)} pieces={piecesOf(o.pieces)} types={types} why={why(piecesOf(o.pieces), { event: forEvent(o.id), tags: tagsOf(o, items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(o.id)}>Open fit</button>}>
+                        <FlipCard title={o.name} name={o.name} background={backOf(o, tint(o.id))} pieces={piecesOf(o.pieces)} types={types} why={why(piecesOf(o.pieces), { event: forEvent(o.id), tags: tagsOf(o, items, types) })} otherwise="You picked it, and you know best." onPiece={onPiece} action={<button className="quiet" onClick={() => setOpenId(o.id)}>Open fit</button>}>
                           <Flat pieces={o.pieces} layout={o.layout} items={items} types={types} />
                         </FlipCard>
                       ) : (
@@ -173,9 +175,9 @@ export function Today({ data, onEdit, onBuild, onPiece, onAdd, onCalendar }: Pro
                 <h2>How about this?</h2>
                 <Deck id={`${hand.n} ${pieces.join()}`} next={`${hand.n + 1} ${hand.after.join()}`} cards={3} onNext={deal}>
                   {(id) => {
-                    const some = piecesOf(id.split(' ')[1]!.split(','))
+                    const [n, some] = [Number(id.split(' ')[0]), piecesOf(id.split(' ')[1]!.split(','))]
                     return (
-                      <FlipCard name="this idea" background="var(--t1)" pieces={some} types={types} why={why(some)} otherwise="A fresh mix of your own pieces." onPiece={onPiece}>
+                      <FlipCard name="this idea" background={`var(--t${IDEA_TINTS[n % IDEA_TINTS.length]})`} pieces={some} types={types} why={why(some)} otherwise="A fresh mix of your own pieces." onPiece={onPiece}>
                         <Flat pieces={some.map((i) => i.id)} items={items} types={types} />
                       </FlipCard>
                     )
